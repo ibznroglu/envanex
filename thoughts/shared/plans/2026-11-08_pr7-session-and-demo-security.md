@@ -84,13 +84,13 @@ Answers `thoughts/shared/reviews/2026-11-08_feat-pr7-session-security-plan-revie
 | 3 | Q3: atomic creation, or a non-adopting recovery; fail each step both ways; next boot converges; OQ-9 narrowed | H3; the serving-write direction H14 | met | Phase 4, Lifecycle transaction and Order; Phase 4 Files (`FailingDemoUserManager`, `DemoSeederFailure`); OQ-9; Deletion while serving, the seeding-boot row | Phase 4 theories `SeedAsync_WhenAnEnabledBootFailsAtAStep_ShouldRollBackEveryWriteAndARetryShouldConverge` (5 steps x 2 kinds), `SeedAsync_WhenADisabledBootFailsAtItsSecondDeletion_ShouldRestoreEveryMarkedAccountAndARetryShouldConverge` (2 kinds), `SeedAsync_WhenAServingWriteChangesTheAccountBetweenTheReadAndTheStep_ShouldFailWithoutCommittingAndConvergeOnTheNextBoot` (renamed in r3, J4); `LifecycleScope_TheUserManagersStore_ShouldShareTheScopesIdentityContext`; M21, bound to the first two theories | The review's option (one transaction on the scope's context), widened: the deletions of other marked accounts and the disabled boot's deletions are lifecycle writes too, so they are in the transaction and in the failure theory. A serving write that lands between the read and the step is a further direction, tested under H14; its failing step is the boot's first write on the account's row, so it does not exercise the rollback, and M21 is not bound to it |
 | 4 | Q3: procedure for an unmarked account; `Demo:Enabled=false` leaves it live; rollback then roll forward | H4 | met differently | Phase 4, Unmarked accounts; Rollback notes | `SeedAsync_WhenAnUnmarkedAccountHoldsTheDemoEmail_ShouldFailWithNotMarkedAndChangeNothing`, `SeedAsync_WhenDemoIsDisabled_ShouldNotTouchAnUnmarkedAccountAtTheDemoEmail`; M18, M19 | The review described how such an account is deleted. H4: no code path adopts or deletes it; the procedure verifies it by its Id and deletes it only with the human's separate approval at that time; this plan grants no permission to delete data. The 7c precondition is added |
 | 5 | Q4: roadmap :175 separates 7a's tested part, 7b's pending tests and an open closes-in cell | H7 | met | Phase 5, row :175 | Phase 5 Validation (Grep checks) | — |
-| 6 | Q5: reads per cookie: coordinate or restate; N parallel requests; re-execution settled | H8 | met differently | DB review, Phase 2 row; Phase 2, Read guarantee | `Cookie_SequentialRequestsOnOneClientWithinOneInterval_ShouldReadTheStoreOnce`, `Cookie_ParallelRequestsCarryingOneDueCookie_ShouldEachReadTheStore`, `Cookie_ARequestReExecutedByTheStatusCodePages_ShouldReadTheStoreOncePerAuthenticationPass`, `Cookie_ARequestReExecutedByTheExceptionHandler_ShouldReadTheStoreOncePerAuthenticationPass` | H8 rules out a shared cache and coordination, so the guarantee is restated per authentication pass, with both re-execution paths tested |
+| 6 | Q5: reads per cookie: coordinate or restate; N parallel requests; re-execution settled | H8 | met differently | DB review, Phase 2 row; Phase 2, Read guarantee; since r5 (Y1), the four cases' paths and the re-execution cases' own hosts | `Cookie_SequentialRequestsOnOneClientWithinOneInterval_ShouldReadTheStoreOnce`, `Cookie_ParallelRequestsCarryingOneDueCookie_ShouldEachReadTheStore`, `Cookie_ARequestReExecutedByTheStatusCodePages_ShouldReadTheStoreOncePerAuthenticationPass`, `Cookie_ARequestReExecutedByTheExceptionHandler_ShouldReadTheStoreOncePerAuthenticationPass` | H8 rules out a shared cache and coordination, so the guarantee is restated per authentication pass, with both re-execution paths tested |
 | 7 | Q5: the token lifetime as `Jwt:AccessTokenMinutes`; the plan:750 test | planner | met | Goal; Session bound, "Not covered"; ADR coverage; Phase 4 test; Phase 5 row :174 | `DemoDisable_ShouldLeaveAnIssuedAccessTokenValidForItsConfiguredLifetime` | Renamed and redesigned: it shows the token still reads after the disable and that `exp - iat` equals the host's `Jwt:AccessTokenMinutes`; the expiry itself is `AuthPipelineTests.ProtectedEndpoint_WithAnExpiredBearerToken_ShouldReturn401ProblemJson` (AuthPipelineTests.cs:92). Observing the expiry on a fake clock would need bearer validation on the host's `TimeProvider`, out of scope |
 | 8 | Q6: the real base, the PR base, how the research commits reach `main` | H6 | met | Plan header; Pipeline and order, step 8 | The human runs `git merge-base main HEAD` (expected `1286ea1`) before the PR-end sequence | H6 chooses the review's second option: carried in this PR, said in the PR body and in the whole-branch review's range |
 | 9 | Q7: Phase 5 keeps the roadmap consistent; non-goal and check rewritten | H7 | met | Phase 5 (Files, texts); Non-goals; Phase 5 Validation | Phase 5 Grep checks | Phase 5 records the split as rows 7a, 7b and 7c and the order change; the label "PR 7 (a)" is never written |
 | 10 | Q8: lock kind, no await, field order, external writer, re-entrant test, race test | H2, H15 | met differently | Phase 3, B1, B2, B3, B4, B7, B8, B10, B11, B12; Phase 3 Files (Program.cs: no interface registration); Fixtures `SessionTimeProvider` (`BlockNextReadUnder`, `RecordReadsUnder`, `AdvanceOnNextReadUnder`, `Disarm`) and `ProviderLockProbe` (background `TestThread`s); the evidence standard in Phase 3's tests | Phase 3 `CircuitStateWriteTests` (eight cases, each with the evidence standard stated there); `Provider_WhenALateInvalidResultArrivesAfterAReconnect_ShouldKeepTheNewerState`; `Provider_WhenDisposedWhileAnInvalidVerdictWaitsForTheLock_ShouldDiscardItAndPublishNothing`; `StaticRender_ShouldWriteTheAuthenticationStateOnce`, `TheProvider_ShouldNotBeRegisteredAsAHostEnvironmentAuthenticationStateProvider`; M12, M15, M16, M24, M25, M27, M29, M30 | Under H2 the provider owns `SetAuthenticationState` and does not subscribe to its own event, so the re-entrant B1 call of the review no longer exists. The races are tested deterministically without a seam in `src/`: the test finds the provider's lock by reflection; the test clock blocks, advances or records only reads made while the reading thread holds that lock; writers run on dedicated background threads observed in a blocked wait state (a runtime claim listed UNVERIFIED with a stop-and-report); subscribers record what they observe and the test thread asserts it; every case releases what it blocks in `finally`. B10 separates what the write order and the notification order guarantee, with its limit. B11 lists all four kinds of critical section. B4's discards are reached by tests under H15 and observed through Information 3204 (superseded) and 3205 (disposed). The interface registration is removed, because static rendering would then write the state twice (advisor reading). The one test-facing member is `CurrentRun` (B12), justified there. Since r3, a run's source has one owner once it leaves the current-run field (B8, J1), `CurrentRun` is read by B11's two rules (J3), and every test thread's `Completion` is asserted (J5) |
 | 11 | Citations at plan:38, :34, :41; plan:42's premise; "decision 1" at plan:9 | planner; plan:42 under H3 | met | Slicing rationale (2); Where the moved items go, rows "Global limiter", "Retry strategy", "Rotating", "Demo seeder-against-seeder race" | — | — |
-| 12 | F1: isolation on the shared session host | planner | met | Phase 1, Fixtures and the shared-host rules (including `ResetAsync`'s order and the clock realignment after fractional cases), and since r4 the session-host request rule (N1); Phase 3, `ProviderLockProbe` and the evidence standard (releases in `finally`; `Dispose` takes the lock, B7); Phase 4, `DemoDisableRevocationTests` and `InterferencePlan.Armed` | Fixture contract (per-user records, `ResetAsync` disarms the clock before it releases reader holds, `Disarm` releases a blocked read, host booted in `GetSessionHostAsync`, `StartThread` makes background threads that capture their exception, and since r3 every case awaits each thread's `Completion`, J5); a positive control in every demo-disable case; one user per lockout case | — |
+| 12 | F1: isolation on the shared session host | planner | met | Phase 1, Fixtures and the shared-host rules (including `ResetAsync`'s order and the clock realignment after fractional cases), and since r4 the session-host request rule (N1), widened in r5 (Y1), with the run-await rule beside it (r5, Y1); Phase 3, `ProviderLockProbe` and the evidence standard (releases in `finally`; `Dispose` takes the lock, B7); Phase 4, `DemoDisableRevocationTests` and `InterferencePlan.Armed` | Fixture contract (per-user records, `ResetAsync` disarms the clock before it releases reader holds, `Disarm` releases a blocked read, host booted in `GetSessionHostAsync`, `StartThread` makes background threads that capture their exception, and since r3 every case awaits each thread's `Completion`, J5); a positive control in every demo-disable case; one user per lockout case | — |
 | 13 | F2: one absolute deadline, every timer registered before the read | H1 | met | Phase 1, C4-C5 | `CheckAsync_WhenTheClockPassesTheDeadlineDuringTheReaderCall_ShouldReturnDeadlineExceeded`; M2 | M2 rewritten for the new rule |
 | 14 | F3: pin the four `Auth:Session` keys; tests take their times from `host.Options` | planner | met, wider | Phase 1 Files (`SessionSettingPins` and three factories); shared-host rules; since r2 (G7), the guard test's override and the new-circuit test's instants, both relative to the pinned values, which `SessionSettingPins` exposes as constants since r3 (J6) | `SessionAppSettingsTests.TestHost_SessionOptions_ShouldEqualTheShippedValues`; `Host_WithAnInvalidSessionSetting_ShouldNotStart`; `Provider_ForACircuitStartedJustBeforeTheCookieFallsDue_ShouldEnforceARevocationWithinIntervalPlusDeadlineOfIt` | The review named `EnvanexWebApplicationFactory`; `RateLimitedWebApplicationFactory` and `LoginRateLimitedWebApplicationFactory` are separate `WebApplicationFactory<Program>` subclasses (RateLimitedWebApplicationFactory.cs:11-50, LoginRateLimitedWebApplicationFactory.cs:14-49) that an `Auth__Session__*` variable would reach as well |
 | 15 | F4: the `TimeProvider` test on the session host; a mutation removing plan:473's line | planner | met differently | Phase 2 Files (contingency); Mutation proofs M11 | `CookieOptions_ShouldUseTheHostsTimeProvider` | Learn states the scheme options' `TimeProvider` "can be set directly or by registering a provider in the dependency injection container" (ISystemClock is obsolete, ASP.NET Core 8 breaking change). plan:473's line is therefore dropped, and a mutation that removes it would survive by design. M11 sets the option to `TimeProvider.System` instead, the regression that splits the clocks. If the test is red without the line, the coder adds it in the exact form given and reports |
@@ -203,7 +203,25 @@ than the run waits for the handle), and X3 in the at-cap test's condition and OQ
 
 | # | Required change | Governs | Disposition | Where in the plan | Tests or validation | Reason where it differs, is deferred or not met |
 |---|---|---|---|---|---|---|
-| N1 | After Phase 3, a signed-in page on the session host starts a run that the test's next clock advance can fire before the request's scope is disposed; a stray read for the test's own user could then decide three named tests | planner (H1 for M10's test) | met | Phase 1, the session-host request rule (new paragraph after the shared-host rules); Phase 2, Keep-alive and the stamp, at-cap, span and at-cap `Valid` cases; Phase 3 Validation (the qualified note on the shell tests); Phase 4, `DemoDisable_ShouldRejectTheDemoCookieAtItsNextDueRequest` | `Cookie_WhenTheStampChangesAfterTheReadAndBeforeTheVerdict_ShouldStampTheCheckStartAndCatchItOneIntervalLater`, `Cookie_AtTheAbsoluteLifetime_ShouldBeRejectedWithoutReadingTheStore`, `Cookie_WhenACheckSpansTheAbsoluteLifetime_ShouldStopWaitingAtTheCapAndReject`, `Cookie_WhenAValidVerdictIsAppliedAtTheCap_ShouldRejectTheSession` (M10's test), `DemoDisable_ShouldRejectTheDemoCookieAtItsNextDueRequest` | Chosen, as the advisor preferred: the review's first option, which removes the dependency on the order of response completion and scope disposal instead of settling it. On the shared session host, every request whose principal a later clock advance in the same test makes due, or brings to its cap, goes to `GET /favicon.png`, which renders no component; there, acceptance is a renewing `Set-Cookie` on a due request, and no clearing `Set-Cookie` and no 3101 on a request that is not due. The sign-in needs no change, because its client follows no redirect. Why the rule is needed is advisor reading of the TestHost source at v10.0.0 (HttpContextBuilder.cs:129-141), UNVERIFIED. The span test checks the token of, and the at-cap `Valid` test arms its advance only after, the due request's own read, `WaitForCallAsync(n + 1)`, the call after the keep-alive's `n` reads; the `Valid` test's "no 3001" evidence rests on that read |
+| N1 | After Phase 3, a signed-in page on the session host starts a run that the test's next clock advance can fire before the request's scope is disposed; a stray read for the test's own user could then decide three named tests | planner (H1 for M10's test) | met | Phase 1, the session-host request rule (new paragraph after the shared-host rules; widened in r5, Y1); Phase 2, Keep-alive and the stamp, at-cap, span and at-cap `Valid` cases; Phase 3 Validation (the qualified note on the shell tests); Phase 4, `DemoDisable_ShouldRejectTheDemoCookieAtItsNextDueRequest` | `Cookie_WhenTheStampChangesAfterTheReadAndBeforeTheVerdict_ShouldStampTheCheckStartAndCatchItOneIntervalLater`, `Cookie_AtTheAbsoluteLifetime_ShouldBeRejectedWithoutReadingTheStore`, `Cookie_WhenACheckSpansTheAbsoluteLifetime_ShouldStopWaitingAtTheCapAndReject`, `Cookie_WhenAValidVerdictIsAppliedAtTheCap_ShouldRejectTheSession` (M10's test), `DemoDisable_ShouldRejectTheDemoCookieAtItsNextDueRequest` | Chosen, as the advisor preferred: the review's first option, which removes the dependency on the order of response completion and scope disposal instead of settling it. On the shared session host, every request whose principal a later clock advance in the same test makes due, or brings to its cap, goes to `GET /favicon.png`, which renders no component; there, acceptance is a renewing `Set-Cookie` on a due request, and no clearing `Set-Cookie` and no 3101 on a request that is not due. The sign-in needs no change, because its client follows no redirect. Why the rule is needed is advisor reading of the TestHost source at v10.0.0 (HttpContextBuilder.cs:129-141), UNVERIFIED. The span test checks the token of, and the at-cap `Valid` test arms its advance only after, the due request's own read, `WaitForCallAsync(n + 1)`, the call after the keep-alive's `n` reads; the `Valid` test's "no 3001" evidence rests on that read |
+
+## Review response, re-review r5
+
+Answers `thoughts/shared/reviews/2026-11-12_feat-pr7-session-security-plan-review-r5.md` (NEEDS_REVISION on
+`0f73ae8`), with a row for its one required change. No new human decision. The Y1 row covers both kinds of run
+that an earlier test can leave on the shared session host: runs that a page starts, and runs that a test starts
+directly by setting a state on a provider it resolves, which this revision also handles, through the run-await
+rule. Z1 is taken in the session-host request rule, which now gives the footing for renewal on
+`GET /favicon.png` beside the clearing test. Z2 is taken in part: a request on that path that is not due is
+also asserted to answer 200, and the deciding 3101 of `DemoDisable_ShouldRejectTheDemoCookieAtItsNextDueRequest`
+names `UserMissing`. "No auth `Set-Cookie` at all" is not asserted: by Learn's
+`CookieSlidingExpirationContext.ShouldRenew` ("The initial value will be true if the elapsed time is greater
+than the remaining time"), it would hold only under `T > 2I`, a condition that the stamp test and the
+DemoDisable test do not otherwise carry. Z3 is taken in the rule's sign-in sentence. No mutation row changes.
+
+| # | Required change | Governs | Disposition | Where in the plan | Tests or validation | Reason where it differs, is deferred or not met |
+|---|---|---|---|---|---|---|
+| Y1 | The session-host request rule covers advances in the same test only; on the shared, forward-only clock a later test's advance can still fire a run that an earlier test's page started | planner (H2: no seam) | met | Phase 1, the session-host request rule (widened; its closing claim covers both kinds of run) and the run-await rule beside it, with its clause in the shared-host rules; Phase 2, the five cases now on `GET /favicon.png`, the two re-execution cases on hosts of their own, and the at-cap `Valid` case's evidence sentence; Phase 3, the external-writer race's newer state, and Validation (the note on the shell tests) | `Cookie_BeforeTheIntervalElapses_ShouldNotReadTheStoreOrRenewTheCookie`, `Cookie_OnceDue_ShouldReadOnceAndRenewWithTheCheckStartAsValidatedAt`, `Cookie_AfterFailedSignInsLockTheUserOut_ShouldStayValid`, `Cookie_SequentialRequestsOnOneClientWithinOneInterval_ShouldReadTheStoreOnce` and `Cookie_ParallelRequestsCarryingOneDueCookie_ShouldEachReadTheStore` on `GET /favicon.png` on the shared host; `Cookie_ARequestReExecutedByTheStatusCodePages_ShouldReadTheStoreOncePerAuthenticationPass` and `Cookie_ARequestReExecutedByTheExceptionHandler_ShouldReadTheStoreOncePerAuthenticationPass` each on a session host of its own; every case that sets a state on a provider on the shared session host (`CircuitSessionRevalidationTests`, `CircuitStateWriteTests`, `DemoDisable_ShouldSignTheDemoCircuitOutAtItsNextCheck`) under the run-await rule | Both channels are closed for both kinds of run. Runs that a page starts, by two measures. First, the rule is widened: on the shared session host and any host derived from its factory, no request accepted with a signed-in principal renders a component, so no page starts a run there. Second, the two re-execution cases, which must render a page for an accepted principal, each run on a session host of their own, started with the existing `SessionTestHost.StartAsync` and disposed at the case's end; nothing advances that clock after the render, so their page runs never fire. Runs that a test starts directly, by the run-await rule: after disposing its provider scope, every case that sets a state on a provider awaits the task of each run it started, captured right after each set on the setting thread (B11's first way); by B8 that task completes only after the run's `finally`, so no such run outlives its case. The rule is needed because two late steps are real by the plan's own text, and neither is bounded in time: B3's clock read for the next wait after B4 applied a `Valid` just before the disposal, and, for a run woken at its due time just before the disposal, the clock reads of C2 and C5 and the reader call they lead to, before C7's rule (1) ends it. Cases such as `Provider_ForAValidUser_ShouldCheckAgainOneIntervalAfterEachCheckStart` and `Provider_OnReconnectWithTheSamePrincipal_ShouldKeepThePrincipalsDueTime` end right after a run's `Valid` is applied, inside the first step's window, so a case-by-case demonstration cannot close it. A set that may overlap another write's after-lock store cannot capture its run (B11's limit), so the one such set, the external-writer race's newer state, now starts no run. (a) Per-user records: no page-started run exists on the shared host, a re-execution case's page run never fires, and no run a test starts outlives its case, so none reads or logs in a later test. (b) The clock trigger: `AdvanceOnNextRead`, which the next `GetUtcNow` from any thread takes (Phase 1 fixture contract), is armed only by `Cookie_WhenAValidVerdictIsAppliedAtTheCap_ShouldRejectTheSession`, on the shared host, where no run that an earlier test left behind is alive; the re-execution hosts' runs read other `SessionTimeProvider`s; and Phase 3's triggers apply only to reads made while the reading thread holds one provider's lock, so no other provider's run can take them. Why nothing smaller suffices: users of their own close (a) only, since any thread takes the trigger; a host of its own for the arming test closes (b) only; a trigger that only the due request's validator read can take closes (b) only, and needs `PreserveExecutionContext` on the host (advisor reading of HttpContextBuilder.cs:155-164 at v10.0.0, UNVERIFIED) or a request accessor in the fixture; the widened rule costs only a path choice, but cannot cover the two cases that must render a page, which therefore take the one remaining measure; and for runs that tests start, the await closes both channels with no new host, user or seam, through `CurrentRun`, the member H2 already allows. The claims at the request rule's end, in Phase 3's note and in the at-cap `Valid` case now cover exactly these two kinds of run |
 
 ---
 
@@ -904,29 +922,65 @@ Rules for classes on the shared session host: `InitializeAsync` calls `await hos
 class ensures its own users and roles under emails unique to it (other classes' `ResetIdentityAsync`
 deletes them); each lockout case uses a user of its own (Identity stamps lockouts on the system clock,
 IdentitySeeder.cs:139-141, for 15 real minutes); every provider scope a test creates is disposed by that
-test (`using var scope`); every instant comes from `host.Clock.GetUtcNow()` and every span from
+test, and from Phase 3 on the runs started on it are awaited after that disposal (the run-await rule below);
+every instant comes from `host.Clock.GetUtcNow()` and every span from
 `host.Options` or the host's `IOptions<JwtOptions>`; assertions on reads filter on the test's own user
 (`host.Reader.For(userId)`); the clock only moves forward, by whole seconds unless a case says otherwise,
 because session claims are whole-second times, and a case that leaves it at a fractional second advances it
 to the next whole second in `finally`. Bearer lifetime validation may read the system clock rather than the
 host's `TimeProvider` (UNVERIFIED), so no session-host test uses an access token after advancing the clock.
 
-The session-host request rule (N1). From Phase 3 on, a request that renders a component with a signed-in
-principal sets the provider's state, and that starts a run on the session host's fake clock (B2). So on the
-shared session host, and on any host derived from its factory, every request whose principal a later clock
-advance in the same test makes due, or brings to its cap, goes to a path that renders no component,
-`GET /favicon.png`, which passes the cookie validator and renews or clears the cookie as a page request does
-(Phase 2, `StaticAssetRequest_WithARevokedSessionPastTheInterval_ShouldServeTheAssetAndClearTheCookie`). On
-that path, acceptance is asserted by a renewing `Set-Cookie` on a due request, and by no clearing `Set-Cookie`
-and no Information 3101 for the user on a request that is not due; a rejection, by a clearing `Set-Cookie`
-and 3101. A request that is rejected may still go to a page, because an anonymous state starts no run. The
-sign-in needs no change: `CookieAuthHelper`'s client follows no redirect (CookieAuthHelper.cs:54), so it
-renders no signed-in page. Why the rule is needed, by advisor reading of the TestHost source at v10.0.0, not
-a record, UNVERIFIED: HttpContextBuilder.cs:129-141 hands the response to the client and completes its body
-(`CompleteResponseAsync`) before `DisposeContext` disposes the request's scope, so the scope's disposal, which
-disposes the provider and so cancels the page's run (B7), can lag behind the client's call; a clock advance
-made in that lag would let the run read the store, or sign out, for the test's own user. The rule removes the
-dependency on that order instead of settling it.
+The session-host request rule (N1, Y1). From Phase 3 on, a request that renders a component with a signed-in
+principal sets the provider's state, and that starts a run on its host's fake clock (B2). So on the shared
+session host, and on any host derived from its factory, no request accepted with a signed-in principal renders
+a component: every such request goes to `GET /favicon.png`. That path renders no component and passes the
+cookie validator, because `UseAuthentication` runs before `MapStaticAssets` (Program.cs:186, :193) and the
+scheme selector sends every path outside `/api` to the cookie scheme (JwtAuthenticationExtensions.cs:61-64); a
+renewal reaches its response, because Learn's `CookieValidatePrincipalContext.ShouldRenew` reads "If true, the
+cookie will be renewed"; and `favicon.png` is in `wwwroot`, which the Testing host serves
+(AnonymousExemptionTests.cs:159-166) (Z1). Clearing on that path is shown by Phase 2's
+`StaticAssetRequest_WithARevokedSessionPastTheInterval_ShouldServeTheAssetAndClearTheCookie`. On that path,
+acceptance is asserted by a renewing `Set-Cookie` on a due request, and by a 200 with no clearing `Set-Cookie`
+and no Information 3101 for the user on a request that is not due (Z2); a rejection, by a clearing
+`Set-Cookie` and 3101. A request that is rejected may still go to a page, because an anonymous state starts no
+run. The sign-in needs no change: `CookieAuthHelper`'s client follows no redirect (CookieAuthHelper.cs:54), and
+the sign-in's POST renders `/login` with the anonymous principal, because the client holds no auth cookie when
+it posts (Login.razor:54-77, CookieAuthHelper.cs:138), so B2 starts no run (Z3). The two cases that must render
+a page for an accepted principal, Phase 2's re-execution cases, each run instead on a session host of their own
+(`SessionTestHost.StartAsync`, disposed at the case's end), whose clock nothing advances after the render. Why
+the rule is needed, by advisor reading of the TestHost source at v10.0.0, not a record, UNVERIFIED:
+HttpContextBuilder.cs:129-141 hands the response to the client and completes its body (`CompleteResponseAsync`)
+before `DisposeContext` disposes the request's scope, so the scope's disposal, which disposes the provider and
+so cancels the page's run (B7), can lag behind the client's call, with no bound on the lag. The shared host's
+clock only moves forward, so an advance in the same test or in any later one could fire such a run, and the run
+would reach a later test in two ways: through per-user records, since it reads the store and logs for its own
+user, which a later test counts when it uses the same user; and through the clock trigger, since
+`AdvanceOnNextRead` is taken by the next `GetUtcNow` call from any thread. For runs that a page starts, the rule
+and the re-execution cases' own hosts remove the dependency on that order instead of settling it: no page
+starts a run on the shared session host or a host derived from its factory, and a re-execution case's page run
+sits on a clock that is never advanced again (Y1). Runs that a test starts directly, by setting a state on a
+provider it resolves, are covered by the run-await rule below: none outlives its case. So no run that an
+earlier test leaves behind, of either kind, is alive on the shared session host when a later test advances its
+clock or arms `AdvanceOnNextRead`.
+
+The run-await rule (Y1). From Phase 3 on, a test that sets a state on a provider it resolves from a scope
+captures the task of every run that one of its sets starts: right after the set returns, on the thread that
+made the set (`CurrentRun`, B11's first way), whether that is the test thread, a `TestThread` or a subscriber,
+which records it for the test. A set that may overlap another write's after-lock store cannot capture its run
+that way (B11's limit), so such a set uses a state that starts no run. In its `finally`, after releasing what
+the evidence standard names and disposing the provider's scope, the test awaits every captured task within the
+real-time bound. The disposal cancels the current run's source, and every superseded run's source was
+cancelled by the write that superseded it (B7, B8), so every run ends, through its token (B5), by a discard
+(B4) or by its own sign-out, and its task completes only after the run's `finally` (B8). The await is needed
+because two steps of a cancelled run can still come after the disposal, by the plan's own text, and neither is
+bounded in time: a run whose B4 applied a `Valid` just before the disposal reads the clock once more, outside
+the lock, to compute its next wait (B3); and a run whose due-time wait completed just before the disposal, but
+whose continuation had not yet run, makes `CheckAsync`'s clock reads (C2, C5) and invokes the reader with its
+cancelled token, which the reader control records as a call for the run's user, before C7's rule (1) ends it.
+After the await, neither step can happen, so a run that a test starts reaches no later test, neither through
+per-user records nor through `AdvanceOnNextRead`. The rule binds every case on the shared session host that
+sets a state on a provider: `CircuitSessionRevalidationTests`, `CircuitStateWriteTests` and
+`DemoDisable_ShouldSignTheDemoCircuitOutAtItsNextCheck`.
 
 ### Validation
 
@@ -1057,23 +1111,26 @@ inventing a schedule.
 
 - `CookieOptions_ShouldUseTheHostsTimeProvider` (F4: `IOptionsMonitor<CookieAuthenticationOptions>.Get(Cookie).TimeProvider`
   is reference-equal to the host's registered `TimeProvider`)
-- `Cookie_BeforeTheIntervalElapses_ShouldNotReadTheStoreOrRenewTheCookie`
+- `Cookie_BeforeTheIntervalElapses_ShouldNotReadTheStoreOrRenewTheCookie` (Y1: its requests go to
+  `GET /favicon.png`, with the class's user, on the shared host)
 - `Cookie_OnceDue_ShouldReadOnceAndRenewWithTheCheckStartAsValidatedAt` (via `ReadAuthTicket`: `StartedAt`
-  unchanged, `ValidatedAt` the floored check start)
+  unchanged, `ValidatedAt` the floored check start. Y1: `GET /favicon.png`, with the class's user, on the shared
+  host)
 - `Cookie_AfterARevocation_ShouldRedirectToLoginAndClearTheCookieAtTheNextDueRequest` (Theory: stamp change;
   role removal, asserting first that the stamp did not move; role addition; deletion. Asserts Information
   3101)
 - `Cookie_AfterFailedSignInsLockTheUserOut_ShouldStayValid` (the lockout decision: five wrong
-  `POST /api/auth/login` from another client, on a user of its own)
+  `POST /api/auth/login` from another client, on a user of its own. Y1: its cookie request goes to
+  `GET /favicon.png`, on the shared host)
 - `Cookie_AtTheAbsoluteLifetime_ShouldBeRejectedWithoutReadingTheStore` (F5, J7: a keep-alive with
   `D = L - I + 1 s`, so its last renewal is at `cap - I + 1 s` and the cookie is next due at `cap + 1 s`; with
   the shipped values 23 requests, 22 gaps of 30 min and one of 30 min 1 s, the last at `S + 690 min 1 s`. Then
   a request at `cap - 1 s` is accepted without a read, and a request at the cap, not due, is rejected without a
   read: only the per-request local check can tell them apart. Both go to `GET /favicon.png` (N1): the first
-  shows no clearing `Set-Cookie` and no 3101, the second a clearing `Set-Cookie` and Information 3101.
-  Condition: the keep-alive's, and `I >= 3 s`, so that `cap - 1 s` falls after the last renewal; OQ-3's
-  conditions give it together with the guard's `ValidationDeadline < RevalidationInterval`, since
-  `I > δ >= 2 s` (X3))
+  answers 200 with no clearing `Set-Cookie` and no 3101, the second shows a clearing `Set-Cookie` and
+  Information 3101. Condition: the keep-alive's, and `I >= 3 s`, so that `cap - 1 s` falls after the last
+  renewal; OQ-3's conditions give it together with the guard's `ValidationDeadline < RevalidationInterval`,
+  since `I > δ >= 2 s` (X3))
 - `Cookie_IdleLongerThanTheIdleTimeout_ShouldBeIgnored`
 - `Cookie_WhenTheStoreHangs_ShouldBeRejectedAtTheDeadline` (deadline item: non-cooperative read, request in
   flight, `Clock.Advance(ValidationDeadline)`, then 302, the cookie cleared, Warning 3001)
@@ -1086,20 +1143,26 @@ inventing a schedule.
   user. That TestServer raises `RequestAborted` on a client cancellation is UNVERIFIED; if it does not, the
   coder reports, and the branch is recorded as unreached by tests)
 - `Cookie_SequentialRequestsOnOneClientWithinOneInterval_ShouldReadTheStoreOnce` (one client and its cookie
-  container: the first due request renews, the next requests carry the renewed cookie)
+  container: the first due request renews, the next requests carry the renewed cookie. Y1: `GET /favicon.png`,
+  with the class's user, on the shared host)
 - `Cookie_ParallelRequestsCarryingOneDueCookie_ShouldEachReadTheStore` (H8: four clients from
   `CreateClientWithAuthCookie` with one due cookie; `SnapshotAndHold`; `WaitForCallAsync(4)` proves four
-  reads in flight; release; four 200s, each renewing)
+  reads in flight; release; four 200s, each renewing. Y1: `GET /favicon.png`, with the class's user, on the
+  shared host)
 - `Cookie_ARequestReExecutedByTheStatusCodePages_ShouldReadTheStoreOncePerAuthenticationPass` (H8: one due
-  request to an unmatched page path answers 404 with the not-found page; two reads)
+  request to an unmatched page path answers 404 with the not-found page; two reads. Y1: the re-executed page
+  renders for an accepted principal, so this case runs on a session host of its own, started with
+  `SessionTestHost.StartAsync` and disposed at the case's end, with the class's user; nothing advances that
+  host's clock after the render)
 - `Cookie_ARequestReExecutedByTheExceptionHandler_ShouldReadTheStoreOncePerAuthenticationPass` (H8: one due
-  request to `/session-test/throw` answers 500 with `/Error`'s body; two reads)
+  request to `/session-test/throw` answers 500 with `/Error`'s body; two reads. Y1: `/Error` renders for an
+  accepted principal, so this case runs on a session host of its own, as the case above does)
 - `Cookie_WhenTheStampChangesAfterTheReadAndBeforeTheVerdict_ShouldStampTheCheckStartAndCatchItOneIntervalLater`
   (H1, change 2: a due request at a whole-second `t0`; `SnapshotAndHold`; after the call, advance 1 s and
   change the stamp; advance to `t0 + ValidationDeadline - 1 s`; release. The renewed ticket's `ValidatedAt` is
   `t0`. A request at `t0 + I - 1 s` is accepted without a read; a request at `t0 + I` reads and is rejected.
   The requests at `t0` and `t0 + I - 1 s` go to `GET /favicon.png` (N1): the first renews, and the second
-  shows no clearing `Set-Cookie` and no 3101)
+  answers 200 with no clearing `Set-Cookie` and no 3101)
 - `Cookie_WhenACheckSpansTheAbsoluteLifetime_ShouldStopWaitingAtTheCapAndReject` (J7: `k` whole seconds with
   `0 < k < ValidationDeadline`; a keep-alive with `D = L - I - k`, so its last renewal is at `cap - k - I` and
   the request at `cap - k` is due and finds the cookie alive; with the shipped values and `k = 5 s`, 22 requests
@@ -1114,7 +1177,12 @@ inventing a schedule.
   the cap (N1), so that the advance cannot fall on the validator's first clock read (behaviour 1); release; the
   request answers 302 with `LifetimeExceeded`. The evidence that the branch under test ran rests on that read:
   no Warning 3001 for the user, so the check that made read `n + 1` decided `Valid`, and the validator's
-  application-time read, the first clock read after the arming (C8), refused it)
+  application-time read refused it. That read is the first clock read after the arming among the reads the plan
+  accounts for: the request makes none between its check's read and that one (C8), no page-started run exists
+  on the shared host (the session-host request rule), and no run that a test started outlives its case (the
+  run-await rule) (Y1). Any other reader of the host's clock in that window, which the plan does not expect,
+  could only make the case fail: before the release, an advance it took would fire the check's deadline and log
+  Warning 3001; after the release, the validator's read would still see the cap)
 - `BlazorHubRequest_WithARevokedSessionPastTheInterval_ShouldReachTheHubAnonymous` (Theory:
   `POST /_blazor/negotiate?negotiateVersion=1`, `GET /_blazor?id=00000000000000000000000000000000`; the
   store was read and the auth cookie cleared; no 302. The HTTP half of "a new circuit starts from a
@@ -1599,9 +1667,11 @@ unauthenticated states, told apart by a claim.
 - `Provider_WhenAStateIsSetWhileAVerdictIsBeingApplied_ShouldWaitForTheLockAndKeepTheNewerState` (the
   external-writer race: the sign-out setup with `BlockNextReadUnder(providerLock)` armed before the release,
   so `Entered` shows B4's clock read blocked on a thread that holds the lock; `SetAuthenticationState(newer)`
-  runs on a dedicated thread, observed blocked while the read is still held; the read is released; the writer
-  thread's `Completion` completes successfully; the recorded in-lock reads are [the verdict's, the writer's],
-  on those two threads; the final state is the newer one, and no anonymous notification follows it)
+  runs on a dedicated thread, observed blocked while the read is still held, with newer an unauthenticated
+  state told apart by a claim, so that it starts no run: its set may overlap run A's after-lock store, where
+  `CurrentRun` cannot capture a run (the run-await rule, Y1); the read is released; the writer thread's
+  `Completion` completes successfully; the recorded in-lock reads are [the verdict's, the writer's], on those
+  two threads; the final state is the newer one, and no anonymous notification follows it)
 - `Provider_WhenAStateIsSetWhileANotificationIsBeingDelivered_ShouldDeliverTheNewerStateAfterIt` (the
   notification-order race: the sign-out setup, with a subscriber attached after the first set that records at
   exit and blocks on its first notification, the run's anonymous; `SetAuthenticationState(newer)` runs on a
@@ -1646,9 +1716,12 @@ dotnet test
 static rendering sets the state through the provider, a run starts for a signed-in page, and the request
 scope's disposal cancels it before anything is due. That holds on the shared host, whose clock is real, so a
 run is a full interval of real time from due. On the shared session host the scope's disposal may lag behind
-the client's call (UNVERIFIED; Phase 1, the session-host request rule), and that rule keeps the lag from
-mattering: no request whose principal a later clock advance in the same test makes due, or brings to its cap,
-renders a component (N1).
+the client's call, with no bound on the lag (UNVERIFIED; Phase 1, the session-host request rule), and that rule
+keeps the lag from mattering for runs that a page starts: no request accepted with a signed-in principal
+renders a component on that host or a host derived from its factory, and the two re-execution cases that must
+render one each run on a session host of their own, whose clock nothing advances after the render (N1, Y1).
+Runs that a case starts directly on a provider are awaited by that case after it disposes the provider's scope
+(Phase 1, the run-await rule), so no run of either kind reaches a later case on that host.
 
 ---
 
@@ -1928,9 +2001,9 @@ accepted, the circuit is authenticated, as the case needs), so a refusal cannot 
 case's own disable:
 
 - `DemoDisable_ShouldRejectTheDemoCookieAtItsNextDueRequest` (deciding test, cookie: still accepted at
-  `V + I - 1 s`, the documented window; rejected at `V + I`. Its positive control and its request at
-  `V + I - 1 s` go to `GET /favicon.png` (Phase 1, the session-host request rule, N1) and show no clearing
-  `Set-Cookie` and no 3101)
+  `V + I - 1 s`, the documented window; rejected at `V + I`, with Information 3101 carrying the verdict
+  `UserMissing` (Z2). Its positive control and its request at `V + I - 1 s` go to `GET /favicon.png` (Phase 1,
+  the session-host request rule, N1) and answer 200 with no clearing `Set-Cookie` and no 3101)
 - `DemoDisable_ShouldSignTheDemoCircuitOutAtItsNextCheck` (deciding test, circuit, provider level)
 - `DemoDisable_ShouldRefuseTheDemoRefreshToken` (`POST /api/auth/refresh` answers 200 before and 401 after)
 - `DemoDisable_ShouldRefuseNewSignInsThroughBothDoors` (both doors succeed before; after, the API answers 401
