@@ -75,7 +75,8 @@ The invoker (R3 U2) stays in 7b, first among its grid phases (R3 framework: befo
 
 Answers `thoughts/shared/reviews/2026-11-08_feat-pr7-session-security-plan-review.md` (NEEDS_REVISION on
 `072fd8d`), one row per required change, in the review's order. "Governs" names the human's decision of
-2026-11-08 (H1 to H10), of 2026-11-10 (H11 to H16, stated in the next section) or "planner".
+2026-11-08 (H1 to H10), of 2026-11-10 (H11 to H16, stated in the next section), of 2026-11-13 (H17, stated in
+the section Review response, re-review r8) or "planner".
 
 | # | Required change | Governs | Disposition | Where in the plan | Tests or validation | Reason where it differs, is deferred or not met |
 |---|---|---|---|---|---|---|
@@ -239,7 +240,7 @@ now points at the external-writer race's change. No mutation row changes.
 
 | # | Required change | Governs | Disposition | Where in the plan | Tests or validation | Reason where it differs, is deferred or not met |
 |---|---|---|---|---|---|---|
-| R1 | The run-await rule requires the late-invalid case to capture its newer set's run, which B11's read rule did not allow; whether that capture is correct depends on which writes store into `CurrentRun`, which the plan did not state | planner (H2: no seam) | met | Phase 3: the `CurrentRun` comment (Signatures); B11 (the store's place in the after-lock order, the store rule, B11's limit, the read rule restated, the one set it excludes, and how each part is checked); B12; "Unreached or argued" (the code-review items; the store-rule item removed in r7, S1); the late-invalid case (run B and the setter's capture); change 10, the nested-set case, the disposal-discard case, `Provider_AfterDispose_ShouldStoreAndDeliverANewStateButStartNoRun` and `Provider_ForAValidUser_ShouldCheckAgainOneIntervalAfterEachCheckStart` (their `CurrentRun` observations); Phase 1, the run-await rule; rows 10 and J3, and the Y1 row's "one such set" | `Provider_WhenAnInvalidVerdictIsApplied_ShouldStartNoRunAndALaterStateSetShouldStartOne` (a set stores its run's task before it delivers; a run's sign-out write stores a completed task); `Provider_WhenASubscriberSetsAStateFromInsideANotification_ShouldNotDeadlockAndShouldDeliverItAfterwards` (that sign-out store comes before the run's delivery, and nothing stores after it); `Provider_AfterDispose_ShouldStoreAndDeliverANewStateButStartNoRun` (a set that starts no run stores a completed task); `Provider_WhenDisposedWhileAnInvalidVerdictWaitsForTheLock_ShouldDiscardItAndPublishNothing` (neither `Dispose` nor a verdict discarded for a disposed provider stores); `Provider_ForAValidUser_ShouldCheckAgainOneIntervalAfterEachCheckStart` (an applied `Valid` stores nothing); `Provider_WhenALateInvalidResultArrivesAfterAReconnect_ShouldKeepTheNewerState` (the setter captures run B); since r7, `Provider_WhenAVerdictIsDiscardedAsSuperseded_ShouldLeaveCurrentRunOnTheNewerRun` (a verdict discarded as superseded stores nothing, S1) and `Provider_ForAnAnonymousState_ShouldPublishItAndStartNoRun` (a set taking one of B2's no-run branches stores a completed task, O2) | The store rule is the review's example. A state set stores the task of the run it started, or a completed task when it started none, and a run's own sign-out write stores a completed task, both after the new run starts and before the delivery; a discarded verdict, an applied `Valid` and `Dispose` store nothing. The store before delivery keeps the comment's invariant in the nested-set case: run A's sign-out write stores before the delivery during which the subscriber's set stores the new state's run, and nothing stores after it. A sign-out write stores a completed task, rather than nothing, so that `CurrentRun` is the current generation's run task, or a completed task when that generation has none, as the comment says; this also keeps the Y1 row's "one such set" true, since run A's sign-out store may still land after the external-writer race's newer set's, and that set is the only one the plan names that would start a run and after whose store another write's store may land. Of the review's two ways, the read rule is restated as what the reads rely on: no other write's store can land between the store a read relies on and the read. It is chosen because it holds for every read the plan names without moving any: test-thread reads with no other write possible; the late-invalid setter's, while run A may still be discarding, because run A's verdict, superseded by that set, stores nothing, and run B waits for a due time the case never reaches; the nested-set subscriber's, because run A's sign-out write stored before it delivered; and reads made after awaiting every writer whose store could land later. B11's second way for the late-invalid case would also have needed the nested-set read moved, and it rests on the same discard rule, because the last store wins. The capture is named in the late-invalid case, with that reason. Each part of the store rule is checked by a test that observes it without a seam. In r6 one part, that a verdict discarded as superseded stores nothing, was left to code review on a reason true only of the late-invalid case's construction; since r7 (S1) a holder variant of that case observes it, and B2's no-run branches are observed as well (O2) |
+| R1 | The run-await rule requires the late-invalid case to capture its newer set's run, which B11's read rule did not allow; whether that capture is correct depends on which writes store into `CurrentRun`, which the plan did not state | planner (H2: no seam) | met | Phase 3: the `CurrentRun` comment (Signatures); B11 (the store's place in the after-lock order, the store rule, B11's limit, the read rule restated, the one set it excludes, and how each part is checked); B12; "Unreached or argued" (the code-review items; the store-rule item removed in r7, S1); the late-invalid case (run B and the setter's capture); change 10, the nested-set case, the disposal-discard case, `Provider_AfterDispose_ShouldStoreAndDeliverANewStateButStartNoRun` and `Provider_ForAValidUser_ShouldCheckAgainOneIntervalAfterEachCheckStart` (their `CurrentRun` observations); Phase 1, the run-await rule; rows 10 and J3, and the Y1 row's "one such set" | `Provider_WhenAnInvalidVerdictIsApplied_ShouldStartNoRunAndALaterStateSetShouldStartOne` (a set stores its run's task before it delivers; a run's sign-out write stores a completed task); `Provider_WhenASubscriberSetsAStateFromInsideANotification_ShouldNotDeadlockAndShouldDeliverItAfterwards` (that sign-out store comes before the run's delivery, and nothing stores after it); `Provider_AfterDispose_ShouldStoreAndDeliverANewStateButStartNoRun` (a set that starts no run stores a completed task); `Provider_WhenDisposedWhileAnInvalidVerdictWaitsForTheLock_ShouldDiscardItAndPublishNothing` (neither `Dispose` nor a verdict discarded for a disposed provider stores); `Provider_ForAValidUser_ShouldCheckAgainOneIntervalAfterEachCheckStart` (an applied `Valid` stores nothing); `Provider_WhenALateInvalidResultArrivesAfterAReconnect_ShouldKeepTheNewerState` (the setter captures run B); since r7, `Provider_WhenAVerdictIsDiscardedAsSuperseded_ShouldLeaveCurrentRunOnTheNewerRun` (a verdict discarded as superseded stores nothing, S1) and `Provider_ForAnAnonymousState_ShouldPublishItAndStartNoRun` (a set taking one of B2's no-run branches stores a completed task, O2) | The store rule is the review's example. A state set stores the task of the run it started, or a completed task when it started none, and a run's own sign-out write stores a completed task, both after the new run starts and before the delivery; a discarded verdict, an applied `Valid` and `Dispose` store nothing. The store before delivery keeps the comment's invariant in the nested-set case: run A's sign-out write stores before the delivery during which the subscriber's set stores the new state's run, and nothing stores after it. A sign-out write stores a completed task, rather than nothing, so that `CurrentRun` is the current generation's run task, or a completed task when that generation has none, as the comment says; this also keeps the Y1 row's "one such set" true, since run A's sign-out store may still land after the external-writer race's newer set's, and that set is the only one the plan names that would start a run and after whose store another write's store may land. Of the review's two ways, the read rule is restated as what the reads rely on: no other write's store can land between the store a read relies on and the read. It is chosen because it holds for every read the plan names without moving any: test-thread reads with no other write possible; the late-invalid setter's, while run A may still be discarding, because run A's verdict, superseded by that set, stores nothing, and run B waits for a due time the case never reaches; the nested-set subscriber's, because run A's sign-out write stored before it delivered; and reads made after awaiting every writer whose store could land later. B11's second way for the late-invalid case would also have needed the nested-set read moved, and it rests on the same discard rule, because the last store wins. The capture is named in the late-invalid case, with that reason. Each part of the store rule is checked by a test that observes it without a seam. In r6 one part, that a verdict discarded as superseded stores nothing, was left to code review on a reason true only of the late-invalid case's construction; since r7 (S1) a holder variant of that case observes it, and one of B2's no-run branches is observed as well, which is enough because every branch shares the one after-lock store (O2; wording since r8, O3) |
 
 ## Review response, re-review r7
 
@@ -254,6 +255,47 @@ continuation marked UNVERIFIED and what settles it named. One mutation row is ad
 | # | Required change | Governs | Disposition | Where in the plan | Tests or validation | Reason where it differs, is deferred or not met |
 |---|---|---|---|---|---|---|
 | S1 | The one part of the store rule left to code review, that a verdict discarded as superseded stores nothing, can be observed without a seam with the holder technique the plan already uses, so the plan's reason for leaving it to code review does not hold | planner (H2: no seam) | met | Phase 3 tests: `Provider_WhenAVerdictIsDiscardedAsSuperseded_ShouldLeaveCurrentRunOnTheNewerRun`, beside the late-invalid case, and the evidence standard's list of cases; B11, "How the store rule is checked"; "Unreached or argued" (the item removed); Mutation proofs M31; row 10; the r6 R1 row's tests and reason | `Provider_WhenAVerdictIsDiscardedAsSuperseded_ShouldLeaveCurrentRunOnTheNewerRun`; M31 | The review's first option; the plan's own rules let its construction work. The holder enters the provider's lock before read A is released, as in the disposal-discard case, so run A, sent to B4's lock once 3003 is written, waits for it. The holder's set re-enters the lock (Learn, `Lock.Enter`), and all of that set's after-lock steps, the store of run B's task included, run on the holder thread before it releases the lock; so run A's discard comes after that store every time, and a discard that stored would leave a completed task for the final read. The holder's read meets B11's read rule at once, since run A cannot enter yet; the final read follows the awaits of B11's second way. No `...Under` trigger is armed, because run B's first clock read is made on the holder thread while it holds the lock and would take it; no subscriber is attached, because the newer set delivers under the holder's lock. The case reaches B4's compare, so M12 fails it too, and M31 binds it. The late-invalid case stays as it is, for its J1 role: a holder cannot produce the ownership interleaving, because run A is blocked while the holder cancels |
+
+## Review response, re-review r8
+
+Answers `thoughts/shared/reviews/2026-11-13_feat-pr7-session-security-plan-review-r8.md` (APPROVED on
+`d46ef0e`), which asks for no change, so this section has no table row. This revision records the human's
+decision on OQ-3 and takes the review's four observations.
+
+The human's decision of 2026-11-13, recorded here once and cited where it governs:
+
+- **H17.** OQ-3 is decided (2026-11-13) as the starting configuration of PR 7's demo, not as values for a
+  pilot: RevalidationInterval 00:15:00, ValidationDeadline 00:00:15, IdleTimeout 08:00:00 and AbsoluteLifetime
+  12:00:00, one interval for both paths. The shorter interval is chosen for a shorter revocation window. Its
+  cost is a check every 15 minutes per open circuit instead of every 30, and more occasions on which a
+  transient database error ends a fail-closed session; that cost is not measured yet and is to be measured on
+  the real host. ValidationDeadline is the time within which a reliable verdict must have been applied,
+  counted as Session bound fixes it on each path; when none has been applied within it, the session ends. It
+  is to be tested against measurements on the real host and is not lengthened to make up for weak
+  infrastructure. IdleTimeout and AbsoluteLifetime are a starting balance between few repeated sign-ins and a
+  firm upper bound, not a universal standard; IdleTimeout does not measure user inactivity and does not bound
+  an open circuit. With these values a circuit is signed out by 15 min 15 s after a revocation, no cookie
+  request that starts 15 min or more after it is served with the revoked principal, and an issued access token
+  stays valid until its own expiry, which this decision does not govern. Any later loosening of these values
+  is a separate human decision based on measurement.
+
+H16's text stays as recorded; H17 is the decision it called for. The plan follows H17 in Pipeline and order
+(step 2); in Phase 1's files (`EnvanexSessionOptions`, appsettings.json), the options' initializers, the guard
+test and `SessionSettingPins`; in Phase 2's keep-alive paragraph and the cap tests' examples, recomputed from
+H17's values (the at-cap test: 47 requests, 46 gaps of 15 min and one of 15 min 1 s, the last at
+`S + 705 min 1 s`; the span and at-cap `Valid` tests with `k = 5 s`: 46 requests, gaps of 15 min 19 s or
+15 min 20 s, the last at `S + 704 min 55 s`); and in OQ-3. Every condition the plan sets on the values holds
+for them: the guard's, the keep-alive's (`T > 2I` and `D >= I`), each cap test's (`L >= 2I + δ`, `δ >= 2 s`
+and `I >= 3 s`) and OQ-3's. What the longer keep-alives add to the test run time is not measured. The earlier
+review-response rows stay as they were written, since they record how earlier findings were met.
+
+All four observations are taken: O1 in the sentence after the fixture signatures, which now says a release
+never runs the code under test inside the release call, and in the run-await rule, which now says the read's
+continuation need not run inside the test's own call, so the step can run after the disposal; O2 in
+`Provider_WhenAVerdictIsDiscardedAsSuperseded_ShouldLeaveCurrentRunOnTheNewerRun`, which now says the case
+fails for any value a superseded discard stores other than run B's own task; O3 in B11's "How the store rule is
+checked" and the r6 R1 row, which now say "one of B2's no-run branches", enough because every branch shares the
+one after-lock store; and O4 in M12's row, which now lists the holder case. No mutation ID is added.
 
 ---
 
@@ -509,8 +551,8 @@ wording (ADR 0009, by the human).
 ## Pipeline and order
 
 1. Plan re-review of this revision.
-2. Before Phase 1's coder turn, the human decides OQ-3's values (H16). Until then they are unapproved
-   defaults. Phase 3 needs no decision gate: OQ-13 is decided (H11).
+2. OQ-3's values are decided (H17, the human's decision of 2026-11-13 that H16 called for before Phase 1's
+   coder turn); Phase 1 ships them. Phase 3 needs no decision gate: OQ-13 is decided (H11).
 3. Phase 1: coder, human commit, code-reviewer, human commits the review, db-reviewer (phase 1), human
    commits it, tester. Then mutation step S1.
 4. Phase 2, the same cycle with db-reviewer (phase 2). Then S2.
@@ -550,7 +592,7 @@ part of this plan.
 - `src/Envanex.Infrastructure/Identity/IdentityInfrastructureExtensions.cs` — modified:
   `services.AddScoped<ISessionStateReader, SessionStateReader>();` after `IIdentityService` (:59).
 - `src/Envanex.Web/Authentication/EnvanexSessionOptions.cs` — created. Its code defaults equal the values
-  appsettings.json ships, so both follow the values the human decides under H16 (G7).
+  appsettings.json ships, which are H17's (G7).
 - `src/Envanex.Web/Authentication/EnvanexSessionOptionsGuard.cs` — created.
 - `src/Envanex.Web/Authentication/EnvanexSessionClaimTypes.cs` — created.
 - `src/Envanex.Web/Authentication/SessionTimes.cs` — created.
@@ -574,8 +616,8 @@ part of this plan.
   `services.AddSingleton<SessionVerdictService>();`. The instance the guard checked is the one
   `IOptions<EnvanexSessionOptions>` serves and the one Phase 2's `ExpireTimeSpan` reads (F11).
 - `src/Envanex.Web/appsettings.json` — modified. Adds
-  `"Auth": { "Session": { "RevalidationInterval": "00:30:00", "ValidationDeadline": "00:00:15", "IdleTimeout": "08:00:00", "AbsoluteLifetime": "12:00:00" } }`,
-  or the values the human decides under H16.
+  `"Auth": { "Session": { "RevalidationInterval": "00:15:00", "ValidationDeadline": "00:00:15", "IdleTimeout": "08:00:00", "AbsoluteLifetime": "12:00:00" } }`,
+  H17's values.
 - `tests/Envanex.IntegrationTests/Fixtures/SessionSettingPins.cs` — created: pins the four keys at the
   shipped values.
 - `tests/Envanex.IntegrationTests/Fixtures/EnvanexWebApplicationFactory.cs` — modified: calls
@@ -625,9 +667,9 @@ internal sealed class SessionStateReader : ISessionStateReader
 namespace Envanex.Web.Authentication;
 public sealed class EnvanexSessionOptions
 {
-    // The initializers equal appsettings.json's values; both follow H16's decision.
+    // The initializers equal appsettings.json's values, which are H17's.
     public const string SectionName = "Auth:Session";
-    public TimeSpan RevalidationInterval { get; set; } = TimeSpan.FromMinutes(30);
+    public TimeSpan RevalidationInterval { get; set; } = TimeSpan.FromMinutes(15);
     public TimeSpan ValidationDeadline { get; set; } = TimeSpan.FromSeconds(15);
     public TimeSpan IdleTimeout { get; set; } = TimeSpan.FromHours(8);
     public TimeSpan AbsoluteLifetime { get; set; } = TimeSpan.FromHours(12);
@@ -778,8 +820,8 @@ public sealed class CookieSignInService
   - `AppSettings_SessionSection_ShouldBindToTheCodeDefaults` (the JwtAppSettingsTests pattern)
   - `Host_WithAnInvalidSessionSetting_ShouldNotStart` (G7, J6: override `Auth:Session:ValidationDeadline`
     with `SessionSettingPins.RevalidationInterval`, the pinned interval, so the deadline is not shorter than
-    the interval whatever values H16 fixes; an `InvalidOperationException` naming that key is in the
-    exception chain, as in DemoAccountSeederTests.cs:167-194)
+    the interval whatever the pinned values are (H17's today); an `InvalidOperationException` naming that key
+    is in the exception chain, as in DemoAccountSeederTests.cs:167-194)
   - `TestHost_SessionOptions_ShouldEqualTheShippedValues` (the shared host's
     `IOptions<EnvanexSessionOptions>` equals the shipped binding: the pin matches, F3)
 - `tests/Envanex.IntegrationTests/Identity/SessionStateReaderTests.cs`:
@@ -834,9 +876,9 @@ B12, justified there), and no other seam.
 ```csharp
 internal static class SessionSettingPins
 {
-    // The shipped values, as appsettings.json holds them; they follow H16 together with it. The guard
-    // test reads RevalidationInterval (J6).
-    public const string RevalidationInterval = "00:30:00";
+    // The shipped values, H17's, as appsettings.json holds them. The guard test reads
+    // RevalidationInterval (J6).
+    public const string RevalidationInterval = "00:15:00";
     public const string ValidationDeadline = "00:00:15";
     public const string IdleTimeout = "08:00:00";
     public const string AbsoluteLifetime = "12:00:00";
@@ -948,7 +990,7 @@ public static AuthenticationTicket ReadAuthTicket(WebApplicationFactory<Program>
 ```
 
 Every release completes its read through a `TaskCompletionSource` created with
-`RunContinuationsAsynchronously`, so a release never runs the code under test on the test thread.
+`RunContinuationsAsynchronously`, so a release never runs the code under test inside the release call.
 
 Rules for classes on the shared session host: `InitializeAsync` calls `await host.ResetAsync()`; each
 class ensures its own users and roles under emails unique to it (other classes' `ResetIdentityAsync`
@@ -1009,9 +1051,9 @@ token (B5), by a discard (B4) or by its own sign-out, and its task completes onl
 (B8). The await is needed because a step of a cancelled run can still come after the disposal, by the plan's
 own text, and is not bounded in time: a run whose B4 applied a `Valid` just before the disposal reads the clock
 once more, outside the lock, to compute its next wait (B3). B4 applies that `Valid` in the read's continuation,
-which never runs inside the test's own call, since the reader control releases reads through
-`RunContinuationsAsynchronously` and the real store's I/O is asynchronous, so this step can run on another
-thread after the disposal. That the continuation runs on another thread than the test's is UNVERIFIED: the
+which need not run inside the test's own call, since the reader control releases reads through
+`RunContinuationsAsynchronously` and the real store's I/O is asynchronous, so this step can run after the
+disposal. That the continuation runs on another thread than the test's is UNVERIFIED: the
 xUnit 2.9.3 runner may post it to a synchronization context of its own; reading xUnit 2.9.3's test invoker and
 assembly runner, or recording `Thread.CurrentThread.IsThreadPoolThread` and the thread's id in the sign-out
 setup's first run, settles it (r7, O3). If that context had a single worker, a run blocked at B4's lock or in a
@@ -1148,9 +1190,11 @@ requests whose gaps differ by at most one second and sum to `D`; every gap is th
 `T` and `L` are whole seconds, so that `D` and every gap are (X1). Every keep-alive request goes to
 `GET /favicon.png` (Phase 1, the session-host request rule, N1); each is due, reads the store once and is
 asserted by its renewing `Set-Cookie`, so a keep-alive makes `n` reads for the user and the next read is call
-`n + 1`. Each cap test states its `D` and its condition, computed from `host.Options`. The shipped values meet
-every condition; if the values the human decides under H16 do not, the coder stops and reports instead of
-inventing a schedule.
+`n + 1`. Each cap test states its `D` and its condition, computed from `host.Options`. H17's values meet every
+condition, and each cap test's example below is computed from them; if later values do not, the coder stops
+and reports instead of inventing a schedule. With H17's values the three cap tests send 47, 46 and 46
+keep-alive requests, where an interval of 30 minutes gave 23, 22 and 22; what that adds to the run time is not
+measured.
 
 `CookieSessionRevalidationTests` (shared session host; sign-in through the real form via
 `CookieAuthHelper.SignInAsync(host.Factory, ...)` unless a case says otherwise; "past the interval" is
@@ -1171,8 +1215,8 @@ inventing a schedule.
   `GET /favicon.png`, on the shared host)
 - `Cookie_AtTheAbsoluteLifetime_ShouldBeRejectedWithoutReadingTheStore` (F5, J7: a keep-alive with
   `D = L - I + 1 s`, so its last renewal is at `cap - I + 1 s` and the cookie is next due at `cap + 1 s`; with
-  the shipped values 23 requests, 22 gaps of 30 min and one of 30 min 1 s, the last at `S + 690 min 1 s`. Then
-  a request at `cap - 1 s` is accepted without a read, and a request at the cap, not due, is rejected without a
+  H17's values 47 requests, 46 gaps of 15 min and one of 15 min 1 s, the last at `S + 705 min 1 s`. Then a
+  request at `cap - 1 s` is accepted without a read, and a request at the cap, not due, is rejected without a
   read: only the per-request local check can tell them apart. Both go to `GET /favicon.png` (N1): the first
   answers 200 with no clearing `Set-Cookie` and no 3101, the second shows a clearing `Set-Cookie` and
   Information 3101. Condition: the keep-alive's, and `I >= 3 s`, so that `cap - 1 s` falls after the last
@@ -1212,8 +1256,8 @@ inventing a schedule.
   answers 200 with no clearing `Set-Cookie` and no 3101)
 - `Cookie_WhenACheckSpansTheAbsoluteLifetime_ShouldStopWaitingAtTheCapAndReject` (J7: `k` whole seconds with
   `0 < k < ValidationDeadline`; a keep-alive with `D = L - I - k`, so its last renewal is at `cap - k - I` and
-  the request at `cap - k` is due and finds the cookie alive; with the shipped values and `k = 5 s`, 22 requests
-  with gaps of 31 min 21 s or 31 min 22 s, the last at `S + 689 min 55 s`. Then the due request is sent at
+  the request at `cap - k` is due and finds the cookie alive; with H17's values and `k = 5 s`, 46 requests
+  with gaps of 15 min 19 s or 15 min 20 s, the last at `S + 704 min 55 s`. Then the due request is sent at
   `cap - k`, with a non-cooperative read; the test awaits that request's own read, `WaitForCallAsync(n + 1)`,
   the call after the keep-alive's `n` reads (N1), and only then advances the clock to the cap; the request
   answers 302 with `LifetimeExceeded`, and that read's token is cancelled. Condition: the keep-alive's, and
@@ -1527,8 +1571,9 @@ Behaviour contract (each item is tested, or listed under "Unreached or argued"):
 
   How the store rule is checked (r6, R1; completed in r7, S1 and O2), each part by a test that observes it
   without a seam: that a set stores its run's task, and before it delivers, by change 10's later set; that a set
-  that starts no run stores a completed task, for B2's no-run branches by
-  `Provider_ForAnAnonymousState_ShouldPublishItAndStartNoRun` and for a set after `Dispose` by
+  that starts no run stores a completed task, for one of B2's no-run branches by
+  `Provider_ForAnAnonymousState_ShouldPublishItAndStartNoRun`, which is enough because every branch shares the
+  one after-lock store, and for a set after `Dispose` by
   `Provider_AfterDispose_ShouldStoreAndDeliverANewStateButStartNoRun`; that a run's sign-out write stores a
   completed task, by change 10's first read, and before it delivers, by the nested-set case; that `Dispose` and
   a verdict discarded for a disposed provider store nothing, by the disposal-discard case; that a verdict
@@ -1696,7 +1741,8 @@ the generation's `CurrentRun`, captured right after its set.
   awaits Information 3204 for the user, then run A's task and the holder's `Completion`, which completes
   successfully (J5), and only then reads `CurrentRun` (B11, the second way): still the task the holder
   recorded, which has not completed. A store by run A's superseded discard could land only after the holder's
-  store, so the case fails every time such a discard stores (B11's store rule). It also asserts no Information
+  store, so the case fails for any value such a discard stores other than run B's own task, and a store of run
+  B's own task would leave `CurrentRun` where the store rule puts it (B11). It also asserts no Information
   3202 for the user and that the newer principal is the state. It attaches no subscriber: the newer set
   delivers while the holder holds the lock, so a subscriber would run under it and could record nothing that
   depends on the lock. It does not replace the late-invalid case, whose setter `Completion` keeps its J1 role:
@@ -2303,7 +2349,7 @@ SKILL.md:48). Logs go to `TestResults/feat-pr7-session-security/mutations/<ID>.t
 | M9 | S2 | `SessionCookieValidator.cs` | Remove the per-request local check | `Cookie_AtTheAbsoluteLifetime_ShouldBeRejectedWithoutReadingTheStore` | pending |
 | M10 | S2 | `SessionCookieValidator.cs` | Remove the clock re-check after the verdict | `Cookie_WhenAValidVerdictIsAppliedAtTheCap_ShouldRejectTheSession` | pending |
 | M11 | S2 | `JwtAuthenticationExtensions.cs` | Set `cookie.TimeProvider = TimeProvider.System` in the `AddCookie` callback | `CookieOptions_ShouldUseTheHostsTimeProvider` | pending |
-| M12 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | Remove the generation compare before applying a verdict | `Provider_WhenALateInvalidResultArrivesAfterAReconnect_ShouldKeepTheNewerState` | pending |
+| M12 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | Remove the generation compare before applying a verdict | `Provider_WhenALateInvalidResultArrivesAfterAReconnect_ShouldKeepTheNewerState`, `Provider_WhenAVerdictIsDiscardedAsSuperseded_ShouldLeaveCurrentRunOnTheNewerRun` | pending |
 | M13 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | Anchor a new generation's first check at the time of the set | `Provider_OnReconnectWithTheSamePrincipal_ShouldKeepThePrincipalsDueTime`, `Provider_ForANewCircuitWithAnOlderValidatedAt_ShouldCheckAtThePrincipalsDueTime`, `Provider_ForACircuitStartedJustBeforeTheCookieFallsDue_ShouldEnforceARevocationWithinIntervalPlusDeadlineOfIt`, `Provider_WhenTheStateIsSetRepeatedlyDuringAHungCheck_ShouldStillSignOutByTheFirstChecksDeadline` | pending |
 | M14 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | Pass `latestVerdictAt: null` (deadline from each check's start) | `Provider_WhenTheStateIsSetRepeatedlyDuringAHungCheck_ShouldStillSignOutByTheFirstChecksDeadline`, `Provider_ForAnOverduePrincipal_ShouldCheckAtOnceWithTheRemainingDeadline` | pending |
 | M15 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | `SetAuthenticationState` writes state and generation without taking the lock | `Provider_WhenAStateIsSetWhileAVerdictIsBeingApplied_ShouldWaitForTheLockAndKeepTheNewerState` | pending |
@@ -2352,11 +2398,11 @@ Each states what this plan assumes or what the human chose, and why.
 - **OQ-2** Cookie validator (R2 q1). Assumed: a custom `OnValidatePrincipal` over a shared verdict.
   Why: `SecurityStampValidator`'s rejection path signs out of two schemes this host does not register
   and throws (AR-C1), and one verdict keeps cookie and circuit decisions structurally equal.
-- **OQ-3** Values (R2 q3, q4). Open: the human decides them before Phase 1's coder turn (H16). Until then,
-  interval 30 min, deadline 15 s, idle 8 h, absolute 12 h, one interval for both paths, are unapproved
-  defaults; the code defaults and appsettings.json both follow the decision. Why these defaults: 30 min keeps
-  today's circuit cost; 15 s matches SqlClient's default connect timeout; idle and absolute fit a working
-  day. Candidate (b), the pausing free database, as an input to the hosting decision and not a reason to
+- **OQ-3** Values (R2 q3, q4). Decided by the human on 2026-11-13 (H17): interval 15 min, deadline 15 s, idle
+  8 h, absolute 12 h, one interval for both paths, as the starting configuration of PR 7's demo; the code
+  defaults and appsettings.json both carry them. The reasons, the cost that is not measured yet and the rule
+  for any later loosening are H17's. Candidate (b), the pausing free database, as an input to the hosting
+  decision and not a reason to
   loosen anything: its first connection after a pause fails with 40613 and its resume takes about a minute
   (T1:197-198), longer than the 15 s deadline, so with fail-closed an idle circuit is signed out at its next
   check once the database has paused, and a cookie whose check falls during a resume is rejected; the user
@@ -2364,8 +2410,8 @@ Each states what this plan assumes or what the human chose, and why.
   tests, with each value a whole number of seconds (X1), `IdleTimeout > 2 × RevalidationInterval`,
   `AbsoluteLifetime >= 2 × RevalidationInterval + ValidationDeadline` and `ValidationDeadline >= 2 s` together
   suffice (Phase 2, Keep-alive); the at-cap test's `RevalidationInterval >= 3 s` comes from them together with
-  the guard's `ValidationDeadline < RevalidationInterval` (X3). Values outside them may meet a test's own
-  condition, and where one does not, the coder stops and reports (J7).
+  the guard's `ValidationDeadline < RevalidationInterval` (X3). H17's values meet all of them. Values outside
+  them may meet a test's own condition, and where one does not, the coder stops and reports (J7).
 - **OQ-4** Failure policy (R2 q2, q6; AR-K2). The human's chosen direction of 2026-11-08 (H9), subject to
   the re-review: G = 0, fail closed on every non-cancellation failure on both paths, no tolerance in this PR;
   any later tolerance is a separate human decision. Candidate (b)'s consequence is the one OQ-3 states.
