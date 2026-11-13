@@ -88,7 +88,7 @@ Answers `thoughts/shared/reviews/2026-11-08_feat-pr7-session-security-plan-revie
 | 7 | Q5: the token lifetime as `Jwt:AccessTokenMinutes`; the plan:750 test | planner | met | Goal; Session bound, "Not covered"; ADR coverage; Phase 4 test; Phase 5 row :174 | `DemoDisable_ShouldLeaveAnIssuedAccessTokenValidForItsConfiguredLifetime` | Renamed and redesigned: it shows the token still reads after the disable and that `exp - iat` equals the host's `Jwt:AccessTokenMinutes`; the expiry itself is `AuthPipelineTests.ProtectedEndpoint_WithAnExpiredBearerToken_ShouldReturn401ProblemJson` (AuthPipelineTests.cs:92). Observing the expiry on a fake clock would need bearer validation on the host's `TimeProvider`, out of scope |
 | 8 | Q6: the real base, the PR base, how the research commits reach `main` | H6 | met | Plan header; Pipeline and order, step 8 | The human runs `git merge-base main HEAD` (expected `1286ea1`) before the PR-end sequence | H6 chooses the review's second option: carried in this PR, said in the PR body and in the whole-branch review's range |
 | 9 | Q7: Phase 5 keeps the roadmap consistent; non-goal and check rewritten | H7 | met | Phase 5 (Files, texts); Non-goals; Phase 5 Validation | Phase 5 Grep checks | Phase 5 records the split as rows 7a, 7b and 7c and the order change; the label "PR 7 (a)" is never written |
-| 10 | Q8: lock kind, no await, field order, external writer, re-entrant test, race test | H2, H15 | met differently | Phase 3, B1, B2, B3, B4, B7, B8, B10, B11, B12; Phase 3 Files (Program.cs: no interface registration); Fixtures `SessionTimeProvider` (`BlockNextReadUnder`, `RecordReadsUnder`, `AdvanceOnNextReadUnder`, `Disarm`) and `ProviderLockProbe` (background `TestThread`s); the evidence standard in Phase 3's tests | Phase 3 `CircuitStateWriteTests` (eight cases, each with the evidence standard stated there; since r5 (Y1), the external-writer race's newer state is an unauthenticated state that starts no run, r6 O4); `Provider_WhenALateInvalidResultArrivesAfterAReconnect_ShouldKeepTheNewerState`; `Provider_WhenDisposedWhileAnInvalidVerdictWaitsForTheLock_ShouldDiscardItAndPublishNothing`; `StaticRender_ShouldWriteTheAuthenticationStateOnce`, `TheProvider_ShouldNotBeRegisteredAsAHostEnvironmentAuthenticationStateProvider`; M12, M15, M16, M24, M25, M27, M29, M30 | Under H2 the provider owns `SetAuthenticationState` and does not subscribe to its own event, so the re-entrant B1 call of the review no longer exists. The races are tested deterministically without a seam in `src/`: the test finds the provider's lock by reflection; the test clock blocks, advances or records only reads made while the reading thread holds that lock; writers run on dedicated background threads observed in a blocked wait state (a runtime claim listed UNVERIFIED with a stop-and-report); subscribers record what they observe and the test thread asserts it; every case releases what it blocks in `finally`. B10 separates what the write order and the notification order guarantee, with its limit. B11 lists all four kinds of critical section. B4's discards are reached by tests under H15 and observed through Information 3204 (superseded) and 3205 (disposed). The interface registration is removed, because static rendering would then write the state twice (advisor reading). The one test-facing member is `CurrentRun` (B12), justified there. Since r3, a run's source has one owner once it leaves the current-run field (B8, J1), `CurrentRun` is read by B11's rule (J3; since r6, R1, B11 also states which writes store into it, and where), and every test thread's `Completion` is asserted (J5) |
+| 10 | Q8: lock kind, no await, field order, external writer, re-entrant test, race test | H2, H15 | met differently | Phase 3, B1, B2, B3, B4, B7, B8, B10, B11, B12; Phase 3 Files (Program.cs: no interface registration); Fixtures `SessionTimeProvider` (`BlockNextReadUnder`, `RecordReadsUnder`, `AdvanceOnNextReadUnder`, `Disarm`) and `ProviderLockProbe` (background `TestThread`s); the evidence standard in Phase 3's tests | Phase 3 `CircuitStateWriteTests` (eight cases, each with the evidence standard stated there; since r5 (Y1), the external-writer race's newer state is an unauthenticated state that starts no run, r6 O4); `Provider_WhenALateInvalidResultArrivesAfterAReconnect_ShouldKeepTheNewerState`; `Provider_WhenDisposedWhileAnInvalidVerdictWaitsForTheLock_ShouldDiscardItAndPublishNothing`; since r7 (S1), `Provider_WhenAVerdictIsDiscardedAsSuperseded_ShouldLeaveCurrentRunOnTheNewerRun`; `StaticRender_ShouldWriteTheAuthenticationStateOnce`, `TheProvider_ShouldNotBeRegisteredAsAHostEnvironmentAuthenticationStateProvider`; M12, M15, M16, M24, M25, M27, M29, M30, M31 | Under H2 the provider owns `SetAuthenticationState` and does not subscribe to its own event, so the re-entrant B1 call of the review no longer exists. The races are tested deterministically without a seam in `src/`: the test finds the provider's lock by reflection; the test clock blocks, advances or records only reads made while the reading thread holds that lock; writers run on dedicated background threads observed in a blocked wait state (a runtime claim listed UNVERIFIED with a stop-and-report); subscribers record what they observe and the test thread asserts it; every case releases what it blocks in `finally`. B10 separates what the write order and the notification order guarantee, with its limit. B11 lists all four kinds of critical section. B4's discards are reached by tests under H15 and observed through Information 3204 (superseded) and 3205 (disposed). The interface registration is removed, because static rendering would then write the state twice (advisor reading). The one test-facing member is `CurrentRun` (B12), justified there. Since r3, a run's source has one owner once it leaves the current-run field (B8, J1), `CurrentRun` is read by B11's rule (J3; since r6, R1, B11 also states which writes store into it, and where), and every test thread's `Completion` is asserted (J5) |
 | 11 | Citations at plan:38, :34, :41; plan:42's premise; "decision 1" at plan:9 | planner; plan:42 under H3 | met | Slicing rationale (2); Where the moved items go, rows "Global limiter", "Retry strategy", "Rotating", "Demo seeder-against-seeder race" | — | — |
 | 12 | F1: isolation on the shared session host | planner | met | Phase 1, Fixtures and the shared-host rules (including `ResetAsync`'s order and the clock realignment after fractional cases), and since r4 the session-host request rule (N1), widened in r5 (Y1), with the run-await rule beside it (r5, Y1); Phase 3, `ProviderLockProbe` and the evidence standard (releases in `finally`; `Dispose` takes the lock, B7); Phase 4, `DemoDisableRevocationTests` and `InterferencePlan.Armed` | Fixture contract (per-user records, `ResetAsync` disarms the clock before it releases reader holds, `Disarm` releases a blocked read, host booted in `GetSessionHostAsync`, `StartThread` makes background threads that capture their exception, and since r3 every case awaits each thread's `Completion`, J5); a positive control in every demo-disable case; one user per lockout case | — |
 | 13 | F2: one absolute deadline, every timer registered before the read | H1 | met | Phase 1, C4-C5 | `CheckAsync_WhenTheClockPassesTheDeadlineDuringTheReaderCall_ShouldReturnDeadlineExceeded`; M2 | M2 rewritten for the new rule |
@@ -239,7 +239,21 @@ now points at the external-writer race's change. No mutation row changes.
 
 | # | Required change | Governs | Disposition | Where in the plan | Tests or validation | Reason where it differs, is deferred or not met |
 |---|---|---|---|---|---|---|
-| R1 | The run-await rule requires the late-invalid case to capture its newer set's run, which B11's read rule did not allow; whether that capture is correct depends on which writes store into `CurrentRun`, which the plan did not state | planner (H2: no seam) | met | Phase 3: the `CurrentRun` comment (Signatures); B11 (the store's place in the after-lock order, the store rule, B11's limit, the read rule restated, the one set it excludes, and how each part is checked); B12; "Unreached or argued" (the code-review items); the late-invalid case (run B and the setter's capture); change 10, the nested-set case, the disposal-discard case, `Provider_AfterDispose_ShouldStoreAndDeliverANewStateButStartNoRun` and `Provider_ForAValidUser_ShouldCheckAgainOneIntervalAfterEachCheckStart` (their `CurrentRun` observations); Phase 1, the run-await rule; rows 10 and J3, and the Y1 row's "one such set" | `Provider_WhenAnInvalidVerdictIsApplied_ShouldStartNoRunAndALaterStateSetShouldStartOne` (a set stores its run's task before it delivers; a run's sign-out write stores a completed task); `Provider_WhenASubscriberSetsAStateFromInsideANotification_ShouldNotDeadlockAndShouldDeliverItAfterwards` (that sign-out store comes before the run's delivery, and nothing stores after it); `Provider_AfterDispose_ShouldStoreAndDeliverANewStateButStartNoRun` (a set that starts no run stores a completed task); `Provider_WhenDisposedWhileAnInvalidVerdictWaitsForTheLock_ShouldDiscardItAndPublishNothing` (neither `Dispose` nor a verdict discarded for a disposed provider stores); `Provider_ForAValidUser_ShouldCheckAgainOneIntervalAfterEachCheckStart` (an applied `Valid` stores nothing); `Provider_WhenALateInvalidResultArrivesAfterAReconnect_ShouldKeepTheNewerState` (the setter captures run B); code review for a verdict discarded as superseded | The store rule is the review's example. A state set stores the task of the run it started, or a completed task when it started none, and a run's own sign-out write stores a completed task, both after the new run starts and before the delivery; a discarded verdict, an applied `Valid` and `Dispose` store nothing. The store before delivery keeps the comment's invariant in the nested-set case: run A's sign-out write stores before the delivery during which the subscriber's set stores the new state's run, and nothing stores after it. A sign-out write stores a completed task, rather than nothing, so that `CurrentRun` is the current generation's run task, or a completed task when that generation has none, as the comment says; this also keeps the Y1 row's "one such set" true, since run A's sign-out store may still land after the external-writer race's newer set's, and that set is the only one the plan names that would start a run and after whose store another write's store may land. Of the review's two ways, the read rule is restated as what the reads rely on: no other write's store can land between the store a read relies on and the read. It is chosen because it holds for every read the plan names without moving any: test-thread reads with no other write possible; the late-invalid setter's, while run A may still be discarding, because run A's verdict, superseded by that set, stores nothing, and run B waits for a due time the case never reaches; the nested-set subscriber's, because run A's sign-out write stored before it delivered; and reads made after awaiting every writer whose store could land later. B11's second way for the late-invalid case would also have needed the nested-set read moved, and it rests on the same discard rule, because the last store wins. The capture is named in the late-invalid case, with that reason. Each part of the store rule is checked by a test that observes it without a seam, except one: that a verdict discarded as superseded stores nothing. The late-invalid case relies on it but cannot place a store of run A's after the setter's without a seam, because run A's discard and the setter's after-lock steps run at the same time, so it is a code-review item beside B11's others |
+| R1 | The run-await rule requires the late-invalid case to capture its newer set's run, which B11's read rule did not allow; whether that capture is correct depends on which writes store into `CurrentRun`, which the plan did not state | planner (H2: no seam) | met | Phase 3: the `CurrentRun` comment (Signatures); B11 (the store's place in the after-lock order, the store rule, B11's limit, the read rule restated, the one set it excludes, and how each part is checked); B12; "Unreached or argued" (the code-review items; the store-rule item removed in r7, S1); the late-invalid case (run B and the setter's capture); change 10, the nested-set case, the disposal-discard case, `Provider_AfterDispose_ShouldStoreAndDeliverANewStateButStartNoRun` and `Provider_ForAValidUser_ShouldCheckAgainOneIntervalAfterEachCheckStart` (their `CurrentRun` observations); Phase 1, the run-await rule; rows 10 and J3, and the Y1 row's "one such set" | `Provider_WhenAnInvalidVerdictIsApplied_ShouldStartNoRunAndALaterStateSetShouldStartOne` (a set stores its run's task before it delivers; a run's sign-out write stores a completed task); `Provider_WhenASubscriberSetsAStateFromInsideANotification_ShouldNotDeadlockAndShouldDeliverItAfterwards` (that sign-out store comes before the run's delivery, and nothing stores after it); `Provider_AfterDispose_ShouldStoreAndDeliverANewStateButStartNoRun` (a set that starts no run stores a completed task); `Provider_WhenDisposedWhileAnInvalidVerdictWaitsForTheLock_ShouldDiscardItAndPublishNothing` (neither `Dispose` nor a verdict discarded for a disposed provider stores); `Provider_ForAValidUser_ShouldCheckAgainOneIntervalAfterEachCheckStart` (an applied `Valid` stores nothing); `Provider_WhenALateInvalidResultArrivesAfterAReconnect_ShouldKeepTheNewerState` (the setter captures run B); since r7, `Provider_WhenAVerdictIsDiscardedAsSuperseded_ShouldLeaveCurrentRunOnTheNewerRun` (a verdict discarded as superseded stores nothing, S1) and `Provider_ForAnAnonymousState_ShouldPublishItAndStartNoRun` (a set taking one of B2's no-run branches stores a completed task, O2) | The store rule is the review's example. A state set stores the task of the run it started, or a completed task when it started none, and a run's own sign-out write stores a completed task, both after the new run starts and before the delivery; a discarded verdict, an applied `Valid` and `Dispose` store nothing. The store before delivery keeps the comment's invariant in the nested-set case: run A's sign-out write stores before the delivery during which the subscriber's set stores the new state's run, and nothing stores after it. A sign-out write stores a completed task, rather than nothing, so that `CurrentRun` is the current generation's run task, or a completed task when that generation has none, as the comment says; this also keeps the Y1 row's "one such set" true, since run A's sign-out store may still land after the external-writer race's newer set's, and that set is the only one the plan names that would start a run and after whose store another write's store may land. Of the review's two ways, the read rule is restated as what the reads rely on: no other write's store can land between the store a read relies on and the read. It is chosen because it holds for every read the plan names without moving any: test-thread reads with no other write possible; the late-invalid setter's, while run A may still be discarding, because run A's verdict, superseded by that set, stores nothing, and run B waits for a due time the case never reaches; the nested-set subscriber's, because run A's sign-out write stored before it delivered; and reads made after awaiting every writer whose store could land later. B11's second way for the late-invalid case would also have needed the nested-set read moved, and it rests on the same discard rule, because the last store wins. The capture is named in the late-invalid case, with that reason. Each part of the store rule is checked by a test that observes it without a seam. In r6 one part, that a verdict discarded as superseded stores nothing, was left to code review on a reason true only of the late-invalid case's construction; since r7 (S1) a holder variant of that case observes it, and B2's no-run branches are observed as well (O2) |
+
+## Review response, re-review r7
+
+Answers `thoughts/shared/reviews/2026-11-13_feat-pr7-session-security-plan-review-r7.md` (NEEDS_REVISION on
+`143f0d1`), with a row for its one required change. No new human decision. All three observations are taken:
+O1 in change 10, which now asserts that the later set's run task has not completed, as the nested-set case
+does; O2 in `Provider_ForAnAnonymousState_ShouldPublishItAndStartNoRun`, which now observes the store of a set
+that takes one of B2's no-run branches, so the R1 row's claim that each part is checked holds; and O3 in the
+run-await rule and the sign-out setup, whose pool-thread wording is replaced, with the thread that runs a run's
+continuation marked UNVERIFIED and what settles it named. One mutation row is added, M31, bound to the new case.
+
+| # | Required change | Governs | Disposition | Where in the plan | Tests or validation | Reason where it differs, is deferred or not met |
+|---|---|---|---|---|---|---|
+| S1 | The one part of the store rule left to code review, that a verdict discarded as superseded stores nothing, can be observed without a seam with the holder technique the plan already uses, so the plan's reason for leaving it to code review does not hold | planner (H2: no seam) | met | Phase 3 tests: `Provider_WhenAVerdictIsDiscardedAsSuperseded_ShouldLeaveCurrentRunOnTheNewerRun`, beside the late-invalid case, and the evidence standard's list of cases; B11, "How the store rule is checked"; "Unreached or argued" (the item removed); Mutation proofs M31; row 10; the r6 R1 row's tests and reason | `Provider_WhenAVerdictIsDiscardedAsSuperseded_ShouldLeaveCurrentRunOnTheNewerRun`; M31 | The review's first option; the plan's own rules let its construction work. The holder enters the provider's lock before read A is released, as in the disposal-discard case, so run A, sent to B4's lock once 3003 is written, waits for it. The holder's set re-enters the lock (Learn, `Lock.Enter`), and all of that set's after-lock steps, the store of run B's task included, run on the holder thread before it releases the lock; so run A's discard comes after that store every time, and a discard that stored would leave a completed task for the final read. The holder's read meets B11's read rule at once, since run A cannot enter yet; the final read follows the awaits of B11's second way. No `...Under` trigger is armed, because run B's first clock read is made on the holder thread while it holds the lock and would take it; no subscriber is attached, because the newer set delivers under the holder's lock. The case reaches B4's compare, so M12 fails it too, and M31 binds it. The late-invalid case stays as it is, for its J1 role: a holder cannot produce the ownership interleaving, because run A is blocked while the holder cancels |
 
 ---
 
@@ -994,11 +1008,17 @@ superseded run's source was cancelled by the write that superseded it (B7, B8), 
 token (B5), by a discard (B4) or by its own sign-out, and its task completes only after the run's `finally`
 (B8). The await is needed because a step of a cancelled run can still come after the disposal, by the plan's
 own text, and is not bounded in time: a run whose B4 applied a `Valid` just before the disposal reads the clock
-once more, outside the lock, to compute its next wait (B3). B4 applies that `Valid` after a read that completes
-on the thread pool, since the reader control releases reads through `RunContinuationsAsynchronously` and the
-real store's I/O is asynchronous, so this step can run on a pool thread after the disposal. A second step may
-come after the disposal as well: a run whose due-time wait completed just before the disposal, but whose
-continuation had not yet run, makes `CheckAsync`'s clock reads (C2, C5) and invokes the reader with its
+once more, outside the lock, to compute its next wait (B3). B4 applies that `Valid` in the read's continuation,
+which never runs inside the test's own call, since the reader control releases reads through
+`RunContinuationsAsynchronously` and the real store's I/O is asynchronous, so this step can run on another
+thread after the disposal. That the continuation runs on another thread than the test's is UNVERIFIED: the
+xUnit 2.9.3 runner may post it to a synchronization context of its own; reading xUnit 2.9.3's test invoker and
+assembly runner, or recording `Thread.CurrentThread.IsThreadPoolThread` and the thread's id in the sign-out
+setup's first run, settles it (r7, O3). If that context had a single worker, a run blocked at B4's lock or in a
+blocked subscriber would also hold up the test's own continuations, so the real-time bounds could not fire (the
+review's reading, UNVERIFIED); a case that hangs past its bounds is a stop-and-report for the coder. A second
+step may come after the disposal as well: a run whose due-time wait completed just before the disposal, but
+whose continuation had not yet run, makes `CheckAsync`'s clock reads (C2, C5) and invokes the reader with its
 cancelled token, which the reader control records as a call for the run's user, before C7's rule (1) ends it.
 That step exists only if the run's continuation after a completed due-time wait does not run inside the
 `Clock.Advance` call that completed the wait, which is UNVERIFIED: reading
@@ -1505,14 +1525,16 @@ Behaviour contract (each item is tested, or listed under "Unreached or argued"):
   state that starts no run, and captures nothing (the run-await rule, Phase 1); the delivery cases' sets start
   no run in any case.
 
-  How the store rule is checked (r6, R1), each part by a test that observes it without a seam where one can:
-  that a set stores its run's task, and before it delivers, by change 10's later set; that a set that starts no
-  run stores a completed task, by `Provider_AfterDispose_ShouldStoreAndDeliverANewStateButStartNoRun`; that a
-  run's sign-out write stores a completed task, by change 10's first read, and before it delivers, by the
-  nested-set case; that `Dispose` and a verdict discarded for a disposed provider store nothing, by the
-  disposal-discard case; and that an applied `Valid` stores nothing, by
-  `Provider_ForAValidUser_ShouldCheckAgainOneIntervalAfterEachCheckStart`. That a verdict discarded as
-  superseded stores nothing is a code-review item ("Unreached or argued").
+  How the store rule is checked (r6, R1; completed in r7, S1 and O2), each part by a test that observes it
+  without a seam: that a set stores its run's task, and before it delivers, by change 10's later set; that a set
+  that starts no run stores a completed task, for B2's no-run branches by
+  `Provider_ForAnAnonymousState_ShouldPublishItAndStartNoRun` and for a set after `Dispose` by
+  `Provider_AfterDispose_ShouldStoreAndDeliverANewStateButStartNoRun`; that a run's sign-out write stores a
+  completed task, by change 10's first read, and before it delivers, by the nested-set case; that `Dispose` and
+  a verdict discarded for a disposed provider store nothing, by the disposal-discard case; that a verdict
+  discarded as superseded stores nothing, by
+  `Provider_WhenAVerdictIsDiscardedAsSuperseded_ShouldLeaveCurrentRunOnTheNewerRun`; and that an applied `Valid`
+  stores nothing, by `Provider_ForAValidUser_ShouldCheckAgainOneIntervalAfterEachCheckStart`.
 - **B12. `CurrentRun`, the one test-facing member.** Internal and read-only, with no production caller. It
   replaces the internal `ValidateSecurityStampAsync` the current tests call (SecurityStampRevalidationTests.cs:57).
   Without it, a test of "a superseded verdict changes nothing" has no completion point to await except
@@ -1570,11 +1592,9 @@ Unreached or argued, with the reason:
   run's completion handle, while the run as owner disposes its source in its `finally` (X2). No seam-free test
   can force the interleavings the ownership rule closes, because they need a pause between a write's lock exit
   and its cancel; the late-invalid case's setter `Completion` (J5) reports an `ObjectDisposedException` on a
-  run where the interleaving does happen. Of B11's store rule (r6, R1), one part is a code-review item: that a
-  verdict B4 discards as superseded stores nothing into `CurrentRun`. The late-invalid case's setter capture
-  relies on it, but no seam-free test can place a store of run A's after the setter's, because run A's discard
-  and the setter's after-lock steps run at the same time. The store's place in the after-lock order is observed
-  by change 10 and the nested-set case (B11).
+  run where the interleaving does happen. No part of B11's store rule (r6, R1) is left to code review: since r7
+  (S1) each part is observed by the test B11 names, and the store's place in the after-lock order by change 10
+  and the nested-set case.
 
 ### Tests to add
 
@@ -1594,7 +1614,10 @@ the generation's `CurrentRun`, captured right after its set.
   response: one notification. Two writes on the request's thread would each finish their delivery before
   returning, so a count of one shows one write)
 - `Provider_BeforeAnyStateIsSet_ShouldThrowLikeTheFrameworkProvider`
-- `Provider_ForAnAnonymousState_ShouldPublishItAndStartNoRun`
+- `Provider_ForAnAnonymousState_ShouldPublishItAndStartNoRun` (r7, O2: a principal validated at the current
+  time is set first, and its run's task is captured; then an anonymous state is set and published as given, and
+  `CurrentRun`, read right after that set, is a completed task and not the captured one, so a set that takes one
+  of B2's no-run branches stores a completed task (B11))
 - `Provider_BeforeTheCheckIsDue_ShouldNotReadTheStore`
 - `Provider_AfterARevocation_ShouldSignTheCircuitOutAtItsNextCheck` (Theory: stamp change, moved and
   extended; role removal; role addition; deletion. Asserts Information 3202)
@@ -1658,6 +1681,28 @@ the generation's `CurrentRun`, captured right after its set.
   written no token is consulted until B4's compare, and the newer set cannot cancel run A before its own lock is
   released, so run A has nowhere to go but the compare; the two rules are code-review items. Without the
   compare (M12), run A's anonymous overwrites the newer state and no 3204 is written)
+- `Provider_WhenAVerdictIsDiscardedAsSuperseded_ShouldLeaveCurrentRunOnTheNewerRun` (r7, S1: the late-invalid
+  case's holder variant; the evidence standard below applies, and no `...Under` trigger is armed, because run
+  B's first clock read is made on the holder thread while it holds the lock. Run A's read for an overdue
+  principal hangs and the user is deleted; the test captures run A's task (`CurrentRun`) right after that set.
+  A dedicated holder thread enters the provider's lock, as in the disposal-discard case. Read A is released;
+  the test awaits Information 3003 (`UserMissing`) for the user, which by C11 and B4's no-token rule sends run
+  A to B4's lock, where it must wait for the holder. On the test's signal, the holder, still holding the lock,
+  sets a newer principal, validated at the current time so that its run, run B, waits for a due time the case
+  never reaches (B3), re-entering the lock (Learn, `Lock.Enter`): that set's after-lock steps, the cancellation
+  of run A's source, run B's start, the store of run B's task, the delivery and the log, all run on the holder
+  thread before it lets the lock go. The holder then records `CurrentRun` (B11, the first way: run A cannot
+  enter the lock yet), which also captures run B's task for the run-await rule, and releases the lock. The test
+  awaits Information 3204 for the user, then run A's task and the holder's `Completion`, which completes
+  successfully (J5), and only then reads `CurrentRun` (B11, the second way): still the task the holder
+  recorded, which has not completed. A store by run A's superseded discard could land only after the holder's
+  store, so the case fails every time such a discard stores (B11's store rule). It also asserts no Information
+  3202 for the user and that the newer principal is the state. It attaches no subscriber: the newer set
+  delivers while the holder holds the lock, so a subscriber would run under it and could record nothing that
+  depends on the lock. It does not replace the late-invalid case, whose setter `Completion` keeps its J1 role:
+  a holder cannot produce the ownership interleaving, because run A is blocked while the holder cancels.
+  Without the compare (M12), run A's anonymous overwrites the newer state and no 3204 is written; with a
+  superseded discard that stores (M31), the final read sees a completed task)
 - `Provider_WhenDisposedWhileAnInvalidVerdictWaitsForTheLock_ShouldDiscardItAndPublishNothing` (G1; the
   evidence standard below applies. Run A's read for an overdue principal hangs and the user is deleted; the
   test captures run A's task (`CurrentRun`) right after that set. A dedicated holder thread enters the
@@ -1698,8 +1743,8 @@ the generation's `CurrentRun`, captured right after its set.
 - `ProviderLogs_ShouldCarryTheUserIdAndNeverTheEmail`
 
 Evidence standard, for every case that blocks, holds or orders (all of `CircuitStateWriteTests`, the late
-invalid case and the disposal-discard case above). An ordering claim rests on observed facts, never on
-elapsed real time:
+invalid case, its holder variant and the disposal-discard case above). An ordering claim rests on observed
+facts, never on elapsed real time:
 - The provider's lock comes from `ProviderLockProbe.FindLock`. A clock read is shown to be made under that
   lock because `SessionTimeProvider` blocks, advances or records only reads made while the reading thread
   holds it; the in-lock reads are recorded in order with their thread ids (`RecordReadsUnder`) and asserted.
@@ -1724,8 +1769,9 @@ elapsed real time:
 - Real-time bounds (10 s) only turn a hang into a failure; they prove nothing.
 
 "The sign-out setup" means: an overdue principal is set, its read hangs, the user is deleted, and the read is
-released, so the run applies anonymous on a pool thread. Delivery cases that need no run use completed,
-unauthenticated states, told apart by a claim.
+released, so the run applies anonymous in its own continuation, outside the test's release call; that it runs
+on another thread than the test's is UNVERIFIED (Phase 1, the run-await rule, names what settles it). Delivery
+cases that need no run use completed, unauthenticated states, told apart by a claim.
 
 `CircuitStateWriteTests` (shared session host; H2; no seam in `src/`):
 
@@ -1735,7 +1781,8 @@ unauthenticated states, told apart by a claim.
   task, and not run A's task, so run A's sign-out write stored one (B11, r6 R1); one store read; then a
   subscriber is attached and a fresh state set adds one in-lock read; the subscriber records `CurrentRun` when
   that set's own delivery reaches it, and `CurrentRun`, read right after that set (the first way), is the same
-  task, a run that waits for its due time, so the set stored its run's task before it delivered (r6, R1))
+  task, which has not completed, and no read beyond the setup's has happened: a run that waits for its due
+  time; so the set stored its run's task, and before it delivered (r6, R1; r7, O1))
 - `Provider_WhenASubscriberSetsAStateFromInsideANotification_ShouldNotDeadlockAndShouldDeliverItAfterwards`
   (the sign-out setup, with a subscriber that sets a new principal when it receives anonymous; the subscriber
   records that the lock was not held; the nested write's in-lock read is recorded on the subscriber's thread
@@ -2268,6 +2315,7 @@ SKILL.md:48). Logs go to `TestResults/feat-pr7-session-security/mutations/<ID>.t
 | M27 | S3 | `Program.cs` | Register the provider as `IHostEnvironmentAuthenticationStateProvider` after :55 | `StaticRender_ShouldWriteTheAuthenticationStateOnce`, `TheProvider_ShouldNotBeRegisteredAsAHostEnvironmentAuthenticationStateProvider` | pending |
 | M29 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | B4 ignores the disposed flag | `Provider_WhenDisposedWhileAnInvalidVerdictWaitsForTheLock_ShouldDiscardItAndPublishNothing` | pending |
 | M30 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | `Dispose` also increments the generation inside its lock | `Provider_WhenDisposedWhileAnInvalidVerdictWaitsForTheLock_ShouldDiscardItAndPublishNothing` (B4's order then writes 3204 in place of 3205) | pending |
+| M31 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | B4's superseded discard stores a completed task into `CurrentRun` | `Provider_WhenAVerdictIsDiscardedAsSuperseded_ShouldLeaveCurrentRunOnTheNewerRun` | pending |
 | M18 | S4 | `DemoAccountSeeder.cs` | Disabled path deletes the account at `Demo:Email`, ignoring the marker | `SeedAsync_WhenDemoIsDisabled_ShouldNotTouchAnUnmarkedAccountAtTheDemoEmail` | pending |
 | M19 | S4 | `DemoAccountSeeder.cs` | Mark an unmarked account at `Demo:Email` instead of refusing it | `SeedAsync_WhenAnUnmarkedAccountHoldsTheDemoEmail_ShouldFailWithNotMarkedAndChangeNothing` | pending |
 | M20 | S4 | `DemoAccountSeeder.cs` | Remove `SetLockoutEnabledAsync(false)` | `SeedAsync_WhenDemoIsEnabled_ShouldCreateTheAccountMarkedLockoutDisabledAndInViewer`, `DemoAccount_AfterFiveWrongPasswords_ShouldStillSignIn` | pending |
