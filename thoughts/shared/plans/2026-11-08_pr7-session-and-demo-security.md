@@ -100,7 +100,7 @@ the section Review response, re-review r8) or "planner".
 | 18 | F7: a reader cancellation caused by the deadline is `DeadlineExceeded` | H1 | met | Phase 1, C7 (classification order) | `CheckAsync_WhenTheStoreHonoursTheDeadlineToken_ShouldReturnDeadlineExceeded`; M4 | — |
 | 19 | F8: Phase 3's query frequency; db-reviewer on Phase 3 | H5 | met | DB review, Phase 3 row | `db-review-phase3` file | — |
 | 20 | F9: the `auth.AspNetUserClaims` scan accepted, with its reason | H5 | met | DB review, Phase 4 row | `db-review-phase4` file | Accepted under the current demo scale, subject to the db-reviewer's evaluation |
-| 21 | F10: the five unstated assumptions; candidate (b) in OQ-3 and OQ-4 | H9, H10, H12, H13, H14 | met; one part deferred | Session policy; Deletion while serving (every row, and its isolation paragraph, r2 G6); Phase 4, IdentityService and "The credential check's own writes"; OQ-3, OQ-4, OQ-5, OQ-8, OQ-11 | Role-addition cases (Phases 1-3); Phase 4 `IssueAsync_ForAUserThatNoLongerExists_ShouldReturnInvalidCredentialsAndTrackNothing`, `LoginApi_WhenTheUserIsDeletedAfterTheCredentialCheck_ShouldAnswer401WithTheInvalidCredentialsDetail`, `LoginForm_WhenTheUserIsDeletedAfterTheCredentialCheck_ShouldIssueACookieThatItsFirstDueRequestRejects`, `LoginApi_WhenTheCredentialCheckLosesAWriteToAConcurrentChange_ShouldAnswer401WithTheInvalidCredentialsDetail`, `LoginForm_WhenTheCredentialCheckLosesAWriteToAConcurrentChange_ShouldShowTheLoginErrorAndSetNoCookie`, `Login_AfterTheResetLostToAConcurrentWrite_ShouldSucceedWhenNoNewConflictOccurs` (re-specified in r2, G2), `SeedAsync_WhenAServingWriteChangesTheAccountBetweenTheReadAndTheStep_ShouldFailWithoutCommittingAndConvergeOnTheNextBoot` (setups fixed in r2, G3; renamed in r3, J4); M28 | The credential check's own writes are closed under H12, with a production change in `IdentityService`; the form door's race after the check is accepted with its real scope (H13); the seeding boot against a serving write is a test and a record (H14). Deferred to 7c: the refresh rotation that races a deletion. Reason: which failure EF Core reports is UNVERIFIED, and the window belongs to 7c's restart model and retry strategy. Closing verification: the interceptor test named in Deletion while serving. Phase 5 adds the known-gap rows |
+| 21 | F10: the five unstated assumptions; candidate (b) in OQ-3 and OQ-4 | H9, H10, H12, H13, H14 | met; one part deferred | Session policy; Deletion while serving (every row, and its isolation paragraph, r2 G6); Phase 4, IdentityService and "The credential check's own writes"; OQ-3 (its candidate (b) consequence restated for H17's interval since r9, R1), OQ-4, OQ-5, OQ-8, OQ-11 | Role-addition cases (Phases 1-3); Phase 4 `IssueAsync_ForAUserThatNoLongerExists_ShouldReturnInvalidCredentialsAndTrackNothing`, `LoginApi_WhenTheUserIsDeletedAfterTheCredentialCheck_ShouldAnswer401WithTheInvalidCredentialsDetail`, `LoginForm_WhenTheUserIsDeletedAfterTheCredentialCheck_ShouldIssueACookieThatItsFirstDueRequestRejects`, `LoginApi_WhenTheCredentialCheckLosesAWriteToAConcurrentChange_ShouldAnswer401WithTheInvalidCredentialsDetail`, `LoginForm_WhenTheCredentialCheckLosesAWriteToAConcurrentChange_ShouldShowTheLoginErrorAndSetNoCookie`, `Login_AfterTheResetLostToAConcurrentWrite_ShouldSucceedWhenNoNewConflictOccurs` (re-specified in r2, G2), `SeedAsync_WhenAServingWriteChangesTheAccountBetweenTheReadAndTheStep_ShouldFailWithoutCommittingAndConvergeOnTheNextBoot` (setups fixed in r2, G3; renamed in r3, J4); M28 | The credential check's own writes are closed under H12, with a production change in `IdentityService`; the form door's race after the check is accepted with its real scope (H13); the seeding boot against a serving write is a test and a record (H14). Deferred to 7c: the refresh rotation that races a deletion. Reason: which failure EF Core reports is UNVERIFIED, and the window belongs to 7c's restart model and retry strategy. Closing verification: the interceptor test named in Deletion while serving. Phase 5 adds the known-gap rows |
 | 22 | F11: plan:201's argument; the no-role wording; the deletion order | H3; planner for plan:201 | met | Phase 1 Files (`JwtAuthenticationExtensions`); Phase 4, Outcome table and Order | `SessionAppSettingsTests`; `SeedAsync_WhenAPreviousMarkedAccountHoldsNoRole_ShouldDeleteIt` | Deletions run first, then the configured account's steps in a fixed order, inside one transaction: the order changes no end state, and deleting first frees any unique name an old account still holds |
 | 23 | F12: answer Touches schema? so `/pr` precondition 7 gates the db-reviews | H5 | met differently | Touches schema?; DB review; Phase 5 known-gap row | The human's PR-end DB check (section DB review) | H5 keeps "No" and adds the manual check and a recorded gap instead of answering yes |
 
@@ -173,7 +173,7 @@ preference, the choice below is the planner's.
 | G4 | B6's last sentence holds only for the case its test builds | planner | met | Phase 3, B6 | `Provider_WhenASubscriberThrowsDuringTheRunsOwnDelivery_ShouldLogTheErrorAndEndTheRun` | Scoped to a delivery during which no other write lands. Under G1's choice `Dispose` raises nothing, so it cannot change the outcome. What holds otherwise is stated |
 | G5 | The scope test's cast is a runtime claim; `dotnet build` cannot settle it | planner | met | Phase 4 tests | `LifecycleScope_TheUserManagersStore_ShouldShareTheScopesIdentityContext` | The cast targets the ten-parameter `UserStore`, which Learn shows declaring the public `Context`, with the four- and nine-parameter types deriving from it (Learn settles the property). Which closed type `AddEntityFrameworkStores` registers stays advisor reading (IdentityEntityFrameworkBuilderExtensions.cs:49-66, IdentityDbContext.cs:49, :77, :111 at v10.0.0), UNVERIFIED, with a stop-and-report on `InvalidCastException` |
 | G6 | The "serving request waiting" row assumes locking reads without saying so | planner | met | Deletion while serving, the isolation paragraph and the seeding-boot rows | — | By reading and UNVERIFIED, as the advisor preferred: the row's assumption (`READ_COMMITTED_SNAPSHOT` off, the SQL Server default) is stated, and what holds where it is on, as Azure SQL Database defaults (Learn): a serving read does not wait and sees the account, which the Session bound covers as a read before R's commit; a serving write still waits and then meets the credential-writes row's lost update; one that commits before the boot writes the row meets the seeding-boot serving-write row. No new 7c item: 7c's disable verification on the real host runs there |
-| G7 | Literals tied to the unapproved defaults (H16) | H16 | met | Phase 1 Files (`EnvanexSessionOptions`); Phase 1 tests (`Host_WithAnInvalidSessionSetting_ShouldNotStart`); Phase 3 tests (the new-circuit case); since r3 (J6), Phase 1 fixture signatures (`SessionSettingPins`' constants) | The two tests, re-specified relative to the pinned options | The code defaults follow H16's values together with appsettings.json |
+| G7 | Literals tied to the unapproved defaults (H16) | H16 | met | Phase 1 Files (`EnvanexSessionOptions`); Phase 1 tests (`Host_WithAnInvalidSessionSetting_ShouldNotStart`); Phase 3 tests (the new-circuit case); since r3 (J6), Phase 1 fixture signatures (`SessionSettingPins`' constants) | The two tests, re-specified relative to the pinned options | The code defaults follow H16's values together with appsettings.json; since r9 (O1), with the values decided (H17), `AppSettings_SessionSection_ShouldShipTheDecidedValues` asserts them as literals |
 | G8 | B3 does not say what a run does after B4 discards its verdict | planner (H15) | met | Phase 3, B3; Phase 3 tests | `Provider_WhenALateInvalidResultArrivesAfterAReconnect_ShouldKeepTheNewerState` asserts no 3202 after 3204; since r3 (J2, O2), after awaiting run A's task, it asserts no 3202 for the user at all | — |
 
 ## Review response, re-review r3
@@ -297,6 +297,22 @@ fails for any value a superseded discard stores other than run B's own task; O3 
 checked" and the r6 R1 row, which now say "one of B2's no-run branches", enough because every branch shares the
 one after-lock store; and O4 in M12's row, which now lists the holder case. No mutation ID is added.
 
+## Review response, re-review r9
+
+Answers `thoughts/shared/reviews/2026-11-13_feat-pr7-session-security-plan-review-r9.md` (NEEDS_REVISION on
+`e45202c`), with a row for each of its two required changes. No new human decision; H17's values and text stay
+as recorded. Both observations are taken: O1 in `SessionAppSettingsTests`, whose new case
+`AppSettings_SessionSection_ShouldShipTheDecidedValues` asserts the four shipped values as literals equal to
+H17's, as JwtAppSettingsTests.cs:38-54 does for the JWT lifetimes, so that a change to them, a human decision
+under H17, fails a test; and O2 in ADR 0009's coverage list, which now names H17's values as the starting
+configuration of PR 7's demo, their reason and unmeasured cost, and the rule for any later loosening. Row 21
+and row G7 point at the changed text and say so. No mutation row changes.
+
+| # | Required change | Governs | Disposition | Where in the plan | Tests or validation | Reason where it differs, is deferred or not met |
+|---|---|---|---|---|---|---|
+| R1 | OQ-3's consequence for circuits on candidate (b) still rests on a 30-minute interval | planner; H17's values and text unchanged | met | OQ-3, candidate (b); row 21 | None: the consequence is scenario arithmetic, UNVERIFIED on the target; observing `app_cpu_billed` and the pause events on the real host with one circuit open, the measurement H17 requires, settles it | The review's first form. OQ-3 now says that the sources' consequence for a lone circuit, that it can find the database paused at its next check, was derived for a 30-minute interval. For H17's 15-minute interval, by T1's scenario figures (T1:194-199, :210-225; corrections C2.4-C2.5), a circuit's checks meet the "never pauses" row's condition, so on candidate (b) the database does not pause while a circuit is open and consumes its allowance at that row's rate; under AutoPause, exhaustion leaves it inaccessible until the next calendar month (T1:199), and with G = 0 every due cookie and every circuit check then fails closed. That a circuit whose check does meet a paused database is signed out stays, as C2.4 states it. The cookie clause, "not a reason to loosen anything" and H17's values and text are unchanged. OQ-4 still says "Candidate (b)'s consequence is the one OQ-3 states", which remains true, so it needs no edit |
+| R2 | C6 states as fact that the real store stops its command at `ApplyBefore` | planner | met | Phase 1, C6 | None: whether and when the command ends is UNVERIFIED; reading Microsoft.Data.SqlClient's cancellation path at the resolved version, or observing on the target a real-store read blocked past its deadline, settles it | Replaced with what Learn settles: the real store is asked to abandon its command at `ApplyBefore` (Microsoft.Data.SqlClient `SqlCommand.ExecuteReaderAsync(CancellationToken)`). Whether and when the command then ends is UNVERIFIED, with what settles it. Nothing in the design depends on it: the check stops waiting at `ApplyBefore` (C7), and a read the check no longer waits for owns its scope and sources (C6). B8's "a read that honours it ends there" stays, since it defines honouring and does not say the real store does. No statement is added that reads do not accumulate or that checks do not pile up |
+
 ---
 
 # Plan: PR 7a — session and demo security
@@ -393,10 +409,12 @@ its title only; the human writes it:
 
 It must cover: why a custom `OnValidatePrincipal` and not `SecurityStampValidator` (AR-C1); the shared
 verdict; `ValidatedAt` as the floored check start; the anchored latest verdict moment, the cap rules and
-decision 4's bound with its exact wording (section Session bound); the circuit provider's one write point
-and its notification order (H2); G = 0 per path and per kind of failure (AR-K2, H9); a role change needs a
-new sign-in; how lockout, administrative lock (`LockoutEnd`), disable, deletion and revoking open
-sessions differ (the lockout decision, R2 S4); demo identity by marker, disable by deletion in one
+decision 4's bound with its exact wording (section Session bound); H17's four values as the starting
+configuration of PR 7's demo, the reason for them and their cost that is not measured yet, and the rule that
+any later loosening of them is a separate human decision based on measurement (H17); the circuit provider's
+one write point and its notification order (H2); G = 0 per path and per kind of failure (AR-K2, H9); a role
+change needs a new sign-in; how lockout, administrative lock (`LockoutEnd`), disable, deletion and revoking
+open sessions differ (the lockout decision, R2 S4); demo identity by marker, disable by deletion in one
 transaction, lockout off, unmarked accounts never adopted or deleted; deletion while serving (H12 to H14);
 the accepted seeder-against-seeder race; the access-token limit as `Jwt:AccessTokenMinutes`; and the
 relation to ADR 0008's public-password premise once OQ-1 is answered.
@@ -781,9 +799,16 @@ public sealed class CookieSignInService
   wait is computed from its absolute instant at registration, so a clock advance that lands before
   registration shortens the wait rather than losing it. No `WaitAsync(TimeSpan)` overload is used (F2).
 - **C6.** The read runs in its own async scope and owns that scope and both sources: all three are disposed
-  when the read ends, even after the wait has ended. The reader gets the linked token, so the real store
-  stops its command at `ApplyBefore`. Argued, not tested: a fault of a read the check stopped waiting for is
-  observed by one continuation that reads `Task.Exception`; a test would depend on garbage-collection timing.
+  when the read ends, even after the wait has ended. The reader gets the linked token, so the real store is
+  asked to abandon its command at `ApplyBefore` (Learn, Microsoft.Data.SqlClient
+  `SqlCommand.ExecuteReaderAsync(CancellationToken)`: "The cancellation token can be used to request that the
+  operation be abandoned before the command timeout elapses"). Whether and when the command then ends is
+  UNVERIFIED: reading Microsoft.Data.SqlClient's cancellation path at the resolved version (6.1.6, T1:234), or
+  observing on the target a real-store read blocked past its deadline (`sys.dm_exec_requests`), settles it.
+  Nothing in the design depends on it: the check stops waiting at `ApplyBefore` (C7), and a read the check no
+  longer waits for owns its scope and sources (above). Argued, not tested: a fault of a read the check stopped
+  waiting for is observed by one continuation that reads `Task.Exception`; a test would depend on
+  garbage-collection timing.
 - **C7.** The wait is `await readTask.WaitAsync(linked.Token)`. Classification, in this order: (1) the
   caller's token is cancelled: rethrow `OperationCanceledException`; (2) the deadline source fired:
   `DeadlineExceeded`, or `LifetimeExceeded` when `ApplyBefore` is the cap, whatever the reader threw (F7),
@@ -818,6 +843,11 @@ public sealed class CookieSignInService
     `LatestVerdictAt`, `EndsAt`)
 - `tests/Envanex.IntegrationTests/Configuration/SessionAppSettingsTests.cs`:
   - `AppSettings_SessionSection_ShouldBindToTheCodeDefaults` (the JwtAppSettingsTests pattern)
+  - `AppSettings_SessionSection_ShouldShipTheDecidedValues` (r9, O1: the binding of the shipped
+    appsettings.json equals, as literals written in the test, `RevalidationInterval` 15 min,
+    `ValidationDeadline` 15 s, `IdleTimeout` 8 h and `AbsoluteLifetime` 12 h, as JwtAppSettingsTests.cs:38-54
+    asserts the shipped JWT lifetimes. These are H17's values: a change to them is a human decision (H17), and
+    it fails this test)
   - `Host_WithAnInvalidSessionSetting_ShouldNotStart` (G7, J6: override `Auth:Session:ValidationDeadline`
     with `SessionSettingPins.RevalidationInterval`, the pinned interval, so the deadline is not shorter than
     the interval whatever the pinned values are (H17's today); an `InvalidOperationException` naming that key
@@ -2404,9 +2434,21 @@ Each states what this plan assumes or what the human chose, and why.
   for any later loosening are H17's. Candidate (b), the pausing free database, as an input to the hosting
   decision and not a reason to
   loosen anything: its first connection after a pause fails with 40613 and its resume takes about a minute
-  (T1:197-198), longer than the 15 s deadline, so with fail-closed an idle circuit is signed out at its next
-  check once the database has paused, and a cookie whose check falls during a resume is rejected; the user
-  then signs in against the same resuming database (corrections :217-228, R2:254, :342). For the cookie cap
+  (T1:197-198), longer than the 15 s deadline, so with fail-closed a cookie whose check falls during a resume
+  is rejected; the user then signs in against the same resuming database (R2:254). The sources' consequence
+  for circuits, that a lone circuit with no other traffic can find the database paused at its next check
+  (corrections C2.4, :217-225; R2:341-342), was derived for a 30-minute interval. For H17's 15-minute
+  interval, by T1's scenario figures (T1:194-199, :210-225; corrections C2.4-C2.5), a circuit's checks meet
+  the "never pauses" row's condition, "a session or query at least every 15 min" (T1:225), since by those
+  figures the database pauses no earlier than S + D, about 19 minutes, after its last query (T1:210-217): so
+  on candidate (b) the database does not pause while a circuit is open, and it consumes its allowance at that
+  row's rate, gone after about 40.7 hours online at minimum billing (T1:225). Under AutoPause, exhaustion
+  leaves the database inaccessible until the next calendar month (T1:199), and with G = 0 every due cookie and
+  every circuit check then fails closed. A circuit whose check does meet a paused database is still signed
+  out (corrections C2.4). This consequence is scenario arithmetic, UNVERIFIED on the target (T1:229-237;
+  corrections C2.5); S in particular is implementation behaviour, not a guarantee (T1:212-213). It is to be
+  measured on the real host, as H17 requires: observing `app_cpu_billed` and the pause events with one
+  circuit open settles it. For the cookie cap
   tests, with each value a whole number of seconds (X1), `IdleTimeout > 2 × RevalidationInterval`,
   `AbsoluteLifetime >= 2 × RevalidationInterval + ValidationDeadline` and `ValidationDeadline >= 2 s` together
   suffice (Phase 2, Keep-alive); the at-cap test's `RevalidationInterval >= 3 s` comes from them together with
