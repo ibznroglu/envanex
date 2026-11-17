@@ -3,6 +3,7 @@ using Envanex.Application.Authentication;
 using Envanex.Web.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
@@ -37,6 +38,14 @@ public static class JwtAuthenticationExtensions
         // are first built: a typo must stop the host coming up, not surface on the first sign-in.
         var cookieSecurePolicy = CookieSecurePolicyResolver.Resolve(
             configuration[CookieSecurePolicyResolver.SettingKey]);
+
+        // Bound once and guarded here, for the same reason. The instance the guard checked is the
+        // one IOptions<EnvanexSessionOptions> serves, so no second binding can disagree with it.
+        var sessionOptions = configuration.GetSection(EnvanexSessionOptions.SectionName).Get<EnvanexSessionOptions>()
+            ?? new EnvanexSessionOptions();
+        EnvanexSessionOptionsGuard.ThrowIfInvalid(sessionOptions);
+        services.AddSingleton(Options.Create(sessionOptions));
+        services.AddSingleton<SessionVerdictService>();
 
         services.AddAuthentication(authentication =>
             {

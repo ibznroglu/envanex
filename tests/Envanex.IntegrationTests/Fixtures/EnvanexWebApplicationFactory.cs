@@ -75,6 +75,9 @@ public sealed class EnvanexWebApplicationFactory : WebApplicationFactory<Program
         // not change what the suite does. Per-test overrides still win because they are applied last.
         builder.UseSetting("Demo:Enabled", "false");
 
+        // The session times, pinned for the same reason.
+        SessionSettingPins.Apply(builder);
+
         // Last on purpose: the caller's overrides win over every default above.
         foreach (var (key, value) in _settingOverrides)
         {

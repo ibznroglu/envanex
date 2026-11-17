@@ -57,6 +57,7 @@ public static class IdentityInfrastructureExtensions
             .AddEntityFrameworkStores<EnvanexIdentityDbContext>();
 
         services.AddScoped<IIdentityService, IdentityService>();
+        services.AddScoped<ISessionStateReader, SessionStateReader>();
         services.AddScoped<IRefreshTokenService, RefreshTokenService>();
         services.AddSingleton<IAccessTokenIssuer, JwtAccessTokenIssuer>();
 

@@ -27,15 +27,18 @@ public sealed class CookieSignInService
     private readonly IIdentityService _identityService;
     private readonly UserManager<EnvanexUser> _userManager;
     private readonly IUserClaimsPrincipalFactory<EnvanexUser> _claimsPrincipalFactory;
+    private readonly TimeProvider _timeProvider;
 
     public CookieSignInService(
         IIdentityService identityService,
         UserManager<EnvanexUser> userManager,
-        IUserClaimsPrincipalFactory<EnvanexUser> claimsPrincipalFactory)
+        IUserClaimsPrincipalFactory<EnvanexUser> claimsPrincipalFactory,
+        TimeProvider timeProvider)
     {
         _identityService = identityService;
         _userManager = userManager;
         _claimsPrincipalFactory = claimsPrincipalFactory;
+        _timeProvider = timeProvider;
     }
 
     /// <summary>
@@ -55,6 +58,10 @@ public sealed class CookieSignInService
         ArgumentNullException.ThrowIfNull(email);
         ArgumentNullException.ThrowIfNull(password);
 
+        // Captured before the credential check, so the session's start is never later than the
+        // moment the store was asked: whatever the check saw, it saw at or after this instant.
+        var signInStartedAt = _timeProvider.GetUtcNow();
+
         Result<AuthenticatedUser> credentials = await _identityService.ValidateCredentialsAsync(email, password, ct);
         if (credentials.IsFailure)
         {
@@ -63,8 +70,13 @@ public sealed class CookieSignInService
             return credentials;
         }
 
-        // The one extra read a cookie sign-in costs: the claims factory needs the entity, and
-        // AuthenticatedUser deliberately carries no Identity type across the Application boundary.
+        // The claims factory needs the entity, and AuthenticatedUser deliberately carries no
+        // Identity type across the Application boundary. This read does not prove the user still
+        // exists: FindByIdAsync may be answered from the entity the credential check left tracked
+        // in this request's context rather than from the database (not verified). A user deleted
+        // after the credential check can therefore still be signed in here, with a cookie whose
+        // content depends on when the deletion lands; the session check rejects that cookie at its
+        // first due request.
         EnvanexUser? user = await _userManager.FindByIdAsync(credentials.Value.Id.ToString());
         if (user is null)
         {
@@ -73,9 +85,15 @@ public sealed class CookieSignInService
             return Result.Failure<AuthenticatedUser>(AuthErrors.InvalidCredentials);
         }
 
-        // The factory writes the role claims under ClaimTypes.Role and the security-stamp claim
-        // that RevalidatingIdentityAuthenticationStateProvider compares against.
+        // The factory writes the role claims under ClaimTypes.Role and the security-stamp claim;
+        // the session claims (EnvanexSessionClaimTypes) are added below. SessionVerdictService is
+        // the comparer: it checks the stamp and the role set against the store, and the session
+        // times against the interval and the absolute lifetime.
         var principal = await _claimsPrincipalFactory.CreateAsync(user);
+
+        // A fresh session: it starts, and was last validated, at the sign-in instant.
+        var sessionStartedAt = SessionTimes.FloorToSecond(signInStartedAt);
+        principal = new SessionTimes(sessionStartedAt, sessionStartedAt).ApplyTo(principal);
 
         await httpContext.SignInAsync(EnvanexAuthenticationSchemes.Cookie, principal);
 
