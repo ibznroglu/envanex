@@ -101,7 +101,7 @@ internal sealed partial class SessionVerdictService
 
         if (local == SessionVerdict.PrincipalUnreadable)
         {
-            // No session times, so no cap and no deadline: there is no window to apply anything in.
+            // No readable session, so no cap and no deadline: there is no window to apply anything in.
             return new SessionCheck(local, validatedAt, checkStart);
         }
 

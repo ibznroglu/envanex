@@ -88,7 +88,8 @@ public sealed class CookieSignInService
         // The factory writes the role claims under ClaimTypes.Role and the security-stamp claim;
         // the session claims (EnvanexSessionClaimTypes) are added below. SessionVerdictService is
         // the comparer: it checks the stamp and the role set against the store, and the session
-        // times against the interval and the absolute lifetime.
+        // times against the clock and the absolute lifetime; when a session is due for that check
+        // is its caller's decision.
         var principal = await _claimsPrincipalFactory.CreateAsync(user);
 
         // A fresh session: it starts, and was last validated, at the sign-in instant.
