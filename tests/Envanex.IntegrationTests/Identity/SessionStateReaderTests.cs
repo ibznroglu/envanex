@@ -89,6 +89,7 @@ public sealed class SessionStateReaderTests
 
         var exception = await Record.ExceptionAsync(() => reader.ReadAsync(userId, cancellation.Token));
 
+        exception.ShouldNotBeNull();
         exception.ShouldBeAssignableTo<OperationCanceledException>();
     }
 

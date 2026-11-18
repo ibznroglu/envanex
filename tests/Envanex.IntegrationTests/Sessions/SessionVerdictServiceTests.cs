@@ -405,7 +405,10 @@ public sealed class SessionVerdictServiceTests : IAsyncLifetime
 
             check.Verdict.ShouldBe(SessionVerdict.DeadlineExceeded);
             check.Verdict.ShouldNotBe(SessionVerdict.StoreFailed);
-            (await read.Completion.WaitAsync(RealTimeBound)).ShouldBeAssignableTo<OperationCanceledException>(
+            var outcome = await read.Completion.WaitAsync(RealTimeBound);
+            outcome.ShouldNotBeNull(
+                "Control: the reader must have honoured its token and thrown, or this is the non-cooperative case.");
+            outcome.ShouldBeAssignableTo<OperationCanceledException>(
                 "Control: the reader must have honoured its token and thrown, or this is the non-cooperative case.");
             _host.Logs.WithEventId(StoreFailedEventId).Where(record => Carries(record, userId)).ShouldBeEmpty();
         }
@@ -589,6 +592,7 @@ public sealed class SessionVerdictServiceTests : IAsyncLifetime
 
             var exception = await Record.ExceptionAsync(() => checking.WaitAsync(RealTimeBound));
 
+            exception.ShouldNotBeNull();
             exception.ShouldBeAssignableTo<OperationCanceledException>();
             read.Token.IsCancellationRequested.ShouldBeTrue("The caller's cancellation did not reach the store's token.");
             LogsFor(userId).ShouldBeEmpty("A cancelled check is not a verdict and logs none.");
@@ -649,6 +653,8 @@ public sealed class SessionVerdictServiceTests : IAsyncLifetime
 
             outcome.ShouldNotBeOfType<ObjectDisposedException>(
                 "The abandoned read found its scope disposed: the check did not leave the read its own scope.");
+            outcome.ShouldNotBeNull(
+                "The abandoned read should have ended on its token, which the deadline cancelled.");
             outcome.ShouldBeAssignableTo<OperationCanceledException>(
                 "The abandoned read should have ended on its token, which the deadline cancelled.");
         }
