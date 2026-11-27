@@ -170,6 +170,91 @@ internal static partial class CookieAuthHelper
     }
 
     /// <summary>
+    /// GET <c>/login</c>, read the hidden field, POST the form, and return the auth cookie's value
+    /// the form set. The client that signed in is disposed: a test replays the value through
+    /// <see cref="CreateClientWithAuthCookie"/>. The user must exist already.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// The form did not answer a redirect carrying the auth cookie.
+    /// </exception>
+    public static async Task<string> SignInForAuthCookieAsync(
+        WebApplicationFactory<Program> factory, string email, string password)
+    {
+        using var client = CreateNonRedirectingClient(factory);
+
+        var token = await ReadAntiforgeryTokenAsync(client, LoginPath);
+
+        using var response = await PostLoginFormAsync(client, token, email, password);
+
+        if (response.StatusCode != HttpStatusCode.Found || !SetsAuthCookie(response))
+        {
+            throw new InvalidOperationException(
+                $"Signing in as '{email}' through the login form answered {(int)response.StatusCode} "
+                + "without setting the auth cookie.");
+        }
+
+        return GetAuthCookieValue(response);
+    }
+
+    /// <summary>
+    /// A client with no cookie container that follows no redirect, and sends
+    /// <paramref name="authCookieValue"/> as the auth cookie on every request. A renewing or
+    /// clearing <c>Set-Cookie</c> on a response changes nothing it sends next.
+    /// </summary>
+    public static HttpClient CreateClientWithAuthCookie(WebApplicationFactory<Program> factory, string authCookieValue)
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+        ArgumentException.ThrowIfNullOrEmpty(authCookieValue);
+
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            HandleCookies = false,
+        });
+
+        client.DefaultRequestHeaders.Add("Cookie", $"{AuthCookieName}={authCookieValue}");
+
+        return client;
+    }
+
+    /// <summary>
+    /// The value of the auth cookie the response sets, exactly as the <c>Set-Cookie</c> header
+    /// carries it, which is the form a <c>Cookie</c> request header sends back.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// The response sets no auth cookie, sets it more than once, clears it, or sets it chunked.
+    /// </exception>
+    public static string GetAuthCookieValue(HttpResponseMessage response)
+    {
+        ArgumentNullException.ThrowIfNull(response);
+
+        var headers = GetAuthCookieHeaders(response);
+
+        if (headers.Count != 1)
+        {
+            throw new InvalidOperationException(
+                $"The {(int)response.StatusCode} response sets the auth cookie {headers.Count} times; exactly one was expected.");
+        }
+
+        var header = headers[0];
+        var valueStart = AuthCookieName.Length + 1;
+        var valueEnd = header.IndexOf(';', valueStart);
+        var value = valueEnd < 0 ? header[valueStart..] : header[valueStart..valueEnd];
+
+        if (value.Length == 0)
+        {
+            throw new InvalidOperationException($"The {(int)response.StatusCode} response clears the auth cookie instead of setting it.");
+        }
+
+        if (Uri.UnescapeDataString(value).StartsWith(ChunkedCookiePrefix, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("The auth cookie is chunked; replaying a chunked cookie is not supported here.");
+        }
+
+        return value;
+    }
+
+    /// <summary>
     /// The path a redirect points at, whether the <c>Location</c> header is absolute or relative.
     /// </summary>
     public static string GetRedirectPath(HttpResponseMessage response)

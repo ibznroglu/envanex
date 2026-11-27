@@ -87,6 +87,9 @@ internal sealed class SessionTestHost : IAsyncDisposable
                     new ControllableSessionStateReader(provider.GetRequiredService<SessionStateReader>(), reader));
 
                 services.AddSingleton<ILoggerProvider>(logs);
+
+                // The throwing endpoint the exception handler's re-execution case requests.
+                services.AddControllers().AddApplicationPart(typeof(SessionTestThrowController).Assembly);
             }));
 
             // Boots the host, seeding included, so that no test pays for it or races it.

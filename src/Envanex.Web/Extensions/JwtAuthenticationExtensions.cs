@@ -46,6 +46,7 @@ public static class JwtAuthenticationExtensions
         EnvanexSessionOptionsGuard.ThrowIfInvalid(sessionOptions);
         services.AddSingleton(Options.Create(sessionOptions));
         services.AddSingleton<SessionVerdictService>();
+        services.AddSingleton<SessionCookieValidator>();
 
         services.AddAuthentication(authentication =>
             {
@@ -76,6 +77,17 @@ public static class JwtAuthenticationExtensions
             {
                 cookie.LoginPath = "/login";
                 cookie.ReturnUrlParameter = CookieAuthenticationDefaults.ReturnUrlParameter;
+
+                // Sliding, from the instance the guard checked: every renewal sets ExpiresUtc to
+                // now + IdleTimeout, and every request at least RevalidationInterval after the last
+                // renewal is due and renews, so an unused cookie expires between IdleTimeout -
+                // RevalidationInterval and IdleTimeout after its last request. The absolute lifetime
+                // rides on the session's StartedAt instead.
+                //
+                // No TimeProvider is set here: the scheme's options take the one registered in the
+                // container, so the cookie's expiry and renewal read the same clock as the session
+                // check.
+                cookie.ExpireTimeSpan = sessionOptions.IdleTimeout;
                 cookie.SlidingExpiration = true;
 
                 cookie.Cookie.HttpOnly = true;

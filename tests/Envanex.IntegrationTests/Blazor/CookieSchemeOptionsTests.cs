@@ -1,3 +1,4 @@
+using System.Globalization;
 using Envanex.IntegrationTests.Fixtures;
 using Envanex.Web.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -13,7 +14,7 @@ namespace Envanex.IntegrationTests.Blazor;
 /// The auth cookie's <c>Secure</c> flag, from the setting to the options the host actually runs
 /// with. The whole suite runs under <c>Testing</c>, where the factory's override wins, so without
 /// these cases a wrong default or a deleted development value would go unnoticed by every other
-/// test.
+/// test. And the cookie's idle expiry, as the host runs with it.
 /// </summary>
 [Collection(DatabaseCollection.Name)]
 public sealed class CookieSchemeOptionsTests
@@ -71,6 +72,19 @@ public sealed class CookieSchemeOptionsTests
             CookieSecurePolicy.SameAsRequest,
             "EnvanexWebApplicationFactory must set Auth:Cookie:SecurePolicy=SameAsRequest; a Secure cookie is "
             + "never replayed over the test server's http://localhost, and every cookie test would fail for that reason.");
+    }
+
+    [Fact]
+    public void TestHost_CookieOptions_ShouldExpireAfterTheIdleTimeoutAndSlide()
+    {
+        var options = _fixture.WebApplicationFactory.Services
+            .GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+            .Get(EnvanexAuthenticationSchemes.Cookie);
+
+        options.ExpireTimeSpan.ShouldBe(
+            TimeSpan.Parse(SessionSettingPins.IdleTimeout, CultureInfo.InvariantCulture),
+            "The cookie must idle out after Auth:Session:IdleTimeout, not after the framework's default.");
+        options.SlidingExpiration.ShouldBeTrue("Without sliding expiration the idle timeout would be an absolute one.");
     }
 
     private static string FindSolutionDirectory()
