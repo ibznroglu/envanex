@@ -366,8 +366,9 @@ approved the plan: code review r2's F7 and O2
 (`thoughts/shared/reviews/2026-11-18_feat-pr7-session-security-code-review-phase1-r2.md`), the phase 1
 db-review's DBR-1 and DBR-2
 (`thoughts/shared/reviews/2026-11-18_feat-pr7-session-security-db-review-phase1.md`), and the mutation and
-DBR-1 records under `TestResults/feat-pr7-session-security/`. No phase's files, signatures, tests or
-validation change, and no mutation step is added.
+DBR-1 records under `TestResults/feat-pr7-session-security/`. No phase's Files list, signatures or validation
+change, and no mutation step is added. Since r13, Phase 5's text for roadmap row :175 changes (F2), and Phases
+2 and 3 each gain one test (H23).
 
 The human's decisions, recorded here once and cited where they govern:
 
@@ -405,9 +406,13 @@ The human's decisions, recorded here once and cited where they govern:
 What changes:
 
 - Session bound: the lemma and the Cookie and Circuit bullets now hold for a revocation while it is still in
-  the store; one undone before a check's read is not seen there (H18). The Goal and B9 refer to Session bound
-  for the bound, and H17's text stays as recorded.
+  the store when the check's read observes the rows it changed; one undone before that moment is not seen
+  there (H18; since r13, F1). The Goal and B9 refer to Session bound for the bound. H17's consequence sentence
+  states the bound as well; Session bound gives it under H18's condition, and H17's text stays as recorded
+  (since r13, O1).
 - Session policy's role-change bullet, OQ-5 and ADR 0009's coverage list point at H18.
+- Phase 5's text for roadmap row :175: the changes it states are those still in the store when the check reads
+  them, and it points at ADR 0009 for the exact bound (since r13, F2).
 - Mutation proofs: Observed for M1 to M6, from step S1's logs, run on `acead7b`, with M2's and M6's failure
   kind (H19) and M2's and M4's mutations as applied. Three rows, M3-rerun, S1-fix-A and S1-fix-B, record the
   proofs of f20b8c1 that code review r2's F7 asked for, run on `27c0088`, whose code is f20b8c1's. Their IDs
@@ -415,6 +420,37 @@ What changes:
 - Mutation proofs: who writes Observed and what a cell gives (H21).
 - DB review: DBR-1's routing, its two results and the measurement's scope, Phase 2's db-review inputs, DBR-2
   and route (a) (H20).
+- Since r13: Phase 3's db-review also reads the DBR-1 records (H22), and Phases 2 and 3 each gain one test
+  (H23); see the section Review response, re-review r13.
+
+## Review response, re-review r13
+
+Answers `thoughts/shared/reviews/2026-11-26_feat-pr7-session-security-plan-review-r13.md` (NEEDS_REVISION on
+`28bd400`), with a row for each of its two required changes. H18 to H21 stay as recorded. Observations taken:
+O1 in the section Revision after Phase 1, whose list "What changes" now says that H17's consequence sentence
+states the bound and that Session bound gives it under H18's condition, while H17's text stays as recorded; O3
+under H22, in the DB review block; O4 in the DB review block, which now names
+`Microsoft.EntityFrameworkCore.SqlServer` and `Microsoft.EntityFrameworkCore.Design`, both pinned at 10.0.11
+in `Directory.Packages.props`; O6 under H23, in the tests of Phases 2 and 3; and O7 in S1-fix-A's Expected
+red, which now gives the abandoned-read test's full name. O2 and O8 ask for no change. O5 is not taken here:
+whether H19's reading extends to a later step's `TimeoutException` red is the human's to decide when one
+occurs.
+
+The human's decisions of 2026-11-26, recorded here once and cited where they govern:
+
+- **H22.** Phase 3's db-review also takes `process-1/facts.txt`, `process-2/facts.txt` and `plan-1.sqlplan`
+  from the DBR-1 records as inputs (r13, O3). H20's measurement scope stays as recorded, and Phase 3's own
+  db-review assesses the change in the call's frequency (the human's decision of 2026-11-26).
+- **H23.** Phase 2 and Phase 3 each gain one test (r13, O6): the check returns `Valid`, the clock read that
+  would apply it is exactly the check's `ApplyBefore`, and the cap has not come. The test shows that the
+  session is rejected on the cookie, or the circuit signed out, and that the verdict is `DeadlineExceeded`,
+  from the Information 3101 record on the cookie and the Information 3202 record in the circuit. Each is coded
+  in its own phase (the human's decision of 2026-11-26).
+
+| # | Required change | Governs | Disposition | Where in the plan | Tests or validation | Reason where it differs, is deferred or not met |
+|---|---|---|---|---|---|---|
+| F1 | Session bound's new exception is tied to the start of the read, while the proof needs the moment the read observes the rows the revocation changed | H18; planner | met | Session bound: the Lemma, Cookie and Circuit bullets; the section Revision after Phase 1, the first bullet of "What changes" | None. Whether this statement's role-row seek waits for an uncommitted write stays UNVERIFIED (r13's two-session run on SQL Server 2022 with `READ_COMMITTED_SNAPSHOT` off settles it), and the new wording holds either way | The review's wording, with one sentence of reason in the Lemma from the phase 1 db-review (:308-309) and Learn's SET TRANSACTION ISOLATION LEVEL: under locking READ COMMITTED one statement reads its rows at different moments and waits for a transaction that modified a row to complete before reading that row, while with `READ_COMMITTED_SNAPSHOT` on it reads a snapshot taken at its start. H18's text stays as recorded: it says that a change undone before a check's read is not seen, and its first sentence, that the check compares the role set it reads, covers an undo during the read |
+| F2 | Phase 5's text for roadmap row :175 states the bound unconditionally | H18; planner | met | Phase 5, the text for roadmap row :175; the section Revision after Phase 1, its preamble and its list "What changes" | Phase 5's Validation is unchanged: none of its Grep checks reads the changed words | The review's first form: the row's changes are those still in the store when the check reads them, and the row points at ADR 0009 for the exact bound. The gate sentence stays verbatim (Non-goals), and row :174 is unchanged |
 
 ---
 
@@ -529,13 +565,16 @@ are that file's).
   `setup.txt`.
 - The measurement's scope (H20): the reader as measured,
   `src/Envanex.Infrastructure/Identity/SessionStateReader.cs` at blob
-  `1c351241bc176a2f4714d43a89d70b97d0216bdb` (`27c0088`); EF Core 10.0.11, as `Directory.Packages.props` pins
-  it; SQL Server 16.0.4265.3 and compatibility level 160, as `setup.txt` records them. If the reader or the EF
-  Core version changes, this measurement is not relied on for the new version.
+  `1c351241bc176a2f4714d43a89d70b97d0216bdb` (`27c0088`); EF Core 10.0.11, the version at which
+  `Directory.Packages.props` pins `Microsoft.EntityFrameworkCore.SqlServer` and
+  `Microsoft.EntityFrameworkCore.Design`; SQL Server 16.0.4265.3 and compatibility level 160, as `setup.txt`
+  records them. If the reader or the EF Core version changes, this measurement is not relied on for the new
+  version.
 - H20 closes DBR-1 for that measured call. With one counted command, the db-review's single-command
   expectation (:218-219, :353-354) holds for that call, and its `-r1` rule is not triggered.
-- Phase 2's db-reviewer reads `process-1/facts.txt`, `process-2/facts.txt` and `plan-1.sqlplan`, at the hashes
-  above, besides its usual inputs.
+- Phase 2's and Phase 3's db-reviewers read `process-1/facts.txt`, `process-2/facts.txt` and `plan-1.sqlplan`,
+  at the hashes above, besides their usual inputs (H20, H22). Phase 3's db-review assesses the change in the
+  call's frequency itself; the DBR-1 records do not measure it (H22).
 - DBR-2 (:303-314) stays open: whether `READ_COMMITTED_SNAPSHOT` is on in the target database is UNVERIFIED,
   and the DBR-1 records, taken in a test container, do not answer it.
 - A permanent test that would guard "One query", the db-review's route (a) (:299-300), is a separate human
@@ -586,16 +625,23 @@ A check is one store read for one principal; its start `t_c` is captured before 
 **The bound** (never loosened; no tolerance anywhere).
 
 - Lemma. A validation instant that a Valid verdict produced is at or before any revocation its read did not
-  see, unless that revocation was undone before the read (H18): it is `⌊t_c⌋ ≤ t_c ≤` the read, and a read at
-  or after a revocation's commit R, while R is still in the store, sees R and cannot be Valid.
-- Cookie. A request that starts at or after `V + I` is due and is checked; while R is still in the store,
-  `V ≤ R`, so no request that starts at or after `R + I` is served with the revoked principal, and a due
-  request waits for its verdict at most until `min(t_c + δ, cap)`.
+  see, unless that revocation was undone before the read observed the rows it changed (H18): it is
+  `⌊t_c⌋ ≤ t_c ≤` the read, and a read that observes those rows at or after R's commit, while R is still in
+  the store, sees R and cannot be Valid. Under locking READ COMMITTED, one statement reads its rows at
+  different moments and, before reading a row that another transaction has modified, waits until that
+  transaction completes, so an undo that commits after the read starts can be what the read observes; with
+  `READ_COMMITTED_SNAPSHOT` on, the statement reads a snapshot of the data as it was at its start (phase 1
+  db-review :308-309; Learn, SET TRANSACTION ISOLATION LEVEL).
+- Cookie. A request that starts at or after `V + I` is due and is checked; while R is still in the store when
+  each due request's read observes the rows R changed, `V ≤ R`, so no request that starts at or after `R + I`
+  is served with the revoked principal, and a due request waits for its verdict at most until
+  `min(t_c + δ, cap)`.
 - Circuit. The anchor in force at R is at or before R; its check is due at `a + I`, and a Valid for it is
   applied only before `min(a + I + δ, cap)`. While R is still in the store, a later anchor comes only from a
   read before R, so it is also before R, and the chain ends at the first check whose read follows R. Unless R
-  is undone before that read, the circuit is anonymous by `R + I + δ`, however many state sets come between,
-  because each set anchors at its principal's V, which the cookie lemma also places at or before R.
+  is undone before that read observes the rows R changed, the circuit is anonymous by `R + I + δ`, however
+  many state sets come between, because each set anchors at its principal's V, which the cookie lemma also
+  places at or before R.
 - Cap. The cookie rejects every request at or after the cap without a read, and an in-flight check stops
   waiting at the earlier of its deadline and the cap. The circuit signs out at the cap without waiting for
   an in-flight check, and waits for the cap when no check falls before it. A Valid at or after the cap is
@@ -1457,6 +1503,26 @@ measured.
   run-await rule) (Y1). Any other reader of the host's clock in that window, which the plan does not expect,
   could not make the case pass without the branch under test: before the release, an advance it took would fire
   the check's deadline and log Warning 3001; after the release, the validator's read would still see the cap)
+- `Cookie_WhenAValidVerdictIsAppliedAtTheDeadline_ShouldRejectTheSessionWithDeadlineExceeded` (H23: the
+  sign-in at a whole-second `S`, then one due request to a page at `t0 = S + I`, whose read is the user's call
+  1; its check's `ApplyBefore` is `t0 + δ`, before the cap `S + L`, under the condition `I + δ < L`, which the
+  cap tests' `L >= 2I + δ` already implies; with H17's values, `S + 15 min 15 s` against a cap of `S + 12 h`.
+  `SnapshotAndHold` with a valid state; the test awaits that request's read, `WaitForCallAsync(1)`, and only
+  then arms `host.TimeProvider.AdvanceOnNextRead` to exactly `t0 + δ`, so that behaviour 4's application-time
+  read reads it; release; the request answers 302 to `/login` with a clearing `Set-Cookie`, and Information
+  3101 carries the user id and `DeadlineExceeded`. The evidence that the branch under test ran rests on that
+  read: no Warning 3001 for the user, so the check that made read 1 decided `Valid`, and the validator's
+  application-time read refused it. Of the timers the plan accounts for, only the check's deadline source (C5)
+  is due at `t0 + δ`; it fires only after the verdict is fixed (C8, C11), or not at all if the read's end has
+  disposed it (C6); it cancels only the deadline and linked sources, not the request's token, ends no wait and
+  writes no Warning 3001; and the application-time read returns `t0 + δ` either way, so the timer cannot
+  decide the case. The application-time read is the first clock read after the arming among the reads the plan
+  accounts for: the request makes none between its check's read and that one (C8), no page-started run exists
+  on the shared host (the session-host request rule), and no run that a test started outlives its case (the
+  run-await rule) (Y1). Any other reader of the host's clock in that window, which the plan does not expect,
+  could not make the case pass without the branch under test: before the release, an advance it took would
+  fire the check's deadline and log Warning 3001; after the release, the validator's read would still see
+  `t0 + δ`)
 - `BlazorHubRequest_WithARevokedSessionPastTheInterval_ShouldReachTheHubAnonymous` (Theory:
   `POST /_blazor/negotiate?negotiateVersion=1`, `GET /_blazor?id=00000000000000000000000000000000`; the
   store was read and the auth cookie cleared; no 302. The HTTP half of "a new circuit starts from a
@@ -1887,6 +1953,20 @@ the generation's `CurrentRun`, captured right after its set.
   `host.TimeProvider.AdvanceOnNextReadUnder(providerLock, ...)` to the cap, so only B4's in-lock read can take
   it; release; anonymous with Information 3202 `LifetimeExceeded`, and no Warning 3001 for the user, so the
   check decided `Valid` and B4 refused it)
+- `Provider_WhenAValidVerdictIsAppliedAtTheDeadline_ShouldSignTheCircuitOutWithDeadlineExceeded` (H23: a
+  principal from `SessionPrincipalFactory` with `StartedAt = ValidatedAt = T - I` in whole seconds, set at
+  `T`, so that its check is due and starts at `T`; its `ApplyBefore` is `T + δ`, before the cap `T - I + L`,
+  under the same condition `I + δ < L`; with H17's values, `T + 15 s` against a cap of `T + 11 h 45 min`.
+  `SnapshotAndHold` with a valid state; after `SetAuthenticationState` returns, the test awaits the run's read
+  with the reader's `WaitForCallAsync`, call 1 for the case's own user, and only then arms
+  `host.TimeProvider.AdvanceOnNextReadUnder(providerLock, ...)` to exactly `T + δ`, after the set because the
+  set's own in-lock clock read (B2) would otherwise take it; release, so that only B4's in-lock read can take
+  the advance; anonymous with Information 3202 `DeadlineExceeded`, and no Warning 3001 for the user, so the
+  check decided `Valid` and B4 refused it. Of the timers the plan accounts for, only the check's deadline
+  source (C5) is due at `T + δ`; it fires only after the verdict is fixed (C8, C11), or not at all if the
+  read's end has disposed it (C6); it cancels only the deadline and linked sources, not the run's token, ends
+  no wait and writes no Warning 3001; and B4's in-lock read returns `T + δ` either way, so the timer cannot
+  decide the case)
 - `Provider_WhenTheStoreHangs_ShouldSignTheCircuitOutAtTheDeadline` (deadline item, non-cooperative read)
 - `Provider_ShouldHandTheStoreTheRunsTokenAndCancelItWhenTheStateIsSuperseded` (token item)
 - `Provider_WhenTheStoreThrows_ShouldSignTheCircuitOut` (Error 3002 from the service, Information 3202)
@@ -2457,7 +2537,7 @@ Documentation only, its own commit (H7).
 5. Row :175 becomes:
 
    ```
-   | **BLOCKER — session revalidation: the cookie half is closed, the circuit half is not yet verified live.** Closed in PR 7a and tested end to end on the cookie: `OnValidatePrincipal` checks, on the first request `Auth:Session:RevalidationInterval` after the session's last validation, that the user exists and that its security stamp and role set are unchanged, under `Auth:Session:ValidationDeadline`, failing closed; the cookie expires `Auth:Session:IdleTimeout` after its last renewal and ends `Auth:Session:AbsoluteLifetime` after sign-in; a lockout from failed sign-ins ends no live session, by decision of 2026-10-23 (ADR 0009). A deletion, stamp change, role change or demo disable reaches every cookie request within `RevalidationInterval + ValidationDeadline` (`CookieSessionRevalidationTests`). Implemented in PR 7a and tested at provider level only: the circuit's provider is the one write point for its authentication state and signs the circuit out within the same bound, on a clock anchored to the session's last validation (`CircuitSessionRevalidationTests`, `CircuitStateWriteTests`). Open, PR 7b: the live verification, `LiveCircuit_AfterARevocation_ShouldTurnAnonymousWithinIntervalPlusDeadline`, `LiveCircuit_AfterADroppedTransport_ShouldStillTurnAnonymousWithinTheBound`, `LiveCircuit_AfterAReloadOrANewTab_ShouldStillTurnAnonymousWithinTheBound`, `LiveCircuit_OnStartReconnectAndResume_ShouldSetTheStateThroughTheRevalidatingProvider` and `Invoker_AfterTheCircuitTurnsAnonymous_ShouldDenyTheNextCall`. **Must be closed before the first public deploy.** | PR 7b — **blocker on the deploy**; 7a closed the cookie half |
+   | **BLOCKER — session revalidation: the cookie half is closed, the circuit half is not yet verified live.** Closed in PR 7a and tested end to end on the cookie: `OnValidatePrincipal` checks, on the first request `Auth:Session:RevalidationInterval` after the session's last validation, that the user exists and that its security stamp and role set are unchanged, under `Auth:Session:ValidationDeadline`, failing closed; the cookie expires `Auth:Session:IdleTimeout` after its last renewal and ends `Auth:Session:AbsoluteLifetime` after sign-in; a lockout from failed sign-ins ends no live session, by decision of 2026-10-23 (ADR 0009). A deletion, stamp change, role change or demo disable that is still in the store when the check reads it reaches every cookie request within `RevalidationInterval + ValidationDeadline` (`CookieSessionRevalidationTests`; ADR 0009 states the bound exactly). Implemented in PR 7a and tested at provider level only: the circuit's provider is the one write point for its authentication state and signs the circuit out within the same bound for such a change, on a clock anchored to the session's last validation (`CircuitSessionRevalidationTests`, `CircuitStateWriteTests`). Open, PR 7b: the live verification, `LiveCircuit_AfterARevocation_ShouldTurnAnonymousWithinIntervalPlusDeadline`, `LiveCircuit_AfterADroppedTransport_ShouldStillTurnAnonymousWithinTheBound`, `LiveCircuit_AfterAReloadOrANewTab_ShouldStillTurnAnonymousWithinTheBound`, `LiveCircuit_OnStartReconnectAndResume_ShouldSetTheStateThroughTheRevalidatingProvider` and `Invoker_AfterTheCircuitTurnsAnonymous_ShouldDenyTheNextCall`. **Must be closed before the first public deploy.** | PR 7b — **blocker on the deploy**; 7a closed the cookie half |
    ```
 
 6. Row :204 becomes:
@@ -2529,7 +2609,7 @@ as H21 sets out.
 | M5 | S1 | `SessionVerdictService.cs` | Take `ValidatedAt` from a clock read after the read returns | `CheckAsync_ShouldReportTheCheckStartFlooredToTheSecondAsValidatedAt` | Red 1 of 26: the named test, a Shouldly assertion on `check.ValidatedAt` (`M5.txt`) |
 | M6 | S1 | `SessionVerdictService.cs` | Ignore `latestVerdictAt` (always `t_c + ValidationDeadline`) | `CheckAsync_WithAnAnchoredDeadline_ShouldStopWaitingThereRatherThanAfterValidationDeadline` | Red 2 of 26 (`M6.txt`). The named test fails with a `TimeoutException` from its own real-time bound, not a Shouldly assertion; caught under H19. Also red: `CheckAsync_WhenTheAnchoredDeadlineHasAlreadyPassed_ShouldReturnDeadlineExceededWithoutReadingTheStore`, a Shouldly assertion (`check.Verdict` was `Valid`, not `DeadlineExceeded`) |
 | M3-rerun | S1 | `SessionVerdictService.cs` | As M3, on f20b8c1's code: hand the reader the caller's token (code review r2, F7) | `CheckAsync_ShouldHandTheStoreATokenThatIsCancelledAtTheDeadline` (:461), `CheckAsync_WhenTheStoreHonoursTheDeadlineToken_ShouldReturnDeadlineExceeded` (a `TimeoutException` at :408 after its 10 s bound), `CheckAsync_WhenAnAbandonedReadFinishesAfterTheDeadline_ShouldCompleteWithoutADisposedScope` (:656, not :645, :647, :654 or :658); exactly 3 of 26 | Red 3 of 26 (`M3-rerun.txt`), exactly the three tests in Expected red: :461 and :656 Shouldly assertions, :408 a `TimeoutException` from its own 10 s bound; the other 23 green |
-| S1-fix-A | S1 | `SessionStateReader.cs` | The reader ignores its token: `.FirstOrDefaultAsync(ct)` becomes `.FirstOrDefaultAsync(CancellationToken.None)` at :40 (code review r2, F7) | `ReadAsync_WithACancelledToken_ShouldThrowOperationCanceledException` (SessionStateReaderTests.cs:92) and the abandoned-read case (SessionVerdictServiceTests.cs:656); exactly 2 of 31 | Red 2 of 31 (`S1-fix-A.txt`), exactly the two tests in Expected red, both Shouldly assertions (:92 and :656); the other 29 green |
+| S1-fix-A | S1 | `SessionStateReader.cs` | The reader ignores its token: `.FirstOrDefaultAsync(ct)` becomes `.FirstOrDefaultAsync(CancellationToken.None)` at :40 (code review r2, F7) | `ReadAsync_WithACancelledToken_ShouldThrowOperationCanceledException` (SessionStateReaderTests.cs:92) and `CheckAsync_WhenAnAbandonedReadFinishesAfterTheDeadline_ShouldCompleteWithoutADisposedScope` (SessionVerdictServiceTests.cs:656); exactly 2 of 31 | Red 2 of 31 (`S1-fix-A.txt`), exactly the two tests in Expected red, both Shouldly assertions (:92 and :656); the other 29 green |
 | S1-fix-B | S1 | `SessionVerdictService.cs` | The check swallows the caller's cancellation: :165-174 become `if (cancellationToken.IsCancellationRequested) { return new SessionCheck(SessionVerdict.StoreFailed, validatedAt, applyBefore); }`, which neither throws nor logs (code review r2, F7) | `CheckAsync_WhenTheCallersTokenIsCancelled_ShouldThrowOperationCanceledException` (:595); exactly 1 of 26 | Red 1 of 26 (`S1-fix-B.txt`), the test in Expected red, a Shouldly assertion (:595); the other 25 green |
 | M7 | S2 | `SessionCookieValidator.cs` | Remove the not-due early return | `Cookie_BeforeTheIntervalElapses_ShouldNotReadTheStoreOrRenewTheCookie` | pending |
 | M8 | S2 | `SessionCookieValidator.cs` | Accept every verdict | `Cookie_AfterARevocation_ShouldRedirectToLoginAndClearTheCookieAtTheNextDueRequest` | pending |
