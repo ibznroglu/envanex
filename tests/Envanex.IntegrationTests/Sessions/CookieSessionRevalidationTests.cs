@@ -456,8 +456,9 @@ public sealed class CookieSessionRevalidationTests : IAsyncLifetime
         var validatedAt = SessionTimes.FloorToSecond(now - SessionOptions.RevalidationInterval);
         var principal = await SessionPrincipalFactory.CreateAsync(services, ClassUserEmail, validatedAt, validatedAt);
 
-        // The real cookie scheme and its options; the options' Events are the instance the cookie
-        // handler raises OnValidatePrincipal on.
+        // The real cookie scheme and its named options. Every events instance the scheme's
+        // AddCookie callback assigns has the same method as its OnValidatePrincipal, so the call
+        // below reaches the scheme's session check.
         var scheme = (await services.GetRequiredService<IAuthenticationSchemeProvider>()
             .GetSchemeAsync(EnvanexAuthenticationSchemes.Cookie))
             .ShouldNotBeNull("Control: the host must register the cookie scheme.");

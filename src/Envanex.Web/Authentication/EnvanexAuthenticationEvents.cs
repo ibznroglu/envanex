@@ -14,7 +14,7 @@ namespace Envanex.Web.Authentication;
 /// <remarks>
 /// The session check is <see cref="SessionCookieValidator"/>, raised as the cookie scheme's
 /// <c>OnValidatePrincipal</c> once per authentication pass whose auth cookie the handler reads as
-/// an unexpired ticket; an expired or unreadable cookie never reaches it.
+/// an unexpired ticket; an expired cookie never reaches it.
 /// <para>
 /// A bodiless 4xx is exactly what <c>UseStatusCodePagesWithReExecute("/not-found")</c> re-executes,
 /// and the re-executed request can then overwrite the original status with one of its own. Writing
