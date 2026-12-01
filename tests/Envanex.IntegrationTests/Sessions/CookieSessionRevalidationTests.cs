@@ -5,7 +5,9 @@ using Envanex.Application.Authentication.Commands;
 using Envanex.Infrastructure.Identity;
 using Envanex.IntegrationTests.Fixtures;
 using Envanex.Web.Authentication;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -419,12 +421,14 @@ public sealed class CookieSessionRevalidationTests : IAsyncLifetime
             await cancellation.CancelAsync();
 
             var exception = await Record.ExceptionAsync(() => sending.WaitAsync(RealTimeBound));
+            exception.ShouldNotBeNull("The client's request did not end cancelled.");
             exception.ShouldBeAssignableTo<OperationCanceledException>("The client's request did not end cancelled.");
 
             // The read honours its token, so it ends only once the request's abort has reached it.
             var outcome = await read.Completion.WaitAsync(RealTimeBound);
 
             read.Token.IsCancellationRequested.ShouldBeTrue("The request's abort did not reach the store's token.");
+            outcome.ShouldNotBeNull("The read ended otherwise than on its cancelled token.");
             outcome.ShouldBeAssignableTo<OperationCanceledException>("The read ended otherwise than on its cancelled token.");
 
             // An aborted request is not a verdict: nothing rejects the session or reports the store.
@@ -433,6 +437,73 @@ public sealed class CookieSessionRevalidationTests : IAsyncLifetime
             RejectionsFor(userId).ShouldBeEmpty("The aborted request rejected the session.");
             _host.Logs.WithEventId(StoreFailedEventId).Where(log => Carries(log, userId))
                 .ShouldBeEmpty("The aborted request was reported as a store failure.");
+        }
+        finally
+        {
+            await reads.ReleaseAsync();
+        }
+    }
+
+    [Fact]
+    public async Task CookieEvents_WhenTheRequestIsAbortedDuringTheCheck_ShouldThrowOperationCanceledExceptionAndNotRejectThePrincipal()
+    {
+        var services = _host.Factory.Services;
+        var userId = await EnsureClassUserAsync(services);
+        var reads = _host.Reader.For(userId);
+
+        // Validated one interval ago, in whole seconds: due now, and well inside its cap.
+        var now = _host.Clock.GetUtcNow();
+        var validatedAt = SessionTimes.FloorToSecond(now - SessionOptions.RevalidationInterval);
+        var principal = await SessionPrincipalFactory.CreateAsync(services, ClassUserEmail, validatedAt, validatedAt);
+
+        // The real cookie scheme and its options; the options' Events are the instance the cookie
+        // handler raises OnValidatePrincipal on.
+        var scheme = (await services.GetRequiredService<IAuthenticationSchemeProvider>()
+            .GetSchemeAsync(EnvanexAuthenticationSchemes.Cookie))
+            .ShouldNotBeNull("Control: the host must register the cookie scheme.");
+        var options = services
+            .GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+            .Get(EnvanexAuthenticationSchemes.Cookie);
+
+        using var scope = services.CreateScope();
+        using var abort = new CancellationTokenSource();
+
+        // No HTTP request: the context carries what this path reads, the request's services and
+        // its abort token, and the ticket carries the principal.
+        var httpContext = new DefaultHttpContext
+        {
+            RequestServices = scope.ServiceProvider,
+            RequestAborted = abort.Token,
+        };
+        var context = new CookieValidatePrincipalContext(
+            httpContext,
+            scheme,
+            options,
+            new AuthenticationTicket(principal, scheme.Name));
+        var builtWith = context.Principal;
+
+        reads.Hang(observeToken: true);
+
+        try
+        {
+            var validating = options.Events.ValidatePrincipal(context);
+            var read = await reads.WaitForCallAsync(1);
+
+            await abort.CancelAsync();
+
+            // Every check below follows the event's own task, so whatever this path logs has been
+            // logged by then.
+            var exception = await Record.ExceptionAsync(() => validating.WaitAsync(RealTimeBound));
+
+            exception.ShouldNotBeNull("The event did not end with the request's cancellation.");
+            exception.ShouldBeAssignableTo<OperationCanceledException>("The event did not end with the request's cancellation.");
+            read.Token.IsCancellationRequested.ShouldBeTrue("The request's abort did not reach the store's token.");
+            RejectionsFor(userId).ShouldBeEmpty("The aborted check rejected the session.");
+            _host.Logs.WithEventId(StoreFailedEventId).Where(log => Carries(log, userId))
+                .ShouldBeEmpty("The aborted check was reported as a store failure.");
+            context.Principal.ShouldNotBeNull("The aborted check rejected the principal.");
+            context.Principal.ShouldBeSameAs(builtWith, "The aborted check replaced the principal.");
+            context.ShouldRenew.ShouldBeFalse("The aborted check asked for the cookie to be renewed.");
         }
         finally
         {
