@@ -42,9 +42,11 @@ a case:
 Not verifiable before that component: that the hub makes those calls in this app, the visible flip, the
 reconnect UI, the invoker in a live circuit, the transport on the target (C1.4).
 
-7c inherits one input from 7a, named here so 7c's plan carries it (H14): its verification of a successful
-demo disable on the real host covers a disable boot that failed on a serving write and left the demo account
-usable (section Deletion while serving, the seeding-boot row).
+7c inherits two inputs from 7a, named here so 7c's plan carries them. The first (H14): its verification of a
+successful demo disable on the real host covers a disable boot that failed on a serving write and left the
+demo account usable (section Deletion while serving, the seeding-boot row). The second (H33): its limiter's
+design takes as an input the cost of up to one session read per due cookie-authentication pass on non-`/api`
+paths (the phase 2 db-review's DBR-4; section Where the moved items go, the limiter row).
 
 Order change: roadmap :73-78 and R3's draft order put design and shell first. 7a goes first because of
 (1); the visual design is decided (2026-11-07), only its implementation waits, and 7a needs none of it.
@@ -57,7 +59,7 @@ Relative to the candidate's topic-based split. Everything else stays in its topi
 | Item | Source | Candidate | Goes to | Why |
 |---|---|---|---|---|
 | Forwarded-headers trust, tripwire deletion | R2 L1 | 7a | 7c | The trust model rests on real-host evidence (T1:577-584); real-path verification is a restricted-deploy step (condition) |
-| Global limiter partitions and exemptions | R2 L2 | 7a | 7c | Designed with L1 (R2:45). Its numbers need three inputs (R2:801-803): Radzen's asset count, from 7b; the transport per OS, from topic 1 and 7c's host; and the traffic profile, which the human supplies (C3.6, corrections :368-369) |
+| Global limiter partitions and exemptions | R2 L2 | 7a | 7c | Designed with L1 (R2:45). Its numbers need three inputs (R2:801-803): Radzen's asset count, from 7b; the transport per OS, from topic 1 and 7c's host; and the traffic profile, which the human supplies (C3.6, corrections :368-369). Apart from R2's three, one more input (H33): on non-`/api` paths a client that keeps sending the same locally valid cookie after its revalidation interval is due can cause one session read per authentication pass. Re-execution can add another pass to the same request. Later passes remain due until the earlier of ticket expiry and the absolute session cap. A check that reaches its deadline or cap before starting the read makes none. At HEAD the host-wide limiter bounds the incoming request rate. If 7c exempts or loosens these paths, the session check itself supplies no rate bound (phase 2 db-review :88-103, :346-357 and DBR-4 :437-468). Its limits and exemptions are 7c's to decide. |
 | 429 page/form class content | R2 L3 | 7a | 7b | It is the login card's state (framework) |
 | 429 hub/asset class | R2 L3 | 7a | 7c | Decided with L2's exemptions (R2:863) |
 | Error pipeline: API ProblemDetails, bodiless 4xx, `/status/{0}`, Turkish `/Error` | R2 E1, R3 U7 | 7a | 7b | One error-handling phase holds decision 3's criterion beside the pages it renders (roadmap :201) |
@@ -486,6 +488,103 @@ The human's decisions of 2026-11-28, recorded here once and cited where they gov
 | P3 | Record the renewed `IssuedUtc` and `ExpiresUtc` assertions | H26; planner | met | Phase 2, Tests to add: `Cookie_OnceDue_ShouldReadOnceAndRenewWithTheCheckStartAsValidatedAt` | None | — |
 | P4 | Note the two arming cases' clock-target check and `Disarm()` in `finally` (F4(c)), together with re-review r14's O2 | H26; planner | met | The Y1 row of the section Review response, re-review r5 | None | Noted beside r14's O2 in the Y1 row, as the review suggests, not in the two cases' entries |
 
+## Revision after Phase 2
+
+This revision answers no plan review. It records what Phase 2's records and reviews established after r15
+approved the plan (`thoughts/shared/reviews/2026-11-29_feat-pr7-session-security-plan-review-r15.md`, APPROVED
+on `9537076`): Phase 2's validation, from the tester's verdict, the /gate record and the filter record under
+`TestResults/feat-pr7-session-security/`, whose paths and SHA-256s Phase 2's Validation gives; mutation step
+S2's six logs under `TestResults/feat-pr7-session-security/mutations/`, run on `d2da0fb`; the phase 2
+db-review (`thoughts/shared/reviews/2026-12-03_feat-pr7-session-security-db-review-phase2.md`); and the
+observations of code re-review r1 of Phase 2
+(`thoughts/shared/reviews/2026-12-01_feat-pr7-session-security-code-review-phase2-r1.md`, NEEDS_REVISION on
+`63c1ac3`). No phase's Files list, signatures or Validation commands change, and no test, phase, file or
+mutation row is added; the one step added is the three-run median that H29 places in Pipeline and order's
+step 8. Phase 5 does not change, H1 to H27 stay as recorded, and nothing here approves a deploy or loosens #16
+or any other deploy gate.
+
+Re-review r15 marks all six of its observations as needing no change. This revision takes them so: O1 in
+Phase 2, Tests to add, the entry
+`CookieEvents_WhenTheRequestIsAbortedDuringTheCheck_ShouldThrowOperationCanceledExceptionAndNotRejectThePrincipal`
+(H34); O5 and O6 in the same entry, O5 with code re-review r1's O2; O2 and O3 are settled by S2's logs
+(section Mutation proofs); O4 asks for no change.
+
+The human's decisions of 2026-12-03 and 2026-12-04, recorded here once and cited where they govern:
+
+- **H28.** Phase 2's tester result, READY_TO_PUSH on d2da0fb, is accepted. The tester's own run of the four
+  filtered Validation commands narrowed their output with grep (tester-verdict.md:224), a deviation from step 7
+  of tester.md. The deviation is recorded and the commands are not run again, because the filter record at the
+  same HEAD holds the four commands' exit codes and full output (the human's decision of 2026-12-03).
+- **H29.** gates.txt:415 shows Envanex.IntegrationTests.dll at 1 m 11 s, so roadmap :207's follow-up applies.
+  Its three-run median is measured at the end of PR 7a, before the last /gate (the human's decision of
+  2026-12-03), as a step of Pipeline and order's step 8, right before /gate. It is not measured now, and any
+  further work the median calls for needs its own approval (the human's decisions of 2026-12-04).
+- **H30.** The phase 2 db-review stays as committed. Three of its readings are corrected in this plan, not by a
+  -r1 of the review: the measured call's seeks, the overlap of a re-executed request's reads after a deadline,
+  and what the two re-execution cases show (the human's decision of 2026-12-03).
+- **H31.** Step S2's six logs, run on d2da0fb, are accepted as they are, and Observed for M7 to M11 and
+  S2-abort is written from them (H21; the human's decision of 2026-12-04).
+- **H32.** M7.txt stays the record, unchanged; a copy with its cookie value masked is used for sharing, and the
+  value is quoted nowhere. That the assertion at CookieSessionRevalidationTests.cs:117 prints the auth cookie's
+  Set-Cookie header, its value included, when it fails is an observation to take up later; this revision
+  changes no test (the human's decision of 2026-12-04).
+- **H33.** DBR-4 of the phase 2 db-review (:437-468) is recorded as an input to 7c's limiter design: on
+  non-`/api` paths a client that keeps sending the same locally valid cookie after its revalidation interval is
+  due can cause one session read per authentication pass. This window ends at the earlier of ticket expiry and
+  the absolute session cap. At HEAD the host-wide limiter bounds the incoming request rate. The decision
+  records the input only; the limits and exemptions are decided in 7c (the human's decision of 2026-12-04).
+- **H34.** The aborted-request case on the direct call (H24) keeps context.Principal as soon as the context is
+  built; after the task has completed, it checks with ShouldBeSameAs that the context's principal is that same
+  object, and that ShouldRenew is still false (r15, O1). These checks test the final state of the direct call;
+  the handler's behaviour on the HTTP side stays UNVERIFIED (the human's decision of 2026-12-04).
+
+What changes:
+
+- Phase 2, Validation: after the command block, a record of Phase 2's validation, with the three records'
+  paths and SHA-256s (H28, H29).
+- Pipeline and order: in step 8's PR-end sequence, the three-run median of roadmap :207 comes right before
+  `/gate`, and in the paragraph after step 8 the sentence "That step is not part of this plan." is replaced by
+  one that places the median there (H29). Nothing else in the section changes.
+- Slicing rationale: the paragraph on what 7c inherits from 7a now names two inputs, H14's, as recorded, and
+  H33's.
+- Where the moved items go, the row "Global limiter partitions and exemptions": R2's three inputs stay as they
+  are, now closed by a period, and the row's last cell adds H33's input. The row stays on one line.
+- DB review: a block for the phase 2 db-review, after the block for DBR-1 and DBR-2 of the phase 1 db-review.
+  It corrects three of the review's readings in this plan, not by a `-r1` of the review (H30), records that the
+  review's re-run rule is not triggered, and routes its DBR-4 to 7c's limiter (H33).
+- Phase 2, Read guarantee: its last sentence now says what the two re-execution cases settle and that they are
+  green (H28), and what stays UNVERIFIED, keeping a narrower reading than the phase 2 db-review's (H30).
+- Phase 2, Tests to add, the entry
+  `CookieEvents_WhenTheRequestIsAbortedDuringTheCheck_ShouldThrowOperationCanceledExceptionAndNotRejectThePrincipal`:
+  - the principal check's comparand and what the checks test (H34; r15, O1);
+  - the scope pattern's lines at HEAD, CookieSessionRevalidationTests.cs:1127 and
+    SessionVerdictServiceTests.cs:806, in place of "as Phase 3's direct cases use one" (r15, O6); r15 read the
+    first as :1055 at `9537076`;
+  - the case's condition I < L (r15, O5; code re-review r1, O2), with the wait for the user's read cited at
+    HEAD as CookieSessionRevalidationTests.cs:491, which r1 read as :490 at `63c1ac3`;
+  - the four citations into EnvanexAuthenticationEvents.cs, read at `9537076` and one line lower at `d2da0fb`
+    (tester-verdict.md:263): :55-59 is now :56-60, :58 is :59, :82-83 is :83-84, and :83 in the context
+    premise is :84. Other citations into that file, such as Phase 2 Files' :49-52 and :10-17, stay as they
+    are.
+- Mutation proofs: Observed for M7, M8, M9, M10, M11 and S2-abort, written from step S2's six logs, run on
+  `d2da0fb` and accepted as they are (H21, H31). Every S2 run used the filter
+  `FullyQualifiedName~Envanex.IntegrationTests.Sessions.CookieSessionRevalidationTests`, 27 cases, as each
+  log's `dotnet test` line shows (r15, O3). The line numbers in the six cells are
+  CookieSessionRevalidationTests.cs's at `d2da0fb`. M7's cell was written from a copy of its log with the
+  cookie value masked (H32). The logs, under `TestResults/feat-pr7-session-security/mutations/`, at these
+  SHA-256s:
+  - `M7.txt`: `2b1cb056bc28665e56d79ed5a63d05b1d0ab50bf8af040b5ecf059843aedbf1e`
+  - `M8.txt`: `e1ba38978da535df09feef48176414450c4190b054b176b2f5887d32e9b3575b`
+  - `M9.txt`: `7076e82eb95000481bc0632a239adde144073acf1e03f2a13525e160047476a5`
+  - `M10.txt`: `c1892b2634766793293998734e8a22107d032ab4be6685f085c3910018673121`
+  - `M11.txt`: `8703628074d6c9e5d23ed568ca31c998d40cfad95482b9a9bf2ec50c7da014f1`
+  - `S2-abort.txt`: `5a313d330a40ea6eada9a2d9d6dd36cb87c216440ec687e9602bfc2281a3869b`
+- S2-abort.txt settles r15's O2 and code re-review r1's O1: the HTTP case
+  `Cookie_WhenTheRequestIsAbortedDuringTheCheck_ShouldCancelTheReadAndNotRejectTheSession` stays green under
+  the mutation, so that case's entry in Phase 2, Tests to add needs no revisit. gates.txt and S2-abort.txt
+  settle r15's UNVERIFIED item on the new case: it is green on Phase 2's code (gates.txt:415) and red at its
+  null check under S2-abort (:499).
+
 ---
 
 # Plan: PR 7a — session and demo security
@@ -618,6 +717,29 @@ are that file's).
   and the DBR-1 records, taken in a test container, do not answer it.
 - A permanent test that would guard "One query", the db-review's route (a) (:299-300), is a separate human
   decision; this revision adds none.
+
+**The phase 2 db-review**
+(`thoughts/shared/reviews/2026-12-03_feat-pr7-session-security-db-review-phase2.md`; `Verdict: DB_APPROVED` on
+`8f79e2a`, committed as `d2da0fb`; the line numbers below are that file's).
+
+- For the measured call (H20), plan-1.sqlplan records three Clustered Index Seek operators: PK_AspNetUsers
+  returned 1 row in 1 execution (NodeId 2), PK_AspNetUserRoles 2 rows in 1 execution (NodeId 6), and
+  PK_AspNetRoles 2 rows in total over 2 executions (NodeId 7). process-2/facts.txt:249-251 records the same
+  rows, 1, 2 and 2, and no execution counts. The review's "three single-row seeks" (:328) does not match this
+  record; its verdict does not depend on it (H30).
+- The review's statement that a re-executed request never holds two session-read connections at once
+  (:358-359, :388) holds only when the first pass's read has returned before the re-execution starts. When the
+  first pass ends at its deadline (DeadlineExceeded), its read may still be running (C6; the review's
+  :300-303); on an anonymous-open path, where a failure after a rejection is re-executed (:352-357), the
+  re-execution's read can then overlap it. How many session-read connections such a request holds at once, and
+  for how long, is UNVERIFIED. The review's :511-515 addresses when the abandoned read's command and connection
+  end. Establishing actual overlap and its duration would also require the second pass's connection timing for
+  the same request (H30).
+- What the two re-execution cases show, and what they do not: Phase 2, Read guarantee (H30).
+- The review's re-run rule (:565-566) is not triggered: Phase 2's /gate record shows the counts its cases pin
+  (tester-verdict.md:305-313).
+- DBR-4 (:437-468) is recorded as an input to 7c's limiter (H33), in the limiter row of the section Where the
+  moved items go.
 
 ## ADR needed? (title, or "no")
 
@@ -805,8 +927,9 @@ wording (ADR 0009, by the human).
 7. Phase 5 (docs only, a separate docs commit), code-reviewer, human commits the review, tester.
 8. Explainer, the human writes ADR 0009, then the PR-end sequence: the whole-branch code-reviewer with
    `Range:` from `1286ea1`; `/security-review` (not skipped: `src/` changes); the human commits the review
-   files; tester; `/gate`; the human's PR-end DB check (section DB review); `/pr`. The PR body states that
-   the branch carries `chore/pr7-research`'s research, notes, plan and review commits to `main`.
+   files; tester; the three-run median of roadmap :207 (H29); `/gate`; the human's PR-end DB check (section
+   DB review); `/pr`. The PR body states that the branch carries `chore/pr7-research`'s research, notes, plan
+   and review commits to `main`.
 
 Suggested commit subjects (the human commits):
 - Phase 1: `feat(auth): add the shared session verdict and stamp session times at sign-in`
@@ -818,8 +941,9 @@ Suggested commit subjects (the human commits):
 Every test phase needs Docker running (Testcontainers). Every full `dotnet test` records the
 `Envanex.IntegrationTests.dll` summary time, roadmap :207's metric. This PR adds about 145 test methods to
 `Envanex.IntegrationTests`, about 185 cases with theories, most of them on one shared session host. The
-median is likely to reach 1 m; when a `/gate` record shows it, :207's follow-up applies. That step is not
-part of this plan.
+median is likely to reach 1 m; when a `/gate` record shows it, :207's follow-up applies. H29 places the
+three-run median in step 8, right before `/gate`; it is not measured before then, and any further work it
+calls for needs the human's own approval.
 
 ---
 
@@ -1444,8 +1568,14 @@ its own response, and the browser keeps the last `Set-Cookie`. A request re-exec
 pages (Program.cs:171, `createScopeForStatusCodePages: true`) or by the exception handler (Program.cs:152,
 `createScopeForErrors: true`) makes one more pass in a new scope with the same request cookie, so it reads
 once per pass: two reads for one re-execution, three for a status-code re-execution that throws. These
-re-execution counts are by reading (a new scope resolves a new authentication handler) and UNVERIFIED; the
-two re-execution tests settle them, and if either observes another count, the coder stops and reports.
+re-execution counts are by reading (a new scope resolves a new authentication handler); the two re-execution
+tests settle the two-read counts, and if either observes another count, the coder stops and reports. Both are
+green in Phase 2's /gate record (H28). They assert read counts only (CookieSessionRevalidationTests.cs:616,
+:633): no assertion observes which handler serves a pass, so that mechanism stays UNVERIFIED, and the
+framework's source at the resolved version settles it. The three reads for a status-code re-execution that
+throws stay UNVERIFIED: no case combines a status-code re-execution with a throw. The phase 2 db-review reads
+the green cases as settling the mechanism too (its :348-349 and :498); this plan keeps the narrower reading
+(H30).
 
 ### Tests to add
 
@@ -1517,9 +1647,15 @@ measured.
   and accepts the principal logs nothing; the next case shows it (H24; Phase 2 code review, P1))
 - `CookieEvents_WhenTheRequestIsAbortedDuringTheCheck_ShouldThrowOperationCanceledExceptionAndNotRejectThePrincipal`
   (H24: on the shared session host and with no HTTP request. A scope from
-  `host.Factory.Services.CreateScope()`, disposed by the test, as Phase 3's direct cases use one; a due
-  principal from `SessionPrincipalFactory` for a user of the class, with `StartedAt = ValidatedAt = now - I` in
-  whole seconds; a `DefaultHttpContext` whose `RequestServices` is the scope's `ServiceProvider` and whose
+  `host.Factory.Services.CreateScope()`, disposed by the test, as CookieSessionRevalidationTests.cs:1127 and
+  SessionVerdictServiceTests.cs:806 use one (r15, O6); a due principal from `SessionPrincipalFactory` for a
+  user of the class, with `StartedAt = ValidatedAt = now - I` in whole seconds (the case needs I < L, so that
+  the due principal is before its cap (r15, O5): EnvanexSessionOptionsGuard (Phase 1, Signatures) allows
+  I = T = L, and H17's values meet the condition, the cap falling 11 h 45 min after now at the pinned values
+  (SessionSettingPins.cs:17, :23; code re-review r1, O2). By that review's reading, a violation fails the case
+  at the real-time bound of its wait for the user's read (CookieSessionRevalidationTests.cs:491) and never
+  passes it falsely; no guard is added, as neither r15 nor the first code review (its O4) asks one); a
+  `DefaultHttpContext` whose `RequestServices` is the scope's `ServiceProvider` and whose
   `RequestAborted` is a token the test cancels; and a `CookieValidatePrincipalContext` built, through the
   constructor Learn documents, from that context, the real cookie scheme from the host's
   `IAuthenticationSchemeProvider`, the scheme's options from
@@ -1531,21 +1667,23 @@ measured.
   `cookie.Events = EnvanexAuthenticationEvents.Cookie` (:101) and no `EventsType` (:76-102), so the scheme's
   events are that property's instance (Learn, `AuthenticationSchemeOptions.EventsType`: "If set, will be used
   as the service type to get the Events instance instead of the property"); its `OnValidatePrincipal` is
-  `ValidateCookiePrincipalAsync` (EnvanexAuthenticationEvents.cs:55-59, :58), which resolves
+  `ValidateCookiePrincipalAsync` (EnvanexAuthenticationEvents.cs:56-60, :59), which resolves
   `SessionCookieValidator` from `context.HttpContext.RequestServices` and returns its `ValidatePrincipalAsync`
-  (:82-83). The test reaches that object as the `Events` of those options, resolved from
+  (:83-84). The test reaches that object as the `Events` of those options, resolved from
   `host.Factory.Services`, so no fixture member is new. The reader for that user is in
   `Hang(observeToken: true)`; the test starts the event's task, awaits that user's read with
   `WaitForCallAsync(1)`, and only then cancels the token. The task is awaited under its own real-time bound,
   `WaitAsync(RealTimeBound)`, and a `TimeoutException` from that bound fails the case. Checked only after the
   task has completed: the task ended with an exception assignable to `OperationCanceledException`, checked for
   null first, as the code review's R2 asks of the HTTP case; the read's recorded token is cancelled; there is
-  no Information 3101 and no Error 3002 for the user; and the context's principal was not rejected, its
-  `Principal` still the one it was built with, and `ShouldRenew` is false. The checks follow the validator's
+  no Information 3101 and no Error 3002 for the user; and the context's principal was not rejected:
+  `context.Principal`, kept as soon as the context is built, is the same object after the task
+  (`ShouldBeSameAs`), and `ShouldRenew` is still false. These checks test the final state of the direct call;
+  the handler's behaviour on the HTTP side stays UNVERIFIED (H34). The checks follow the validator's
   own task, so whatever this path logs has been logged by then; the case adds behaviour 6's propagation at the
   validator, and the HTTP case still shows that a client cancellation reaches `RequestAborted` and the read's
   token. The context premise, read at HEAD: on this path `ValidateCookiePrincipalAsync` uses
-  `context.HttpContext.RequestServices` (EnvanexAuthenticationEvents.cs:83), and the validator uses
+  `context.HttpContext.RequestServices` (EnvanexAuthenticationEvents.cs:84), and the validator uses
   `context.Principal` (SessionCookieValidator.cs:53) and `context.HttpContext.RequestAborted` (:79) and no
   other member of the context, because `CheckAsync` rethrows the request's cancellation
   (SessionVerdictService.cs:165-170), so :83-101 and `RejectAsync` (:107-116) are not reached. A
@@ -1638,6 +1776,24 @@ dotnet test tests/Envanex.IntegrationTests --filter FullyQualifiedName~Envanex.I
 dotnet format --verify-no-changes
 dotnet test
 ```
+
+The record of Phase 2's validation (H28, H29):
+
+- The tester's verdict: READY_TO_PUSH on `d2da0fb`
+  (`TestResults/feat-pr7-session-security/tester-verdict.md`, SHA-256
+  `6cf6d92b4b5ba6fcc7c5ad1675d1f8853c8e97b6e0a0ae2f489f77f9c2d64e9e`). Its own run of the four filtered
+  commands narrowed their output with grep (tester-verdict.md:224), the deviation H28 records; they are not run
+  again.
+- The /gate record (`TestResults/feat-pr7-session-security/gates.txt`, SHA-256
+  `f7da8b1da813e81a5a277830182cc89c1fc24e22ced6f1f143d0d46de33d9a5e`): the build at 0 warnings and 0 errors
+  (gates.txt:388-389, :392), the format step at `exit=0` (:373), and the full `dotnet test` at 155, 169 and
+  517, each Failed: 0 and Skipped: 0 (:407, :410, :415), ending in `gate-exit=0` (:417).
+- The filter record, at the same HEAD
+  (`TestResults/feat-pr7-session-security/phase2-filters-d2da0fb-20261203T184546.txt`, SHA-256
+  `a1562b92f57d3b42e391b76587e852cdb19582193c6fa96ceba43b78619b3843`): Sessions 80, Blazor 19,
+  AnonymousExemptionTests 14 and AuthPipelineTests 7, each `exit=0` (its :14-15, :28-29, :42-43 and :56-57).
+- `Envanex.IntegrationTests` at 1 m 11 s (gates.txt:415), so roadmap :207's follow-up applies; its three-run
+  median is measured in Pipeline and order's step 8, right before `/gate` (H29).
 
 ---
 
@@ -2702,12 +2858,12 @@ as H21 sets out.
 | M3-rerun | S1 | `SessionVerdictService.cs` | As M3, on f20b8c1's code: hand the reader the caller's token (code review r2, F7) | `CheckAsync_ShouldHandTheStoreATokenThatIsCancelledAtTheDeadline` (:461), `CheckAsync_WhenTheStoreHonoursTheDeadlineToken_ShouldReturnDeadlineExceeded` (a `TimeoutException` at :408 after its 10 s bound), `CheckAsync_WhenAnAbandonedReadFinishesAfterTheDeadline_ShouldCompleteWithoutADisposedScope` (:656, not :645, :647, :654 or :658); exactly 3 of 26 | Red 3 of 26 (`M3-rerun.txt`), exactly the three tests in Expected red: :461 and :656 Shouldly assertions, :408 a `TimeoutException` from its own 10 s bound; the other 23 green |
 | S1-fix-A | S1 | `SessionStateReader.cs` | The reader ignores its token: `.FirstOrDefaultAsync(ct)` becomes `.FirstOrDefaultAsync(CancellationToken.None)` at :40 (code review r2, F7) | `ReadAsync_WithACancelledToken_ShouldThrowOperationCanceledException` (SessionStateReaderTests.cs:92) and `CheckAsync_WhenAnAbandonedReadFinishesAfterTheDeadline_ShouldCompleteWithoutADisposedScope` (SessionVerdictServiceTests.cs:656); exactly 2 of 31 | Red 2 of 31 (`S1-fix-A.txt`), exactly the two tests in Expected red, both Shouldly assertions (:92 and :656); the other 29 green |
 | S1-fix-B | S1 | `SessionVerdictService.cs` | The check swallows the caller's cancellation: :165-174 become `if (cancellationToken.IsCancellationRequested) { return new SessionCheck(SessionVerdict.StoreFailed, validatedAt, applyBefore); }`, which neither throws nor logs (code review r2, F7) | `CheckAsync_WhenTheCallersTokenIsCancelled_ShouldThrowOperationCanceledException` (:595); exactly 1 of 26 | Red 1 of 26 (`S1-fix-B.txt`), the test in Expected red, a Shouldly assertion (:595); the other 25 green |
-| M7 | S2 | `SessionCookieValidator.cs` | Remove the not-due early return | `Cookie_BeforeTheIntervalElapses_ShouldNotReadTheStoreOrRenewTheCookie` | pending |
-| M8 | S2 | `SessionCookieValidator.cs` | Accept every verdict | `Cookie_AfterARevocation_ShouldRedirectToLoginAndClearTheCookieAtTheNextDueRequest` | pending |
-| M9 | S2 | `SessionCookieValidator.cs` | Remove the per-request local check | `Cookie_AtTheAbsoluteLifetime_ShouldBeRejectedWithoutReadingTheStore` | pending |
-| M10 | S2 | `SessionCookieValidator.cs` | Remove the clock re-check after the verdict | `Cookie_WhenAValidVerdictIsAppliedAtTheCap_ShouldRejectTheSession` | pending |
-| M11 | S2 | `JwtAuthenticationExtensions.cs` | Set `cookie.TimeProvider = TimeProvider.System` in the `AddCookie` callback | `CookieOptions_ShouldUseTheHostsTimeProvider` | pending |
-| S2-abort | S2 | `SessionCookieValidator.cs` | Catch the request's `OperationCanceledException` around `CheckAsync` and return without rejecting the principal (H25; Phase 2 code review, P1) | `CookieEvents_WhenTheRequestIsAbortedDuringTheCheck_ShouldThrowOperationCanceledExceptionAndNotRejectThePrincipal` alone; every other case of the run stays green, `Cookie_WhenTheRequestIsAbortedDuringTheCheck_ShouldCancelTheReadAndNotRejectTheSession` included | pending |
+| M7 | S2 | `SessionCookieValidator.cs` | Remove the not-due early return | `Cookie_BeforeTheIntervalElapses_ShouldNotReadTheStoreOrRenewTheCookie` | Red 4 of 27 (`M7.txt`; its line 83 holds an auth-cookie value, quoted nowhere, H32), each a Shouldly assertion: the named test (:117) and, in the log's order, `Cookie_AtTheAbsoluteLifetime_ShouldBeRejectedWithoutReadingTheStore` (:244), `Cookie_SequentialRequestsOnOneClientWithinOneInterval_ShouldReadTheStoreOnce` (:541) and `Cookie_WhenTheStampChangesAfterTheReadAndBeforeTheVerdict_ShouldStampTheCheckStartAndCatchItOneIntervalLater` (:685) |
+| M8 | S2 | `SessionCookieValidator.cs` | Accept every verdict | `Cookie_AfterARevocation_ShouldRedirectToLoginAndClearTheCookieAtTheNextDueRequest` | Red 10 of 27 (`M8.txt`), each a Shouldly assertion: the named Theory's four cases (:169) and, in the log's order, `BlazorHubRequest_WithARevokedSessionPastTheInterval_ShouldReachTheHubAnonymous`'s two cases (:878), `Cookie_WhenTheStoreThrows_ShouldRejectTheSessionAndStillServeTheErrorPage` (:379), `StaticAssetRequest_WithARevokedSessionPastTheInterval_ShouldServeTheAssetAndClearTheCookie` (:896), `CookieLogs_ShouldCarryTheUserIdAndNeverTheEmail` (:913) and `Cookie_WhenTheStampChangesAfterTheReadAndBeforeTheVerdict_ShouldStampTheCheckStartAndCatchItOneIntervalLater` (:695). As applied, only `check.Verdict == SessionVerdict.Valid &&` is removed from the condition that applies a verdict, so any verdict applied before `ApplyBefore` is accepted as a `Valid` one is, and M10's clock re-check stays: that is the difference from "Accept every verdict" |
+| M9 | S2 | `SessionCookieValidator.cs` | Remove the per-request local check | `Cookie_AtTheAbsoluteLifetime_ShouldBeRejectedWithoutReadingTheStore` | Red 1 of 27 (`M9.txt`): the named test, a Shouldly assertion (:251) |
+| M10 | S2 | `SessionCookieValidator.cs` | Remove the clock re-check after the verdict | `Cookie_WhenAValidVerdictIsAppliedAtTheCap_ShouldRejectTheSession` | Red 2 of 27 (`M10.txt`), each a Shouldly assertion: the named test (:780) and `Cookie_WhenAValidVerdictIsAppliedAtTheDeadline_ShouldRejectTheSessionWithDeadlineExceeded` (:838). The second frame of each red's stack trace in the test file, :797 and :856, the closing brace of each case's `finally`, is the same failure |
+| M11 | S2 | `JwtAuthenticationExtensions.cs` | Set `cookie.TimeProvider = TimeProvider.System` in the `AddCookie` callback | `CookieOptions_ShouldUseTheHostsTimeProvider` | Red 3 of 27 (`M11.txt`), each a Shouldly assertion: the named test (:97) and, in the log's order, `Cookie_IdleLongerThanTheIdleTimeout_ShouldBeIgnored` (:287) and `Cookie_OnceDue_ShouldReadOnceAndRenewWithTheCheckStartAsValidatedAt` (:148) |
+| S2-abort | S2 | `SessionCookieValidator.cs` | Catch the request's `OperationCanceledException` around `CheckAsync` and return without rejecting the principal (H25; Phase 2 code review, P1) | `CookieEvents_WhenTheRequestIsAbortedDuringTheCheck_ShouldThrowOperationCanceledExceptionAndNotRejectThePrincipal` alone; every other case of the run stays green, `Cookie_WhenTheRequestIsAbortedDuringTheCheck_ShouldCancelTheReadAndNotRejectTheSession` included | Red 1 of 27 (`S2-abort.txt`): the named test alone, a Shouldly assertion at its null check (:499); the second frame of its stack trace in the test file, :512, the closing brace of the case's `finally`, is the same failure. The other 26 are green, `Cookie_WhenTheRequestIsAbortedDuringTheCheck_ShouldCancelTheReadAndNotRejectTheSession` included; the log names failing tests only, so this rests on its summary (Failed 1, Passed 26, Skipped 0, Total 27) |
 | M12 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | Remove the generation compare before applying a verdict | `Provider_WhenALateInvalidResultArrivesAfterAReconnect_ShouldKeepTheNewerState`, `Provider_WhenAVerdictIsDiscardedAsSuperseded_ShouldLeaveCurrentRunOnTheNewerRun` | pending |
 | M13 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | Anchor a new generation's first check at the time of the set | `Provider_OnReconnectWithTheSamePrincipal_ShouldKeepThePrincipalsDueTime`, `Provider_ForANewCircuitWithAnOlderValidatedAt_ShouldCheckAtThePrincipalsDueTime`, `Provider_ForACircuitStartedJustBeforeTheCookieFallsDue_ShouldEnforceARevocationWithinIntervalPlusDeadlineOfIt`, `Provider_WhenTheStateIsSetRepeatedlyDuringAHungCheck_ShouldStillSignOutByTheFirstChecksDeadline` | pending |
 | M14 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | Pass `latestVerdictAt: null` (deadline from each check's start) | `Provider_WhenTheStateIsSetRepeatedlyDuringAHungCheck_ShouldStillSignOutByTheFirstChecksDeadline`, `Provider_ForAnOverduePrincipal_ShouldCheckAtOnceWithTheRemainingDeadline` | pending |
