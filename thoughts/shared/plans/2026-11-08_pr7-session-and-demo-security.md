@@ -563,16 +563,16 @@ What changes:
   - the case's condition I < L (r15, O5; code re-review r1, O2), with the wait for the user's read cited at
     HEAD as CookieSessionRevalidationTests.cs:491, which r1 read as :490 at `63c1ac3`;
   - the four citations into EnvanexAuthenticationEvents.cs, read at `9537076` and one line lower at `d2da0fb`
-    (tester-verdict.md:263): :55-59 is now :56-60, :58 is :59, :82-83 is :83-84, and :83 in the context
+    (code re-review r1:16-18): :55-59 is now :56-60, :58 is :59, :82-83 is :83-84, and :83 in the context
     premise is :84. Other citations into that file, such as Phase 2 Files' :49-52 and :10-17, stay as they
     are.
 - Mutation proofs: Observed for M7, M8, M9, M10, M11 and S2-abort, written from step S2's six logs, run on
   `d2da0fb` and accepted as they are (H21, H31). Every S2 run used the filter
-  `FullyQualifiedName~Envanex.IntegrationTests.Sessions.CookieSessionRevalidationTests`, 27 cases, as each
-  log's `dotnet test` line shows (r15, O3). The line numbers in the six cells are
-  CookieSessionRevalidationTests.cs's at `d2da0fb`. M7's cell was written from a copy of its log with the
-  cookie value masked (H32). The logs, under `TestResults/feat-pr7-session-security/mutations/`, at these
-  SHA-256s:
+  `FullyQualifiedName~Envanex.IntegrationTests.Sessions.CookieSessionRevalidationTests`, as each log's
+  `dotnet test` line shows, and ran 27 cases, as each log's summary shows (r15, O3). The `:N` citations in the
+  six cells are CookieSessionRevalidationTests.cs's at `d2da0fb`; M7's cell also names a line of its log,
+  M7.txt's line 83. M7's cell was written from a copy of its log with the cookie value masked (H32). The logs,
+  under `TestResults/feat-pr7-session-security/mutations/`, at these SHA-256s:
   - `M7.txt`: `2b1cb056bc28665e56d79ed5a63d05b1d0ab50bf8af040b5ecf059843aedbf1e`
   - `M8.txt`: `e1ba38978da535df09feef48176414450c4190b054b176b2f5887d32e9b3575b`
   - `M9.txt`: `7076e82eb95000481bc0632a239adde144073acf1e03f2a13525e160047476a5`
@@ -583,7 +583,56 @@ What changes:
   `Cookie_WhenTheRequestIsAbortedDuringTheCheck_ShouldCancelTheReadAndNotRejectTheSession` stays green under
   the mutation, so that case's entry in Phase 2, Tests to add needs no revisit. gates.txt and S2-abort.txt
   settle r15's UNVERIFIED item on the new case: it is green on Phase 2's code (gates.txt:415) and red at its
-  null check under S2-abort (:499).
+  null check under S2-abort (CookieSessionRevalidationTests.cs:499).
+
+## Review response, re-review r16
+
+Answers `thoughts/shared/reviews/2026-12-07_feat-pr7-session-security-plan-review-r16.md` (NEEDS_REVISION on
+`81241a1`), with a row for each of its two required changes, r16's R1 and R2. H28 to H34 stay as recorded.
+Observations taken, in the sections H35 names: r16's O1 in the DB review block for the phase 2 db-review,
+whose bullet on the review's re-run rule now cites the /gate run for every case passing (gates.txt:415) and
+the tester's verdict for each pinned count's green assertion (tester-verdict.md:305-313); r16's O2 in the
+section Revision after Phase 2, whose bullet on Mutation proofs now takes the filter from each log's
+`dotnet test` line and the 27 cases from each log's summary; r16's O4 in the same section, whose sub-bullet on
+the four citations into EnvanexAuthenticationEvents.cs now cites code re-review r1:16-18, which gives all four
+renumbered lines, in place of tester-verdict.md:263; and r16's O5 in Phase 2, Validation, whose bullet on the
+/gate record now quotes gates.txt:417 whole, `gate-exit=0 failed=` (H35). r16's O8 is taken under H36, with
+the planner's third question: the two citations into JwtAuthenticationExtensions.cs that later phases read, in
+Phase 1's session-host request rule and in Session bound, now give their lines at `87cad93`, and the citations
+in the Files lists of Phases 1 and 2 stay as they are. r16's O3 is not taken here: where the three-run
+median's record goes is decided before Pipeline and order's step 8 (H35). r16's O6 and O7 take no change
+(H35). The period and the parentheses that the planner's first question asked about stay (H35), and the
+planner's second question is r16's R1. r16's UNVERIFIED item on S2-abort's 26 passes stays as Mutation proofs
+records it (H35).
+
+The human's decisions of 2026-12-07, recorded here once and cited where they govern:
+
+- **H35.** Re-review r16's R1 and R2 are met as r16 asks, and M7's Observed cell names its log line as
+  "M7.txt's line 83". The planner's two punctuation choices stay: in the limiter row, the period that closes
+  the sentence on the research R2's three inputs (R2:801-803); and in the entry for the aborted-request case
+  on the direct call (H24), the parentheses around the text for r15's O5, the condition I < L. r16's O1, O2,
+  O4 and O5 are taken in this revision: r16's O1 in DB review, r16's O2 and O4 in Revision after Phase 2, and
+  r16's O5 in Phase 2, Validation. Where the three-run median's record goes (r16's O3) is decided before
+  Pipeline and order's step 8. r16's O6 and O7 take no change in this revision. The HTTP case's green outcome
+  under S2-abort stays as Mutation proofs records it: an inference from the log's summary, accepted with the
+  logs (H31) (the human's decision of 2026-12-07).
+- **H36.** Of the citations that r16 lists as not holding at HEAD (r16's section 8 and r16's O8), only the two
+  that later phases read are re-pointed, to their lines at 87cad93, the last commit that changed code:
+  JwtAuthenticationExtensions.cs:61-64 in Phase 1's session-host request rule, which is
+  JwtAuthenticationExtensions.cs:71-74 there, and JwtAuthenticationExtensions.cs:100 in Session bound, which
+  is JwtAuthenticationExtensions.cs:121 there. The other citations, in the Files lists of Phases 1 and 2, stay
+  as they are, under the plan header's "Code facts are read at HEAD `ece0277`" (the human's decision of
+  2026-12-07).
+- **H37.** The planner returned this revision's text without writing it: it reported that it has no Edit tool
+  and that writing the whole plan at once was beyond its output limit. The planner's caller applied that text
+  and this decision once, as exact replacements, and checked the plan's git blob against one computed in
+  advance. That is the one exception to H21's "no other role writes it", and it covers only H35's words in
+  M7's Observed cell (the human's decision of 2026-12-07).
+
+| # | Required change | Governs | Disposition | Where in the plan | Tests or validation | Reason where it differs, is deferred or not met |
+|---|---|---|---|---|---|---|
+| r16's R1 | The citation of the new case's null check, in the last bullet of "What changes" in the section Revision after Phase 2, names no file: write it as CookieSessionRevalidationTests.cs:499 in place of its bare "(:499)", and leave the rest of the sentence as it is | H35; planner | met | Revision after Phase 2: the last bullet of "What changes" | None: text only | — |
+| r16's R2 | The sentence on the cells' line numbers, in the bullet on Mutation proofs in "What changes" in the section Revision after Phase 2, gives them all as CookieSessionRevalidationTests.cs's, which is false for the one log line M7's cell cites, M7.txt's line 83: scope the sentence to the cells' `:N` citations and name that log line, optionally write "M7.txt's line 83" in M7's Observed cell for "its line 83", and quote no cookie value | H35; planner | met | Revision after Phase 2: the bullet on Mutation proofs in "What changes"; Mutation proofs: M7's Observed cell | None: text only | Its sentence adapts r16's example wording to the cell's "M7.txt's line 83" (H35) |
 
 ---
 
@@ -736,7 +785,8 @@ are that file's).
   end. Establishing actual overlap and its duration would also require the second pass's connection timing for
   the same request (H30).
 - What the two re-execution cases show, and what they do not: Phase 2, Read guarantee (H30).
-- The review's re-run rule (:565-566) is not triggered: Phase 2's /gate record shows the counts its cases pin
+- The review's re-run rule (:565-566) is not triggered: Phase 2's /gate run passed every case (gates.txt:415),
+  and the tester's verdict maps each count the review's cases pin to its green assertion
   (tester-verdict.md:305-313).
 - DBR-4 (:437-468) is recorded as an input to 7c's limiter (H33), in the limiter row of the section Where the
   moved items go.
@@ -809,8 +859,8 @@ A check is one store read for one principal; its start `t_c` is captured before 
   never applied, on either path.
 - Not covered: an issued access token stays valid until its `exp`, `iat + Jwt:AccessTokenMinutes`
   (15 in appsettings.json:19; the test factory pins 15, EnvanexWebApplicationFactory.cs:63; `ClockSkew` is
-  zero, JwtAuthenticationExtensions.cs:100; the guard checks only that the value is positive,
-  JwtOptionsGuard.cs:30). A limit, not a revocation.
+  zero, JwtAuthenticationExtensions.cs:121 at `87cad93`, H36; the guard checks only that the value is
+  positive, JwtOptionsGuard.cs:30). A limit, not a revocation.
 
 ## Session policy
 
@@ -1401,9 +1451,9 @@ principal sets the provider's state, and that starts a run on its host's fake cl
 session host, and on any host derived from its factory, no request accepted with a signed-in principal renders
 a component: every such request goes to `GET /favicon.png`. That path renders no component and passes the
 cookie validator, because `UseAuthentication` runs before `MapStaticAssets` (Program.cs:186, :193) and the
-scheme selector sends every path outside `/api` to the cookie scheme (JwtAuthenticationExtensions.cs:61-64); a
-renewal reaches its response, because Learn's `CookieValidatePrincipalContext.ShouldRenew` reads "If true, the
-cookie will be renewed"; and `favicon.png` is in `wwwroot`, which the Testing host serves
+scheme selector sends every path outside `/api` to the cookie scheme (JwtAuthenticationExtensions.cs:71-74 at
+`87cad93`, H36); a renewal reaches its response, because Learn's `CookieValidatePrincipalContext.ShouldRenew`
+reads "If true, the cookie will be renewed"; and `favicon.png` is in `wwwroot`, which the Testing host serves
 (AnonymousExemptionTests.cs:159-166) (Z1). Clearing on that path is shown by Phase 2's
 `StaticAssetRequest_WithARevokedSessionPastTheInterval_ShouldServeTheAssetAndClearTheCookie`. On that path,
 acceptance is asserted by a renewing `Set-Cookie` on a due request, and by a 200 with no clearing `Set-Cookie`
@@ -1787,7 +1837,7 @@ The record of Phase 2's validation (H28, H29):
 - The /gate record (`TestResults/feat-pr7-session-security/gates.txt`, SHA-256
   `f7da8b1da813e81a5a277830182cc89c1fc24e22ced6f1f143d0d46de33d9a5e`): the build at 0 warnings and 0 errors
   (gates.txt:388-389, :392), the format step at `exit=0` (:373), and the full `dotnet test` at 155, 169 and
-  517, each Failed: 0 and Skipped: 0 (:407, :410, :415), ending in `gate-exit=0` (:417).
+  517, each Failed: 0 and Skipped: 0 (:407, :410, :415), ending in `gate-exit=0 failed=` (:417).
 - The filter record, at the same HEAD
   (`TestResults/feat-pr7-session-security/phase2-filters-d2da0fb-20261203T184546.txt`, SHA-256
   `a1562b92f57d3b42e391b76587e852cdb19582193c6fa96ceba43b78619b3843`): Sessions 80, Blazor 19,
@@ -2858,7 +2908,7 @@ as H21 sets out.
 | M3-rerun | S1 | `SessionVerdictService.cs` | As M3, on f20b8c1's code: hand the reader the caller's token (code review r2, F7) | `CheckAsync_ShouldHandTheStoreATokenThatIsCancelledAtTheDeadline` (:461), `CheckAsync_WhenTheStoreHonoursTheDeadlineToken_ShouldReturnDeadlineExceeded` (a `TimeoutException` at :408 after its 10 s bound), `CheckAsync_WhenAnAbandonedReadFinishesAfterTheDeadline_ShouldCompleteWithoutADisposedScope` (:656, not :645, :647, :654 or :658); exactly 3 of 26 | Red 3 of 26 (`M3-rerun.txt`), exactly the three tests in Expected red: :461 and :656 Shouldly assertions, :408 a `TimeoutException` from its own 10 s bound; the other 23 green |
 | S1-fix-A | S1 | `SessionStateReader.cs` | The reader ignores its token: `.FirstOrDefaultAsync(ct)` becomes `.FirstOrDefaultAsync(CancellationToken.None)` at :40 (code review r2, F7) | `ReadAsync_WithACancelledToken_ShouldThrowOperationCanceledException` (SessionStateReaderTests.cs:92) and `CheckAsync_WhenAnAbandonedReadFinishesAfterTheDeadline_ShouldCompleteWithoutADisposedScope` (SessionVerdictServiceTests.cs:656); exactly 2 of 31 | Red 2 of 31 (`S1-fix-A.txt`), exactly the two tests in Expected red, both Shouldly assertions (:92 and :656); the other 29 green |
 | S1-fix-B | S1 | `SessionVerdictService.cs` | The check swallows the caller's cancellation: :165-174 become `if (cancellationToken.IsCancellationRequested) { return new SessionCheck(SessionVerdict.StoreFailed, validatedAt, applyBefore); }`, which neither throws nor logs (code review r2, F7) | `CheckAsync_WhenTheCallersTokenIsCancelled_ShouldThrowOperationCanceledException` (:595); exactly 1 of 26 | Red 1 of 26 (`S1-fix-B.txt`), the test in Expected red, a Shouldly assertion (:595); the other 25 green |
-| M7 | S2 | `SessionCookieValidator.cs` | Remove the not-due early return | `Cookie_BeforeTheIntervalElapses_ShouldNotReadTheStoreOrRenewTheCookie` | Red 4 of 27 (`M7.txt`; its line 83 holds an auth-cookie value, quoted nowhere, H32), each a Shouldly assertion: the named test (:117) and, in the log's order, `Cookie_AtTheAbsoluteLifetime_ShouldBeRejectedWithoutReadingTheStore` (:244), `Cookie_SequentialRequestsOnOneClientWithinOneInterval_ShouldReadTheStoreOnce` (:541) and `Cookie_WhenTheStampChangesAfterTheReadAndBeforeTheVerdict_ShouldStampTheCheckStartAndCatchItOneIntervalLater` (:685) |
+| M7 | S2 | `SessionCookieValidator.cs` | Remove the not-due early return | `Cookie_BeforeTheIntervalElapses_ShouldNotReadTheStoreOrRenewTheCookie` | Red 4 of 27 (`M7.txt`; M7.txt's line 83 holds an auth-cookie value, quoted nowhere, H32), each a Shouldly assertion: the named test (:117) and, in the log's order, `Cookie_AtTheAbsoluteLifetime_ShouldBeRejectedWithoutReadingTheStore` (:244), `Cookie_SequentialRequestsOnOneClientWithinOneInterval_ShouldReadTheStoreOnce` (:541) and `Cookie_WhenTheStampChangesAfterTheReadAndBeforeTheVerdict_ShouldStampTheCheckStartAndCatchItOneIntervalLater` (:685) |
 | M8 | S2 | `SessionCookieValidator.cs` | Accept every verdict | `Cookie_AfterARevocation_ShouldRedirectToLoginAndClearTheCookieAtTheNextDueRequest` | Red 10 of 27 (`M8.txt`), each a Shouldly assertion: the named Theory's four cases (:169) and, in the log's order, `BlazorHubRequest_WithARevokedSessionPastTheInterval_ShouldReachTheHubAnonymous`'s two cases (:878), `Cookie_WhenTheStoreThrows_ShouldRejectTheSessionAndStillServeTheErrorPage` (:379), `StaticAssetRequest_WithARevokedSessionPastTheInterval_ShouldServeTheAssetAndClearTheCookie` (:896), `CookieLogs_ShouldCarryTheUserIdAndNeverTheEmail` (:913) and `Cookie_WhenTheStampChangesAfterTheReadAndBeforeTheVerdict_ShouldStampTheCheckStartAndCatchItOneIntervalLater` (:695). As applied, only `check.Verdict == SessionVerdict.Valid &&` is removed from the condition that applies a verdict, so any verdict applied before `ApplyBefore` is accepted as a `Valid` one is, and M10's clock re-check stays: that is the difference from "Accept every verdict" |
 | M9 | S2 | `SessionCookieValidator.cs` | Remove the per-request local check | `Cookie_AtTheAbsoluteLifetime_ShouldBeRejectedWithoutReadingTheStore` | Red 1 of 27 (`M9.txt`): the named test, a Shouldly assertion (:251) |
 | M10 | S2 | `SessionCookieValidator.cs` | Remove the clock re-check after the verdict | `Cookie_WhenAValidVerdictIsAppliedAtTheCap_ShouldRejectTheSession` | Red 2 of 27 (`M10.txt`), each a Shouldly assertion: the named test (:780) and `Cookie_WhenAValidVerdictIsAppliedAtTheDeadline_ShouldRejectTheSessionWithDeadlineExceeded` (:838). The second frame of each red's stack trace in the test file, :797 and :856, the closing brace of each case's `finally`, is the same failure |
