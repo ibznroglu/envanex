@@ -49,8 +49,8 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy(EnvanexPolicies.CanWrite, policy => policy.RequireRole(EnvanexRoles.Administrator));
 });
 
-// The Blazor side of authentication. The provider replaces the framework's plain
-// ServerAuthenticationStateProvider, which never re-reads the user once a circuit is open.
+// The Blazor side of authentication. The provider is the one write point for the circuit's and static
+// rendering's authentication state; both reach it by a cast, so it is registered under this type only.
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddScoped<AuthenticationStateProvider, RevalidatingIdentityAuthenticationStateProvider>();
 builder.Services.AddScoped<CookieSignInService>();
