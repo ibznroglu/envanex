@@ -634,6 +634,22 @@ The human's decisions of 2026-12-07, recorded here once and cited where they gov
 | r16's R1 | The citation of the new case's null check, in the last bullet of "What changes" in the section Revision after Phase 2, names no file: write it as CookieSessionRevalidationTests.cs:499 in place of its bare "(:499)", and leave the rest of the sentence as it is | H35; planner | met | Revision after Phase 2: the last bullet of "What changes" | None: text only | — |
 | r16's R2 | The sentence on the cells' line numbers, in the bullet on Mutation proofs in "What changes" in the section Revision after Phase 2, gives them all as CookieSessionRevalidationTests.cs's, which is false for the one log line M7's cell cites, M7.txt's line 83: scope the sentence to the cells' `:N` citations and name that log line, optionally write "M7.txt's line 83" in M7's Observed cell for "its line 83", and quote no cookie value | H35; planner | met | Revision after Phase 2: the bullet on Mutation proofs in "What changes"; Mutation proofs: M7's Observed cell | None: text only | Its sentence adapts r16's example wording to the cell's "M7.txt's line 83" (H35) |
 
+## Review response, re-review r17
+
+Answers `thoughts/shared/reviews/2026-12-07_feat-pr7-session-security-plan-review-r17.md` (NEEDS_REVISION on
+`f156b3b`), with a row for its one required change, r17's R1. H35 to H37 stay as recorded. r17's O1 and O2
+require no change, as r17 says.
+
+The human's decision of 2026-12-07, recorded here once and cited where it governs:
+
+- **H38.** H37's exception also covers H21's "in the first plan revision after the human has accepted a step's
+  logs", for H35's words in M7's Observed cell only. H21's text, H35, H37 and M7's Observed cell stay as they
+  are (the human's decision of 2026-12-07).
+
+| # | Required change | Governs | Disposition | Where in the plan | Tests or validation | Reason where it differs, is deferred or not met |
+|---|---|---|---|---|---|---|
+| r17's R1 | Record how H21's "in the first plan revision after the human has accepted a step's logs" applies to H35's words in M7's Observed cell | H38; planner | met | Review response, re-review r17: H38 | None: text only | — |
+
 ---
 
 # Plan: PR 7a — session and demo security
