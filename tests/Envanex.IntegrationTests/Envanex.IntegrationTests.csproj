@@ -8,6 +8,13 @@
     <PackageReference Include="coverlet.collector" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <!-- Security override only. The chain is Envanex.Web -> Radzen.Blazor 11.2.8 ->
+         Microsoft.AspNetCore.Components.Web 10.0.11 -> Microsoft.AspNetCore.Components.Forms
+         10.0.11 -> Microsoft.Extensions.Validation 10.0.11, affected by GHSA-rqwp-67g9-2w53. It is
+         a direct reference because the central PackageVersion alone does not reach a transitive
+         dependency. Remove it, together with its PackageVersion, once that chain brings a patched
+         Microsoft.Extensions.Validation on its own. -->
+    <PackageReference Include="Microsoft.Extensions.Validation" />
     <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Shouldly" />
