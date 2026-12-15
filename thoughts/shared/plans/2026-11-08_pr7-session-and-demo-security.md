@@ -14,7 +14,24 @@ Labels: (a), (b) and (c) in the research, the advisor records and the plan revie
    it runs in 7c, after the shells decision and the last package change. In this plan "the lockout
    decision" always means R2 decision 1 (R2:29), never T1's decision 1.
 3. Host facts (L1 address form, HSTS, ICU, CSP delivery, WebSockets per tier, key-ring path) exist only
-   on the restricted deploy; verifying them is 7c's named steps before the public opening.
+   on the restricted deploy; verifying them is 7c's named steps before the public opening. 7c's deploy
+   steps, where #16's evidence runs (item 2), also carry a runtime requirement (H47; the servicing review's F4
+   and the human's planner notes; section Revision after Phase 3). On every relevant .NET 10 deploy target,
+   Microsoft.NETCore.App 10.0.16 or later, and where the target runs ASP.NET Core (Envanex.Web), also
+   Microsoft.AspNetCore.App 10.0.16 or later, each observed on the target or fixed by the publish. In a
+   container, the runtime actually used is verified, as the publish is framework-dependent or self-contained.
+   Standalone System.Formats.Cbor and System.Text.Json packages are checked where present, because V5's
+   filtered list in the servicing does not show their source. The advisories: GHSA-rqwp-67g9-2w53 and
+   GHSA-47j5-f64q-w7xc for Microsoft.AspNetCore.App, as the servicing review cites them; GHSA-jhxf-6qff-p2jg for
+   Microsoft.NETCore.App and the standalone System.Formats.Cbor and System.Text.Json packages.
+   GHSA-jhxf-6qff-p2jg's source, as it stands: on 2026-12-14 the human's reviewer opened
+   https://github.com/dotnet/runtime/security/advisories/GHSA-jhxf-6qff-p2jg and read for the human, in its
+   tables ".NET 10.0 - affected runtime packages" and "10.0 - standalone packages", that the
+   Microsoft.NETCore.App.Runtime packages listed there, Microsoft.Bcl.Cryptography, System.Formats.Cbor and
+   System.Text.Json are affected at 10.0.0 to 10.0.15 and fixed in 10.0.16. That is a reading of the primary
+   source for the human, not a record in the repository, and the servicing review did not open the advisory.
+   Which runtime and which packages a target uses stays to be verified in 7c. #16's steps stay as they are,
+   roadmap :209 stays verbatim, and this widens no DBR-1 scope.
 
 Verdict: the candidate fits; only items move (next section). The phase rule shapes plans, not slices:
 7b and 7c each need two consecutive plans inside their slice.
@@ -142,7 +159,7 @@ The human's decisions of 2026-11-10, recorded here once and cited where they gov
 
 | # | Required change | Governs | Disposition | Where in the plan | Tests or validation | Reason where it differs, is deferred or not met |
 |---|---|---|---|---|---|---|
-| F1 | Deletion while serving: the form door and the reset path behave differently from the plan's reading; mark the readings UNVERIFIED, name the mechanism, decide each door, align the tests, widen the stop rule | H12, H13 | met | Deletion while serving (the form row, the credential-writes row, the stop rule; the isolation paragraph, r2 G6); Phase 1 Files (`CookieSignInService` comment); Phase 4 Files and "The credential check's own writes"; Phase 4 tests (`DeletionWhileServingTests`; `InterferencePlan.Armed`, r2 G2) | `LoginForm_WhenTheUserIsDeletedAfterTheCredentialCheck_ShouldIssueACookieThatItsFirstDueRequestRejects`; the two `...LosesAWriteToAConcurrentChange...` theories (deleted, and present but lost to a concurrent write); `Login_AfterTheResetLostToAConcurrentWrite_ShouldSucceedWhenNoNewConflictOccurs` (re-specified in r2, G2: it reproduces the refusal on its own user and host, then disarms); M28 | The mechanism is named and UNVERIFIED: one scoped context per request, the user tracked since the credential check, `FindByIdAsync` answered from the tracker (advisor reading: `UserStore.FindByIdAsync` is a `FindAsync`, UserStore.cs:264-270 at v10.0.0), and a failed update left Modified for a later save to resend. H12 adds an early return in `IdentityService`; H13 keeps the form door's behaviour and states its scope |
+| F1 | Deletion while serving: the form door and the reset path behave differently from the plan's reading; mark the readings UNVERIFIED, name the mechanism, decide each door, align the tests, widen the stop rule | H12, H13 | met | Deletion while serving (the form row, the credential-writes row, the stop rule; the isolation paragraph, r2 G6); Phase 1 Files (`CookieSignInService` comment); Phase 4 Files and "The credential check's own writes"; Phase 4 tests (`DeletionWhileServingTests`; `InterferencePlan.Armed`, r2 G2) | `LoginForm_WhenTheUserIsDeletedAfterTheCredentialCheck_ShouldIssueACookieThatItsFirstDueRequestRejects`; the two `...LosesAWriteToAConcurrentChange...` theories (deleted, and present but lost to a concurrent write); `Login_AfterTheResetLostToAConcurrentWrite_ShouldSucceedWhenNoNewConflictOccurs` (re-specified in r2, G2: it reproduces the refusal on its own user and host, then disarms); M28 | The mechanism is named and UNVERIFIED: one scoped context per request, the user tracked since the credential check, `FindByIdAsync` answered from the tracker (advisor reading: `UserStore.FindByIdAsync` is a `FindAsync`, UserStore.cs:264-270 at v10.0.0, not at the 10.0.16 that Envanex.Web ships since `a464ee3`, and not re-read, H47), and a failed update left Modified for a later save to resend. H12 adds an early return in `IdentityService`; H13 keeps the form door's behaviour and states its scope |
 | F2 | B4's superseded-verdict branch reached by no test; M12 survives | H15 | met | Phase 1, C11; Phase 3, B4 (3204, no token consulted on the way), "Unreached or argued"; Phase 3 tests | `Provider_WhenALateInvalidResultArrivesAfterAReconnect_ShouldKeepTheNewerState` (re-specified: the newer set is held inside the lock before read A is released; 3003 then 3204 observed; since r2 (G8), no 3202 after it; since r3 (J2, O2), run A's task is awaited first and no 3202 for the user is asserted at all); the Valid variant renamed to `Provider_WhenASupersededRunsReadReturnsValidAfterTheSupersede_ShouldEndThroughItsTokenAndScheduleNoCheck`; M12 | Seam-free: the observable is a new Information log, 3204, written after the lock whenever B4 discards a superseded verdict. The synchronization suffices because of two stated rules checked at code review (C11, B4). A superseded Valid reaching B4 stays unreached: no seam-free observable shows that a Valid check has returned before the supersede cancels its token (C9 logs nothing for a Valid), and a log per successful check only for that is not justified |
 | F3 | Fixtures can hang or crash the run | planner | met | Phase 1 fixture signatures (`Disarm`, `ResetAsync`); Phase 3 `ProviderLockProbe`, B7 (`Dispose` takes the lock to set its disposed flag; r2 changed what it does inside, not that it takes the lock), the evidence standard (`finally`) | Fixture contract; every `CircuitStateWriteTests` case | — |
 | F4 | A subscriber's failed assertion can become a log line | planner | met | Phase 3, the evidence standard | Every `CircuitStateWriteTests` case asserts recorded observations and no unexpected Error 3201 | — |
@@ -173,7 +190,7 @@ preference, the choice below is the planner's.
 | G2 | The follow-up sign-in test cannot be written: no disarm, and whose user and refusal | planner | met | Phase 4 Signatures (`InterferencePlan.Armed`); Phase 4 tests | `Login_AfterTheResetLostToAConcurrentWrite_ShouldSucceedWhenNoNewConflictOccurs` (re-specified) | Chosen, as the advisor preferred: an `Armed` property with a setter, as `DemoSeederFailure` has. The test reproduces the refusal on its own user and host, then disarms and signs in on the same host, within H12's limit |
 | G3 | The serving-write theory does not make M21 bite; two rows could block on the boot's own row | planner (H14) | met | Phase 4, Outcome table row 5 and Order; the serving-write theory's setups; Mutation proofs M21 | `SeedAsync_WhenAServingWriteChangesTheAccountBetweenTheReadAndTheStep_ShouldFailWithoutCommittingAndConvergeOnTheNextBoot` (renamed in r3, J4); M21 | Row 5's order is fixed (lockout off, then `Viewer`) and Order says it. Each row's setup makes the failing step the boot's first write on that account's row, because otherwise the serving write would wait on the boot's uncommitted row while the boot waits for it. Chosen, as the advisor preferred: the theory leaves M21's expected red; M21 stays bound to the two failure theories, which show the rollback on the same failure path (an `IdentityResult` failure, no commit). No prior write on another account's row is added: whether the serving write's validator read would then wait on the boot's uncommitted row is UNVERIFIED |
 | G4 | B6's last sentence holds only for the case its test builds | planner | met | Phase 3, B6 | `Provider_WhenASubscriberThrowsDuringTheRunsOwnDelivery_ShouldLogTheErrorAndEndTheRun` | Scoped to a delivery during which no other write lands. Under G1's choice `Dispose` raises nothing, so it cannot change the outcome. What holds otherwise is stated |
-| G5 | The scope test's cast is a runtime claim; `dotnet build` cannot settle it | planner | met | Phase 4 tests | `LifecycleScope_TheUserManagersStore_ShouldShareTheScopesIdentityContext` | The cast targets the ten-parameter `UserStore`, which Learn shows declaring the public `Context`, with the four- and nine-parameter types deriving from it (Learn settles the property). Which closed type `AddEntityFrameworkStores` registers stays advisor reading (IdentityEntityFrameworkBuilderExtensions.cs:49-66, IdentityDbContext.cs:49, :77, :111 at v10.0.0), UNVERIFIED, with a stop-and-report on `InvalidCastException` |
+| G5 | The scope test's cast is a runtime claim; `dotnet build` cannot settle it | planner | met | Phase 4 tests | `LifecycleScope_TheUserManagersStore_ShouldShareTheScopesIdentityContext` | The cast targets the ten-parameter `UserStore`, which Learn shows declaring the public `Context`, with the four- and nine-parameter types deriving from it (Learn settles the property). Which closed type `AddEntityFrameworkStores` registers stays advisor reading (IdentityEntityFrameworkBuilderExtensions.cs:49-66, IdentityDbContext.cs:49, :77, :111 at v10.0.0, not at the 10.0.16 that Envanex.Web ships since `a464ee3`, and not re-read, H47), UNVERIFIED, with a stop-and-report on `InvalidCastException` |
 | G6 | The "serving request waiting" row assumes locking reads without saying so | planner | met | Deletion while serving, the isolation paragraph and the seeding-boot rows | — | By reading and UNVERIFIED, as the advisor preferred: the row's assumption (`READ_COMMITTED_SNAPSHOT` off, the SQL Server default) is stated, and what holds where it is on, as Azure SQL Database defaults (Learn): a serving read does not wait and sees the account, which the Session bound covers as a read before R's commit; a serving write still waits and then meets the credential-writes row's lost update; one that commits before the boot writes the row meets the seeding-boot serving-write row. No new 7c item: 7c's disable verification on the real host runs there |
 | G7 | Literals tied to the unapproved defaults (H16) | H16; the decided values H17 (since r10, O3) | met | Phase 1 Files (`EnvanexSessionOptions`); Phase 1 tests (`Host_WithAnInvalidSessionSetting_ShouldNotStart`); Phase 3 tests (the new-circuit case); since r3 (J6), Phase 1 fixture signatures (`SessionSettingPins`' constants) | The two tests, re-specified relative to the pinned options | The code defaults follow H16's values together with appsettings.json; since r9 (O1), with the values decided (H17), `AppSettings_SessionSection_ShouldShipTheDecidedValues` asserts them as literals |
 | G8 | B3 does not say what a run does after B4 discards its verdict | planner (H15) | met | Phase 3, B3; Phase 3 tests | `Provider_WhenALateInvalidResultArrivesAfterAReconnect_ShouldKeepTheNewerState` asserts no 3202 after 3204; since r3 (J2, O2), after awaiting run A's task, it asserts no 3202 for the user at all | — |
@@ -650,6 +667,178 @@ The human's decision of 2026-12-07, recorded here once and cited where it govern
 |---|---|---|---|---|---|---|
 | r17's R1 | Record how H21's "in the first plan revision after the human has accepted a step's logs" applies to H35's words in M7's Observed cell | H38; planner | met | Review response, re-review r17: H38 | None: text only | — |
 
+## Revision after Phase 3
+
+This revision answers no plan review. It records what was established after r18 approved the plan
+(`thoughts/shared/reviews/2026-12-08_feat-pr7-session-security-plan-review-r18.md`, APPROVED on `f4368d0`): the
+Phase 3 code review (`thoughts/shared/reviews/2026-12-10_feat-pr7-session-security-code-review-phase3.md`,
+NEEDS_REVISION on `91f2fe7`); the dependency servicing commit `a464ee3`, made outside the plan's phases, and its
+code review (`thoughts/shared/reviews/2026-12-12_feat-pr7-session-security-code-review-nuget-servicing.md`,
+APPROVED on `a464ee3`, committed as `9f4e3a1`); one timeout of a Phase 3 case during the servicing; and the DBR-1
+re-measurement on `9f4e3a1`. Phase 3's Files list and Signatures gain the one fixture member that the fake-clock
+fix needs. No other Files list, signature or Validation command changes, no real-time bound changes, and no
+test, phase or mutation row is added. Phase 5 does not change, H1 to H38 stay as recorded, and nothing here
+approves a deploy or loosens #16 or any other deploy gate.
+
+The human's decisions of 2026-12-14, recorded here once and cited where they govern:
+
+- **H39.** The human accepts the candidate list `.git/dbr1-9f4e3a1-r2/candidate-accepted.sha256` as the accepted
+  records list for `TestResults/feat-pr7-session-security/`. It is kept as `.git/dbr1-9f4e3a1-r2/accepted.sha256`,
+  byte-equal to the candidate: 63 lines, SHA-256 `e17ab61bf3a769af1c67765974f1cf3ad4e02773870395f53e9b681d400eaaec`,
+  holding the 46 lines of the previous accepted list unchanged and 17 lines for
+  `TestResults/feat-pr7-session-security/dbr1/9f4e3a1/attempt-1/`. The acceptance record is
+  `.git/dbr1-9f4e3a1-r2/acceptance-decision.txt` (SHA-256
+  `3e8c8635b9a14eb8a1a5c1ae883b84c50adb44c77e5ba4e9763287306670ba59`). The previous accepted list,
+  `.git/s2-records-d2da0fb/after.sha256` (46 lines, SHA-256
+  `2c8d95c758340fa530950e42a74d24afaf705ff33a343baa60539e02be26507f`), stays as it is, as do the candidate list
+  and every record. The acceptance covers only that 63-line list: what the criterion results mean, and whether
+  DBR-1 closes, are separate decisions (H40, H41). It carries four notes. (1) No four-line reply came from the
+  coder that ran the re-measurement under prompt r2a (the reply its line 839 asks for): the turn ended with an
+  HTTP 429 error, so its end line, PHASE_COMPLETE or STOPPED, is unknown, as are the SHA-256 and the line count
+  that such a reply would have given for the report; the report, `TestResults/dbr1-work-9f4e3a1-r2/report.txt`
+  (SHA-256 `b50c60ae4755b6ccd80aed06175043ff28fa34bfadb1a59c09c8184aab1d188e`, 42512 bytes, 708 lines), is a
+  model's report. (2) The coder reported read-only departures: `pwd` before Step 0; two `diff` commands in Step 0
+  that the prompt does not name, one of them ending with a PIPESTATUS exit line instead of `exit=$?`; and reads
+  with the Read and Grep tools. None of them wrote a file. (3) A reporting departure: the report gives 14 block
+  calls by name, "(as written in the prompt)", instead of their command text, with their outputs and exit codes,
+  and the coder did not list this as a departure. (4) `process-2/facts.txt` and `process-2/run.txt` have no hash
+  list from run time: their state then rests only on the coder's report of the P2CHECK and RUNCHECK output, and
+  files rebuilt from the Part 3 output match them as they are now. Also decided: VERIFY needs no further action;
+  the measurement, the builds and the test runs are not repeated; and the coder's missing reply stays unknown.
+  This decision stands apart from H40 to H47 (the human's decision of 2026-12-14).
+- **H40.** The re-measurement's two results are kept apart. Under the original criterion: `INVALID`
+  (`TestResults/feat-pr7-session-security/dbr1/9f4e3a1/attempt-1/process-1/facts.txt`, SHA-256
+  `2444c157a13dc6280034e6fb77aaa9b364b57179915c6f6e257fb95f8e041f5f`). Under the criterion the human approved on
+  2026-11-23, after the `27c0088` process-1: `VALID`, with exactly one counted command, all seven conditions
+  holding for that command against `TestResults/feat-pr7-session-security/dbr1/9f4e3a1/attempt-1/plan-1.sqlplan`
+  (SHA-256 `e90f4c8d8def490139650761ec17defa708a05e58499a014d28d74629b6fb2aa`), and an unambiguous match
+  (`TestResults/feat-pr7-session-security/dbr1/9f4e3a1/attempt-1/process-2/facts.txt`, SHA-256
+  `efb080a2c38f77d055cbb6524dab8110e23451e400a8dc24bbb634863fb86373`). Condition 6's SHA-256 of the normalized
+  SQL matched the required value `0d152cb0aac6065b09054230d9c1d61b87733a14a712bd828cc7651deb884270`. For this run
+  the criterion was fixed in advance (the human's decision of 2026-12-14).
+- **H41.** DBR-1's closure is renewed for the measured `SessionStateReader.ReadAsync` call only, in this scope:
+  the reader at blob `1c351241bc176a2f4714d43a89d70b97d0216bdb`; EF Core 10.0.16 and Microsoft.Data.SqlClient
+  6.1.8, as resolved in `Envanex.IntegrationTests`; local SQL Server 2022 in Testcontainers at 16.0.4265.3,
+  compatibility level 160; 10,000 synthetic users, 10,000 user-role rows, two roles and FULLSCAN statistics. The
+  `27c0088` decisions and records stay as they are. The new results, their acceptance and its four notes go into
+  this revision. After the HTTP 429 error, the coder's end line is unknown (the human's decision of 2026-12-14).
+- **H42.** H20's scope rule applies to the Microsoft.Data.SqlClient version too: if the reader, the EF Core
+  version or the SqlClient version changes, the existing measurement is not evidence for the new version, and if
+  the single-command result is to be relied on for a new version, it is measured again. No package update opens
+  an extra round by itself (the human's decision of 2026-12-14).
+- **H43.** Under H22, Phase 3's db-review takes the two `facts.txt` files and the `plan-1.sqlplan` of the
+  re-measurement on `9f4e3a1` as inputs, and assesses the change in the call's frequency itself. H27's record
+  stays; the current package graph's evidence is recorded with its project and commit scope (section DB review)
+  (the human's decision of 2026-12-14).
+- **H44.** The real environment is a scope limit of H41's renewed closure, and no deploy condition is added for
+  it. DBR-2 stays open and UNVERIFIED. #16 and the existing deploy controls stay as they are. Nothing here grants
+  a deploy (the human's decision of 2026-12-14).
+- **H45.** The Phase 3 code review's D1, by its option (a): the code stays. B2 and B11 describe correctly the
+  parse through `SessionVerdictService.CheckLocally` that runs under the lock after the one clock read, and the
+  section's other operations. B11's prohibitions stay (the human's decision of 2026-12-14).
+- **H46.** The Phase 3 code review's D2: the code's prefix "Circuit session " in the 3204 and 3205 messages stays,
+  the plan's two quotes are corrected, and no production code changes (the human's decision of 2026-12-14).
+- **H47.** This revision gathers the pending items: H39 to H46; the servicing update, its F4 and the human's
+  earlier planner notes; Y1; and the fake-clock fix's scope and verification method. The fake-clock fix follows
+  the human's terms: in a test, the relevant wait is first observed registered, and only then is the clock
+  advanced; three behaviours stay apart, the registration of the relevant next wait, a due timer's callback
+  running inside the advancing call (the Phase 3 code review's F7 assumption), which is taken up on its own, and
+  the run's continuation after `Task.Delay` completes, which Y1 and the run-await rule cover; the earlier
+  timeout's cause stays unknown; similar tests are scanned; no time bound is lengthened; and the fix stays in
+  tests, with the reason for any production change going to the human first. Under H21, S3's Observed cells stay
+  `pending`. After the plan review approves this revision, R1's option (a) and the fake-clock fix are made in one
+  coder round; then, in this order, the code re-review, Phase 3's db-review, the tester and S3 (the human's
+  decision of 2026-12-14).
+
+The Phase 3 code review has one required change, R1, a code change for the coder's round, now with its option
+(a) (H47), and two decisions for the human, D1 and D2, taken as H45 and H46; each has a row below. Its other
+findings ask for no plan change: F3, F5, F6, F9 and F10 confirm the code against the plan, and F4 finds every
+other discarded set safe. F7's statement of what the valid-user case's token check relies on is taken in the
+registration rule (Phase 1, after the run-await rule) as behaviour (ii). F7's information for S3, F8's reading of
+where a run's continuations go and F11's account of the coder's validation stay UNVERIFIED until S3's logs, the
+readings the review names and the tester's /gate record settle them, and F8's `ConfigureAwait(false)` is an
+option this revision does not take. Its O1 to O3 require no change, as the review says, and none is taken.
+
+| # | Required change | Governs | Disposition | Where in the plan | Tests or validation | Reason where it differs, is deferred or not met |
+|---|---|---|---|---|---|---|
+| R1 | CircuitSessionRevalidationTests.cs:1621-1631: make ProviderLogs' set one whose run cannot store into `CurrentRun` before `Circuit.Set` reads it, as Y1 requires; options (a), (b) and (c) | H47; planner | met | Phase 3, Tests to add: the ProviderLogs entry; Pipeline and order, step 5 | `ProviderLogs_ShouldCarryTheUserIdAndNeverTheEmail`; Phase 3's Validation and the tester's /gate after the round | Option (a): a principal validated now, then `AdvanceTo(now + Interval)` before the waits at :1630-1631. The code change is made in the coder round that follows this revision's approval (H47) |
+| D1 | Where B2's principal is parsed; if the code stays, the planner amends B2's first sentence and B11's list for a state set | H45 | met | Phase 3: B2's first sentence; B11, a write's critical section | None: text only; code review | Option (a): the code stays, and the plan describes it, with the section's other operations from the review's F2 (A.2), checked against the provider at `9f4e3a1`. B11's prohibitions stay |
+| D2 | The 3204 and 3205 texts: record the prefixed texts, or drop the prefix in the code | H46 | met | Phase 3, B4 | None: text only; no test reads the texts (the review's F9) | The plan quotes the code's texts (RevalidatingIdentityAuthenticationStateProvider.cs:524, :530 at `9f4e3a1`); no production code changes |
+
+The servicing update. `a464ee3` moved Microsoft.AspNetCore.Identity.EntityFrameworkCore,
+Microsoft.EntityFrameworkCore.SqlServer and Microsoft.EntityFrameworkCore.Design from 10.0.11 to 10.0.16, moved
+Microsoft.Extensions.Options.ConfigurationExtensions and Microsoft.Extensions.Configuration.Binder to 10.0.16,
+added Microsoft.Bcl.Cryptography 10.0.16 to Envanex.Infrastructure and Microsoft.Extensions.Validation 10.0.16 to
+Envanex.IntegrationTests, and removed the System.Security.Cryptography.Pkcs override (the servicing review's F1).
+The review approves `a464ee3` as a dependency change only; it approves no deploy and loosens no gate, #16
+included (the servicing review :64-65). This revision takes from it:
+
+- F4, with the human's planner notes: the runtime requirement goes into 7c's deploy steps, where #16's evidence
+  runs (Slicing rationale, item 3). #16's steps and roadmap :209 stay as they are, and the requirement widens no
+  DBR-1 scope. No roadmap change is planned: 7c carries the requirement through the Slicing rationale, and Phase 5
+  does not change.
+- F8(b): statements stale at HEAD are made accurate in time where they are made: the pinned EF Core version in
+  the DBR-1 block's scope bullet (DB review); the Microsoft.Data.SqlClient version in C6 (Phase 1); and the
+  advisor readings of Microsoft.AspNetCore.Identity.EntityFrameworkCore source at v10.0.0, in the r1 row F1, the
+  r2 row G5, Deletion while serving's mechanism paragraph and its seeding-boot serving-write row, and Phase 4's
+  LifecycleScope case, which describe a version other than the 10.0.16 that Envanex.Web ships since `a464ee3`;
+  none of them is re-read. The framework-source readings of CircuitHost.cs at v10.0.11 and of
+  EndpointHtmlRenderer.cs at v10.0.0, in Phase 3, keep their versions, also next to the text this revision
+  rewrites in B2, and none is extended to 10.0.16.
+- F8(c): the advisor record `thoughts/shared/notes/2026-11-05_pr7-security-architecture-advisor-record.md` is
+  scoped to EF Core 10.0.11 and runtime 10.0.0 to 10.0.11 (its :15-16, :23), so its EF Core facts, C8's retry
+  facts among them (its :110-121), predate 10.0.16. The dated record is not edited.
+- F7 and F9: bullet 9 of `a464ee3`'s message states as checked what the records hold only as the coder's account,
+  the restore, the build, the format check and the full test run. Those results stay UNVERIFIED until the
+  tester's /gate on a HEAD that contains `a464ee3`, and no PR text presents them as checked.
+- Not taken: F2's and F3's wording, F8(d)'s dotnet-ef pin and F8(f)'s note.
+
+The report of the coder's analysis-and-validation run of 2026-12-12 says that the coder also ran grep, sed, awk
+and cut on the plan, read-only, to find its sections, which that run's instructions did not list: a departure,
+and one that changed no file.
+
+The timeout. During the servicing, one run of
+`Provider_WhenTheStampChangesAfterTheReadAndBeforeTheVerdict_ShouldReadAgainAtTheCheckStartPlusTheInterval`
+failed with a `TimeoutException` at CircuitSessionRevalidationTests.cs:690. A coder's read-only analysis of
+2026-12-12, a model's report that is not in the repository, describes an ordering gap: after B4 applies a
+`Valid`, the run reads the clock outside the lock (RevalidatingIdentityAuthenticationStateProvider.cs:502) and
+then registers its next wait (:504, `Task.Delay` on the `TimeProvider`), while the case advances the fake clock
+(CircuitSessionRevalidationTests.cs:683, :688) without observing that registration; an advance between the read
+and the registration anchors the timer later, so it fires after the case's last instant. Two links are
+UNVERIFIED: that `FakeTimeProvider` anchors a timer's relative due time to its own current time at registration,
+and that the scheduler lets that interleaving happen. The cause of the timeout is not established and stays
+unknown. The same shape is in the valid-user case (:365-375) and the revocation case (:266-272). The fake-clock
+fix (H47) is the registration rule, stated in Phase 1 after the run-await rule, with its observation point, its
+cases and its verification in Phase 3's evidence standard. It changes test code only. No production change
+appears needed for it: a wait registered late falls due later, never earlier, and a check that then starts at or
+after its `ApplyBefore` ends without a read (C4), while B4's in-lock read refuses a late `Valid`, so that order
+fails closed. Were a production change to appear needed, its reason would go to the human first (H47).
+
+The DBR-1 re-measurement on `9f4e3a1`: a block in DB review, after the block for the phase 2 db-review, records
+its results, their acceptance, its scope, the package graph and Phase 3's db-review inputs (H39 to H44).
+
+What changes:
+
+- Slicing rationale, item 3: 7c's deploy steps carry the runtime requirement (H47; the servicing review's F4 and
+  the human's planner notes).
+- Review response r1, row F1, and re-review r2, row G5: the version note on their advisor readings (F8(b)).
+- DB review: in the DBR-1 block, the scope bullet's pinned version is made accurate in time, and the bullet on
+  the db-reviewers' inputs gives Phase 3's db-reviewer the files of the re-measurement (H43); a new block records
+  the re-measurement (H39 to H44).
+- Deletion while serving: the version note in the mechanism paragraph and in the seeding-boot serving-write row
+  (F8(b)).
+- Pipeline and order, step 5: the order after this revision (H47).
+- Phase 1, C6: the Microsoft.Data.SqlClient version, with its scope (H43); the UNVERIFIED reading stays.
+- Phase 1, after the run-await rule: the registration rule (Y1; H47).
+- Phase 3, Files and Signatures: `SessionTimeProvider.ObserveTimerDueAt` (H47).
+- Phase 3, B2 and B11: the parse and the decision inside a state set's critical section (H45); B4: the 3204 and
+  3205 texts (H46).
+- Phase 3, Tests to add: the ProviderLogs entry, with R1's option (a) (H47).
+- Phase 3, the evidence standard: the registration rule's bullet, with its cases (H47).
+- Phase 4, Tests to add: the version note in the LifecycleScope case (F8(b)), and the registration rule for the
+  demo-disable circuit case once it is written (H47).
+- Mutation proofs do not change: S3's Observed cells stay `pending` (H21, H47).
+
 ---
 
 # Plan: PR 7a — session and demo security
@@ -763,8 +952,9 @@ are that file's).
   `setup.txt`.
 - The measurement's scope (H20): the reader as measured,
   `src/Envanex.Infrastructure/Identity/SessionStateReader.cs` at blob
-  `1c351241bc176a2f4714d43a89d70b97d0216bdb` (`27c0088`); EF Core 10.0.11, the version at which
-  `Directory.Packages.props` pins `Microsoft.EntityFrameworkCore.SqlServer` and
+  `1c351241bc176a2f4714d43a89d70b97d0216bdb` (`27c0088`); EF Core 10.0.11, the version at which, at `27c0088` and
+  until `a464ee3` moved both to 10.0.16 (H41; the block for the re-measurement on `9f4e3a1` below),
+  `Directory.Packages.props` pinned `Microsoft.EntityFrameworkCore.SqlServer` and
   `Microsoft.EntityFrameworkCore.Design`; SQL Server 16.0.4265.3 and compatibility level 160, as `setup.txt`
   records them. If the reader or the EF Core version changes, this measurement is not relied on for the new
   version.
@@ -775,9 +965,10 @@ are that file's).
   covers no other project and no later commit.
 - H20 closes DBR-1 for that measured call. With one counted command, the db-review's single-command
   expectation (:218-219, :353-354) holds for that call, and its `-r1` rule is not triggered.
-- Phase 2's and Phase 3's db-reviewers read `process-1/facts.txt`, `process-2/facts.txt` and `plan-1.sqlplan`,
-  at the hashes above, besides their usual inputs (H20, H22). Phase 3's db-review assesses the change in the
-  call's frequency itself; the DBR-1 records do not measure it (H22).
+- Phase 2's db-reviewer read `process-1/facts.txt`, `process-2/facts.txt` and `plan-1.sqlplan`, at the hashes
+  above, besides its usual inputs (H20). Phase 3's db-reviewer takes, under H22, the same three files of the
+  re-measurement on `9f4e3a1` (H43; the block for that re-measurement below), and assesses the change in the
+  call's frequency itself; neither set of DBR-1 records measures it (H22, H43). H22's text stays as recorded.
 - DBR-2 (:303-314) stays open: whether `READ_COMMITTED_SNAPSHOT` is on in the target database is UNVERIFIED,
   and the DBR-1 records, taken in a test container, do not answer it.
 - A permanent test that would guard "One query", the db-review's route (a) (:299-300), is a separate human
@@ -806,6 +997,65 @@ are that file's).
   (tester-verdict.md:305-313).
 - DBR-4 (:437-468) is recorded as an input to 7c's limiter (H33), in the limiter row of the section Where the
   moved items go.
+
+**The DBR-1 re-measurement on `9f4e3a1`** (H39 to H44; the section Revision after Phase 3).
+
+- Why: `a464ee3` moved `Microsoft.EntityFrameworkCore.SqlServer` and `Microsoft.EntityFrameworkCore.Design` from
+  10.0.11 to 10.0.16 (`Directory.Packages.props:17-18`), and with them Microsoft.Data.SqlClient from 6.1.6 to
+  6.1.8 (the servicing review's F7, item 8), so by H20's rule the `27c0088` measurement is not relied on for those
+  versions. The reader is unchanged: `src/Envanex.Infrastructure/Identity/SessionStateReader.cs` is at blob
+  `1c351241bc176a2f4714d43a89d70b97d0216bdb` at `9f4e3a1`.
+- A coder turn on `9f4e3a1` captured one `SessionStateReader.ReadAsync` call again, under prompt r2a (SHA-256
+  `831cc8b50556c56b6836790c6400457024411d3589245fdbddbd4338ee68770a`), and ended with an HTTP 429 error. Its
+  records, under `TestResults/feat-pr7-session-security/dbr1/9f4e3a1/attempt-1/`, are accepted as one list (H39):
+  `.git/dbr1-9f4e3a1-r2/accepted.sha256`, 63 lines, SHA-256
+  `e17ab61bf3a769af1c67765974f1cf3ad4e02773870395f53e9b681d400eaaec`, with the acceptance record
+  `.git/dbr1-9f4e3a1-r2/acceptance-decision.txt`, SHA-256
+  `3e8c8635b9a14eb8a1a5c1ae883b84c50adb44c77e5ba4e9763287306670ba59`. The basis, as that record states it: the
+  Part 3 checks, run with `dbr1-r2a-part3-checks-v2.txt` (SHA-256
+  `3161507eafc57c9245a5689ccf0cdd05ea4c11fce0aa6de86c12888b6d9ff44f`), each gave the expected result, the listing
+  of the temporary directory with its expected exit 2 included, and REPORT was not run, because there was no
+  original reply; each of the 17 new hashes agrees with at least one value from another source (the coder's hash
+  lists `raw.sha256`, `process-1.sha256` and `P2.cs.sha256`, the Part 3 output, the coder's report, and files
+  rebuilt from the accepted `27c0088` records and the Part 3 output); and immediately before the first write,
+  every file under `TestResults/feat-pr7-session-security/` was re-hashed and matched the candidate list exactly.
+  The four notes are H39's.
+- The two results, kept apart (H40):
+  - Under the original criterion: `INVALID`.
+    `TestResults/feat-pr7-session-security/dbr1/9f4e3a1/attempt-1/process-1/facts.txt`, SHA-256
+    `2444c157a13dc6280034e6fb77aaa9b364b57179915c6f6e257fb95f8e041f5f` (its :159 and :164).
+  - Under the criterion the human approved on 2026-11-23, after the `27c0088` process-1, fixed in advance for
+    this run: `VALID`, with exactly one counted command, all seven conditions holding for that command against
+    `TestResults/feat-pr7-session-security/dbr1/9f4e3a1/attempt-1/plan-1.sqlplan` (SHA-256
+    `e90f4c8d8def490139650761ec17defa708a05e58499a014d28d74629b6fb2aa`), and an unambiguous match; condition 6's
+    SHA-256 of the normalized SQL matched the required value
+    `0d152cb0aac6065b09054230d9c1d61b87733a14a712bd828cc7651deb884270`.
+    `TestResults/feat-pr7-session-security/dbr1/9f4e3a1/attempt-1/process-2/facts.txt`, SHA-256
+    `efb080a2c38f77d055cbb6524dab8110e23451e400a8dc24bbb634863fb86373` (its :275, :278 and :291).
+- The scope (H41): DBR-1's closure is renewed for the measured `SessionStateReader.ReadAsync` call only, with the
+  reader at blob `1c351241bc176a2f4714d43a89d70b97d0216bdb`; EF Core 10.0.16 and Microsoft.Data.SqlClient 6.1.8,
+  as resolved in `Envanex.IntegrationTests`; local SQL Server 2022 in Testcontainers at 16.0.4265.3, compatibility
+  level 160; 10,000 synthetic users, 10,000 user-role rows, two roles and FULLSCAN statistics. The `27c0088`
+  decisions and records above stay as they are. After the HTTP 429 error, the coder's end line is unknown.
+- The rule (H42): if the reader, the EF Core version or the Microsoft.Data.SqlClient version changes, this
+  measurement is not evidence for the new version, and if the single-command result is to be relied on for a new
+  version, it is measured again. No package update opens an extra round by itself. By the same rule the `27c0088`
+  measurement is not evidence for EF Core 10.0.16 or Microsoft.Data.SqlClient 6.1.8.
+- The package graph (H43): for `tests/Envanex.IntegrationTests/Envanex.IntegrationTests.csproj` at `9f4e3a1`,
+  `dotnet package list --project tests/Envanex.IntegrationTests/Envanex.IntegrationTests.csproj --include-transitive --no-restore`
+  wrote `.git/dbr1-9f4e3a1-r2/graph-before.txt` on 2026-12-13, SHA-256
+  `9221cde285f8efb5bd5036cf4b5f3ac7720a4c14f2ef9dafcb2bfa2d95ed00d7`, four lines: Microsoft.Data.SqlClient 6.1.8,
+  Microsoft.EntityFrameworkCore 10.0.16, Microsoft.EntityFrameworkCore.Relational 10.0.16 and
+  Microsoft.EntityFrameworkCore.SqlServer 10.0.16. On 2026-12-14 the same command at the same HEAD wrote
+  `graph-after.txt`, which `cmp` found equal to it, and two `project.assets.json` files still had their
+  2026-12-13 SHA-256 (the main session's outputs, taken as given). The record holds for that project at that
+  commit only. H27's record stays as it is.
+- Phase 3's db-review (H43): under H22, it takes `process-1/facts.txt`, `process-2/facts.txt` and
+  `plan-1.sqlplan` of this re-measurement, at the hashes above, as inputs, and assesses the change in the call's
+  frequency itself; this re-measurement does not measure it either.
+- The real environment (H44) is a scope limit of this closure, and no deploy condition is added for it. DBR-2
+  stays open and UNVERIFIED, and these records, taken in a test container, do not answer it. #16 and the existing
+  deploy controls stay as they are, and nothing here grants a deploy.
 
 ## ADR needed? (title, or "no")
 
@@ -906,7 +1156,8 @@ T1 H9). Every request path that meets the deletion, from reading the code. One m
 reading, UNVERIFIED (the tests below settle it): a request has one scoped `EnvanexIdentityDbContext`; the
 credential check loads the user with a tracking query through the scoped `UserManager` (IdentityService.cs:50;
 IdentityInfrastructureExtensions.cs:57-60), and `CookieSignInService` (Program.cs:56) and `RefreshTokenService`
-share that context; `FindByIdAsync` is a `FindAsync` (advisor reading: UserStore.cs:264-270 at v10.0.0), which
+share that context; `FindByIdAsync` is a `FindAsync` (advisor reading: UserStore.cs:264-270 at v10.0.0, not at the
+10.0.16 that Envanex.Web ships since `a464ee3`, and not re-read, H47), which
 Learn says returns a tracked entity "immediately without making a request to the database"; a failed update is
 left Modified, and a later save in the same request sends it again (RefreshTokenService.cs:164-166 records
 this hazard).
@@ -942,7 +1193,7 @@ stops and reports.
 | Cookie validation, circuit revalidation | Reads only: the verdict is `UserMissing` | No failure | Phases 2 and 3 deletion cases |
 | Bearer-authenticated endpoints | Read no user (C3.5) | No failure; the token lives to its `exp` | `DemoDisable_ShouldLeaveAnIssuedAccessTokenValidForItsConfiguredLifetime` |
 | The seeding boot, a serving request waiting on it | The lifecycle transaction holds its row locks until commit; with `READ_COMMITTED_SNAPSHOT` off (the isolation paragraph above), a serving request on those rows waits, then sees the account gone. With it on, a serving read does not wait and sees the account until the commit; a serving write still waits, then meets the credential-writes row's lost update | No failure by reading | — |
-| The seeding boot, a serving write landing first | The read phase is outside the transaction. A serving write committed between it and the lifecycle write changes the account's `ConcurrencyStamp`: a wrong-password `AccessFailedAsync` against the public demo email (IdentityService.cs:75; appsettings.json:25) or `ResetAccessFailedCountAsync` (:90). The boot's `DeleteAsync` or update of the entity it read then reports `ConcurrencyFailure` (advisor reading: UserStore.cs:212-230 and :238-254 at v10.0.0 catch `DbUpdateConcurrencyException`; UNVERIFIED): `DemoAccount.DeleteFailed`, `LockoutUpdateFailed` or `AddToRoleFailed` | H14: a test and a record. The boot fails as a whole (IdentitySeedingExtensions.cs:23-27) and its transaction rolls back every write; the next boot completes only if no new conflict occurs. The window's size is not used as a reason. A failed disable boot can leave the demo account usable: Phase 5 records it as a known gap, and 7c's verification of a successful disable covers it (Slicing rationale). No deploy gate is loosened | `SeedAsync_WhenAServingWriteChangesTheAccountBetweenTheReadAndTheStep_ShouldFailWithoutCommittingAndConvergeOnTheNextBoot` |
+| The seeding boot, a serving write landing first | The read phase is outside the transaction. A serving write committed between it and the lifecycle write changes the account's `ConcurrencyStamp`: a wrong-password `AccessFailedAsync` against the public demo email (IdentityService.cs:75; appsettings.json:25) or `ResetAccessFailedCountAsync` (:90). The boot's `DeleteAsync` or update of the entity it read then reports `ConcurrencyFailure` (advisor reading: UserStore.cs:212-230 and :238-254 at v10.0.0 catch `DbUpdateConcurrencyException`; UNVERIFIED; read at v10.0.0, not at the 10.0.16 that Envanex.Web ships since `a464ee3`, and not re-read, H47): `DemoAccount.DeleteFailed`, `LockoutUpdateFailed` or `AddToRoleFailed` | H14: a test and a record. The boot fails as a whole (IdentitySeedingExtensions.cs:23-27) and its transaction rolls back every write; the next boot completes only if no new conflict occurs. The window's size is not used as a reason. A failed disable boot can leave the demo account usable: Phase 5 records it as a known gap, and 7c's verification of a successful disable covers it (Slicing rationale). No deploy gate is loosened | `SeedAsync_WhenAServingWriteChangesTheAccountBetweenTheReadAndTheStep_ShouldFailWithoutCommittingAndConvergeOnTheNextBoot` |
 
 ## Conditions carried from review
 
@@ -988,7 +1239,11 @@ wording (ADR 0009, by the human).
 3. Phase 1: coder, human commit, code-reviewer, human commits the review, db-reviewer (phase 1), human
    commits it, tester. Then mutation step S1.
 4. Phase 2, the same cycle with db-reviewer (phase 2). Then S2.
-5. Phase 3, the same cycle with db-reviewer (phase 3). Then S3.
+5. Phase 3, the same cycle with db-reviewer (phase 3). Then S3. Since the section Revision after Phase 3 (H47):
+   once the plan review approves that revision, one coder round makes the Phase 3 code review's R1, with its
+   option (a), and the fake-clock fix (Phase 3, Tests to add and the evidence standard); then, in this order, the
+   code re-review; Phase 3's db-review, with the inputs H43 names; the tester, whose `/gate` runs on a HEAD that
+   contains `a464ee3`; and S3, whose Observed cells stay `pending` until the revision H21 names.
 6. Phase 4, the same cycle with db-reviewer (phase 4). Then S4.
 7. Phase 5 (docs only, a separate docs commit), code-reviewer, human commits the review, tester.
 8. Explainer, the human writes ADR 0009, then the PR-end sequence: the whole-branch code-reviewer with
@@ -1229,7 +1484,9 @@ public sealed class CookieSignInService
   repository pins settles whether the query's token reaches `SqlConnection.OpenAsync`. Whether and when the operation then ends is
   UNVERIFIED (Learn, SqlClient "Asynchronous programming": "Cancellation is best effort. The operation might
   finish before cancellation takes effect, and the observed exception depends on where cancellation occurs"):
-  reading Microsoft.Data.SqlClient's cancellation path at the resolved version (6.1.6, T1:234), or observing
+  reading Microsoft.Data.SqlClient's cancellation path at the resolved version (6.1.6 when T1 was written,
+  T1:234; at `9f4e3a1`, `Envanex.IntegrationTests` resolves 6.1.8, a record that holds for that project at that
+  commit only, H43 and section DB review), or observing
   on the target a real-store read blocked past its deadline (`sys.dm_exec_requests`), settles it. Nothing in
   the design depends on it: the check stops waiting at `ApplyBefore` (C7), and a read the check no longer
   waits for owns its scope and sources (above). For the same reasons, nothing in it depends on whether the token
@@ -1528,6 +1785,34 @@ neither step can happen, so a run that a test starts reaches no later test, neit
 nor through `AdvanceOnNextRead`. The rule binds every case on the shared session host that sets a state on a
 provider: `CircuitSessionRevalidationTests`, `CircuitStateWriteTests` and
 `DemoDisable_ShouldSignTheDemoCircuitOutAtItsNextCheck`.
+
+The registration rule (Y1; H47, section Revision after Phase 3). A case that, after a write whose next wait is
+registered outside the test's own call, makes advances of which one is meant to bring that next wait due first
+observes that the registration of that wait has completed, and makes none of those advances before. A case whose
+advances after such a write all stop before that wait's instant, and that checks there that nothing fell due, is
+outside the rule. Such a write is a
+verdict that B4 applies as a `Valid`: the run then reads the clock outside the lock and registers its next wait
+(B3), on the thread that applied the verdict, with no await between B4's in-lock read and that registration
+(RevalidatingIdentityAuthenticationStateProvider.cs:211, :466-471, :441-453, :500-504 at `9f4e3a1`), so outside
+any call the test makes. The run's first wait does not count: a run runs inline up to its first await (:310), and
+`WaitUntilAsync` calls `Task.Delay` before that await (:453, :504), so the first wait is registered inside the
+set call that starts the run, whichever thread makes it; that `Task.Delay` creates its timer through the
+`TimeProvider` before it returns is a reading of the runtime, UNVERIFIED, on which every case that advances to a
+first wait already relies. A deadline timer does not count either: a check registers it, with the same
+read-then-register order, before invoking its reader (C5; SessionVerdictService.cs:127-151 at `9f4e3a1`), so
+before the reader control records the call that a case awaits before it advances to a deadline. The rule binds
+the classes that the run-await rule binds; its observation point, the cases it applies to and its verification
+are in Phase 3's evidence standard. Three behaviours stay apart: (i) the registration of the relevant next wait,
+which the observation shows; (ii) a due timer's callback running inside the `Clock.Advance` call that makes it
+due, the Phase 3 code review's F7 assumption, taken up on its own and UNVERIFIED here (reading `FakeTimeProvider`
+at the pinned `Microsoft.Extensions.TimeProvider.Testing` 10.10.0 settles it); (iii) the run's continuation after
+its `Task.Delay` completes, which the run-await rule covers. F7's assumption is not the same question as the
+second step's UNVERIFIED condition above, but a part of it: if (ii) fails, the continuation cannot run inside the
+`Clock.Advance` call, so the second step becomes possible, but it happens only where a due-time wait completed
+just before the disposal and its continuation had not yet run then; if (ii) holds, whether the continuation runs
+there still
+depends on how the completed delay schedules it (the synchronization-context question above). The rule leaves
+the cause of the timeout that the stamp case raised once during the servicing unknown.
 
 ### Validation
 
@@ -1889,6 +2174,10 @@ The record of Phase 2's validation (H28, H29):
 - `tests/Envanex.IntegrationTests/Blazor/SecurityStampRevalidationTests.cs` — deleted. Its two cases move
   into `CircuitSessionRevalidationTests`.
 - `tests/Envanex.IntegrationTests/Fixtures/ProviderLockProbe.cs` — created, with `TestThread`.
+- `tests/Envanex.IntegrationTests/Fixtures/SessionTimeProvider.cs` — modified in the coder round after the section
+  Revision after Phase 3 (H47): it gains `ObserveTimerDueAt` (Signatures below; the evidence standard), which its
+  `CreateTimer` completes after delegating to `Clock`, and `Disarm` also clears an armed observation.
+  `CreateTimer` still returns `Clock`'s timer, and nothing else in the fixture changes.
 - `tests/Envanex.IntegrationTests/Fixtures/StateWriteCounter.cs` — created: a test-only `IStartupFilter`
   whose middleware, at the start of a request carrying the header `X-Session-Test-Request`, resolves the
   request's `AuthenticationStateProvider` and counts its `AuthenticationStateChanged` notifications under
@@ -1947,6 +2236,13 @@ internal sealed class StateWriteCounter
     public const string RequestHeader = "X-Session-Test-Request";
     public int CountFor(string requestId);
 }
+
+// SessionTimeProvider (Phase 1's fixture): one member, added in the coder round after the section Revision
+// after Phase 3 (H47; the evidence standard, the registration rule). One observation is armed at a time, and
+// Disarm clears it without completing it. The task completes, with its continuations run asynchronously, only
+// after Clock.CreateTimer has returned for the first CreateTimer call after arming whose period is infinite and
+// whose due instant, Clock's own time read directly at that point plus dueTime, equals dueAt.
+public Task ObserveTimerDueAt(DateTimeOffset dueAt);
 ```
 
 Behaviour contract (each item is tested, or listed under "Unreached or argued"):
@@ -1957,9 +2253,16 @@ Behaviour contract (each item is tested, or listed under "Unreached or argued"):
   a cast, and every verdict the provider's run applies. The lock is used only through C#'s `lock`
   statement, so an `await` inside it is a compile error (CS1996). The provider does not subscribe to its
   own `AuthenticationStateChanged`.
-- **B2. A state set (H1; the pending-task rule H11).** The principal is parsed before the lock
-  (`SessionPrincipal.TryRead`, pure). Inside the lock, one clock read, then the decision and the write
-  together:
+- **B2. A state set (H1; the pending-task rule H11).** The state task is read once, before the lock: whether it
+  is complete, faulted or cancelled and, when it completed, its principal and whether that principal is
+  authenticated. Inside the lock, the disposed-flag read (B7), then one clock read, then the decision at that
+  read and the write together (H45). For an authenticated principal the decision parses it through
+  `SessionVerdictService.CheckLocally`, which reads it with `SessionPrincipal.TryRead` and the claim types the
+  verdict service holds, reads no clock, does no I/O of its own, and compares its session times with the read
+  (later than now, the cap); the decision then compares the read with the latest verdict moment. A throw from the
+  parse comes before the write's first field write, so it leaves nothing half-written
+  (RevalidatingIdentityAuthenticationStateProvider.cs:188, :239-240, :258-266, :287 at `9f4e3a1`;
+  SessionVerdictService.cs:44, :58-72). By kind:
   - a task that is not complete at the set (pending): anonymous is published instead, with Information 3202
     (`PrincipalUnreadable`) after the lock; no run and no wait (H11). Nothing the task later completes with is
     ever applied, so it grants no access, and the latest verdict moment and the cap never depend on its
@@ -1993,10 +2296,12 @@ Behaviour contract (each item is tested, or listed under "Unreached or argued"):
   the rule). Inside the lock, in this order: compare the generation; if it is current, read the disposed
   flag; if the provider is not disposed, read the clock once and compare it with `ApplyBefore`; then write (an
   anonymous state for a sign-out; nothing for an applied `Valid`). A verdict whose generation is superseded is
-  discarded, whatever it is (K1), and Information 3204 ("verdict for user {UserId} discarded: superseded") is
-  written after the lock, also when the provider is disposed as well (a state set after `Dispose` supersedes
-  it, B7). A verdict whose generation is current while its provider is disposed is discarded, whatever it is,
-  and Information 3205 ("verdict for user {UserId} discarded: provider disposed") is written after the lock.
+  discarded, whatever it is (K1), and Information 3204
+  ("Circuit session verdict for user {UserId} discarded: superseded") is written after the lock, also when the
+  provider is disposed as well (a state set after `Dispose` supersedes it, B7). A verdict whose generation is
+  current while its provider is disposed is discarded, whatever it is, and Information 3205
+  ("Circuit session verdict for user {UserId} discarded: provider disposed") is written after the lock (H46;
+  RevalidatingIdentityAuthenticationStateProvider.cs:524, :530 at `9f4e3a1`).
   3204 and 3205 are the observables that the compare was reached and discarded; a discard reads no clock. A
   `Valid` read at or after `ApplyBefore` becomes `LifetimeExceeded` when the time is at or past the cap, else
   `DeadlineExceeded`. An external `SetAuthenticationState` and a verdict take the same lock, so whichever
@@ -2086,8 +2391,12 @@ Behaviour contract (each item is tested, or listed under "Unreached or argued"):
 - **B11. What runs inside the lock.** Four kinds of critical section, and no others:
   - a write's: for a verdict, the generation compare and then the disposed-flag read, either of which ends the
     section with a discard; for a state set, the disposed-flag read, which decides only whether a run starts
-    (B7); then one `TimeProvider.GetUtcNow()` call and, unless the verdict is an applied `Valid`, the field
-    writes (state, generation, the current run's source and completion handle, the delivery role);
+    (B7); then one `TimeProvider.GetUtcNow()` call; for a state set, B2's decision at that read (H45): the parse
+    through `SessionVerdictService.CheckLocally` with its later-than-now and cap compares and the latest-verdict
+    compare, which call virtual members of `ClaimsPrincipal` and `ClaimsIdentity` under the lock, and, when
+    anonymous is published instead, the anonymous state's allocation; then, unless the verdict is an applied
+    `Valid`, the field writes (state, generation, the current run's source and completion handle, which a set
+    that starts a run creates there together with the run and its cap, B8; the delivery role);
   - a delivery's: the raised-versus-current compare, then either the role release or the raised-generation
     update and the state read; no clock read;
   - `Dispose`'s: the disposed flag set and the current run's source and completion handle taken; no clock
@@ -2362,7 +2671,20 @@ the generation's `CurrentRun`, captured right after its set.
 - `Provider_WhenDisposedWhileAStateTaskIsPending_ShouldApplyNothingWhenItCompletes`
 - `Provider_WhenTheStateTaskIsFaultedOrCancelledAtTheSet_ShouldPublishAnonymousAndLogTheError` (Theory:
   faulted, cancelled; Error 3201; no run)
-- `ProviderLogs_ShouldCarryTheUserIdAndNeverTheEmail`
+- `ProviderLogs_ShouldCarryTheUserIdAndNeverTheEmail` (R1 of the Phase 3 code review, option (a), H47: the
+  principal is validated at the current time, `CreatePrincipalAsync(email, now, now)`, and is still built before
+  the stamp change and set after it; the case then calls `AdvanceTo(now + Interval)` before its waits for the
+  anonymous notification and the 3202 record (CircuitSessionRevalidationTests.cs:1630-1631 at `9f4e3a1`). So the
+  set's run waits on the fake clock for its first wait when `Circuit.Set` reads `CurrentRun`, as in
+  `Provider_ForACircuitStartedJustBeforeTheCookieFallsDue_ShouldEnforceARevocationWithinIntervalPlusDeadlineOfIt`
+  (:487-497): that wait is registered inside the set call (Phase 1, the registration rule's first-wait reading),
+  and nothing but the case's own later advance brings it due, so no other write's store can land between the
+  set's store and that read, as B11's read rule and the run-await rule require; the case makes no request, and
+  its `finally` disposes the scope and awaits the captured run, as before. Its one advance brings due a wait
+  registered inside the case's own call, so the registration rule does not apply. What the case still relies on:
+  that the anonymous notification and the 3202 record are observed within the two real-time bounds after its
+  advance, which needs the due timer's callback to run and the run's continuation to reach them; it relies
+  neither on (ii), the callback running inside the advancing call, nor on the continuation running there)
 
 Evidence standard, for every case that blocks, holds or orders (all of `CircuitStateWriteTests`, the late
 invalid case, its holder variant and the disposal-discard case above). An ordering claim rests on observed
@@ -2389,6 +2711,77 @@ facts, never on elapsed real time:
 - Every case releases, in `finally` and before its scope is disposed (B7: `Dispose` takes the lock), every
   blocked clock read, held reader read, holder thread and blocked subscriber it created.
 - Real-time bounds (10 s) only turn a hang into a failure; they prove nothing.
+- The registration rule (Phase 1, after the run-await rule; H47). This bullet applies to every case on the shared
+  session host that, after a `Valid` that B4 applies, makes advances of which one is meant to bring that `Valid`'s
+  next wait due, whether or not the bullets above apply to it. Such a case arms
+  `host.TimeProvider.ObserveTimerDueAt(dueAt)` after the reader has recorded the call whose verdict B4 will apply
+  and before the release that lets that verdict be applied, with `dueAt` the next wait's instant by B3:
+  `SessionTimes.DueAt` of the check's floored start, or the cap when that is at or after the cap. It completes
+  every release step it makes for that verdict before it awaits the returned task, since awaiting it while one of
+  those steps is still outstanding could hold the case until its bound; it awaits the task within the real-time
+  bound, and only then makes its first advance after those steps. The
+  task completes only after `Clock.CreateTimer` has returned for the first `CreateTimer` call after arming whose
+  period is infinite and whose due instant, `Clock`'s own time read directly at that point (so no trigger is
+  taken) plus `dueTime`, equals `dueAt`. It completes through a `TaskCompletionSource` created with
+  `RunContinuationsAsynchronously`, so the case's continuation never runs inside the run's `CreateTimer` call,
+  and a mismatch leaves it incomplete, so the case fails at its bound and never advances early. Neither the run's
+  first wait nor a deadline timer can complete it: the first wait was registered inside the case's set, before
+  arming; the deadline timer of the check whose verdict B4 applies was registered before that check invoked its
+  reader, so before arming; and the next check's deadline timer is registered only after the next wait has
+  completed, which needs the advance that follows the observation, and its instant, `min(a' + I + δ, cap)`, is
+  not the next wait's. No real-time bound changes. The cases, from a scan of both classes at `9f4e3a1`, with
+  line numbers of CircuitSessionRevalidationTests.cs unless another file is named:
+  - `Provider_AfterARevocation_ShouldSignTheCircuitOutAtItsNextCheck` needs it. After the first check's `Valid`
+    (:266), the advance at :272 is meant to bring the next wait, due at `validatedAt + 2I`, due. It arms between
+    :265 and :266 and awaits before :272.
+  - `Provider_ForAValidUser_ShouldCheckAgainOneIntervalAfterEachCheckStart` needs it. After the first check's
+    `Valid` (:365), the advance at :374 is meant to bring the next wait, due at `anchor + I`, due, and the advance
+    at :370 already follows the write. It arms between :364 and :365 and awaits before :370. The advance at :378
+    follows the second check's recorded call (:375), so it concerns that check's deadline timer, which the rule
+    does not count.
+  - `Provider_WhenTheStampChangesAfterTheReadAndBeforeTheVerdict_ShouldReadAgainAtTheCheckStartPlusTheInterval`
+    needs it. After the snapshot's `Valid` (:678), the advance at :688 is meant to bring the next wait, due at
+    `checkStart + I`, due, and the advance at :683 already follows the write. It arms before the release at :677,
+    completes its existing release steps, the one at :678 included, and only then awaits the observation; it makes
+    the advance at :683 only after the observation has completed. This is the case that timed out once at :690
+    during the servicing; the cause of that
+    timeout stays unknown.
+  - `Provider_OnReconnectWithTheSamePrincipal_ShouldKeepThePrincipalsDueTime` advances after such a write (:421,
+    then :425) and does not need it: :425 stops one minute before the next wait's instant, `validatedAt + 2I`, and
+    is meant to bring nothing due, since :427 asserts that no second read happened. The next wait is registered no
+    earlier than the clock read that computed its remaining time, so an advance that lands between the two can
+    make it later, never earlier (reading; how the fake clock anchors a relative due time is UNVERIFIED).
+  - `Provider_AfterFailedSignInsLockTheUserOut_ShouldKeepTheCircuitSignedIn` (:328),
+    `Provider_BeforeTheCheckIsDue_ShouldNotReadTheStore` (after :228) and
+    `Provider_ForANewCircuitWithAnOlderValidatedAt_ShouldCheckAtThePrincipalsDueTime` (after :459): a `Valid` is
+    applied and no advance follows it, so the rule does not apply.
+  - Every other advance in the class brings due a first wait registered inside the case's own set, or a deadline
+    timer registered before the call the case has awaited, or follows a set that starts no run; none follows a
+    `Valid` that B4 applies. The three cases that use a `TestThread` (the late-invalid case, its holder variant
+    and the disposal-discard case) never advance the clock. `CircuitStateWriteTests` advances it nowhere: its
+    clock calls are reads (CircuitStateWriteTests.cs:65, :127, :198, :458, :567).
+  - The ProviderLogs case, as R1's option (a) makes it: its one advance brings due its run's first wait,
+    registered inside its set, so the rule does not apply.
+  - `DemoDisable_ShouldSignTheDemoCircuitOutAtItsNextCheck` (Phase 4): the rule applies to it when it is written,
+    not in this round.
+
+  How each behaviour is shown, and what stays UNVERIFIED: (i) by the observation, in the three cases that need
+  it; (ii) by nothing in this round, which leaves it UNVERIFIED and taken up on its own; on the code under test no
+  case's outcome depends on it, and the one check known to rely on it, the valid-user case's token check
+  (:377-380), relies on it only to catch the regression that the Phase 3 code review's F7 names; (iii) only by its
+  effect: each case's own await, within the real-time bound, of a notification, a recorded read or a log record
+  shows that the continuation ran by then, without needing it to run inside the advancing call; where and when it
+  runs is not shown and stays UNVERIFIED (Phase 1, the run-await rule). So no case relies on (ii) or (iii) where
+  the plan says none may: the run-await rule rests on
+  its first step only, as it says, and no ordering claim rests on elapsed real time. Verification: Phase 3's
+  Validation commands and the tester's /gate on the round's HEAD, which show the cases green with the observation
+  in place; and code review, which checks that each of the three cases arms, releases, awaits and advances in
+  that order, and that the member completes only after `Clock.CreateTimer` has returned and only for the
+  matching call. What that cannot show: that the ordering gap caused the earlier timeout; that the fake clock
+  anchors a relative due time at registration, or that the scheduler allows the interleaving; behaviour (ii), and
+  where and when the continuation in (iii) runs; and that no other interleaving can still time a case out. A green
+  run, or many, does not prove that a
+  race is absent.
 
 "The sign-out setup" means: an overdue principal is set, its read hangs, the user is deleted, and the read is
 released, so the run applies anonymous in its own continuation, outside the test's release call; that it runs
@@ -2725,7 +3118,8 @@ state then becomes a question for 7b.
   and assert its `Context` is the scope's context. Learn shows `public TContext Context { get; }` on that
   ten-parameter type, which the four- and nine-parameter `UserStore` types derive from. Which closed type
   `AddEntityFrameworkStores<EnvanexIdentityDbContext>` registers is advisor reading of the framework source at
-  v10.0.0, not a record (IdentityEntityFrameworkBuilderExtensions.cs:49-66 registers the ten-parameter store
+  v10.0.0, not at the 10.0.16 that Envanex.Web ships since `a464ee3`, and not re-read (H47); not a record
+  (IdentityEntityFrameworkBuilderExtensions.cs:49-66 registers the ten-parameter store
   when the context derives from the nine-parameter `IdentityDbContext`, which `EnvanexIdentityDbContext` does
   through IdentityDbContext.cs:49, :77 and :111); UNVERIFIED. If the cast throws `InvalidCastException`, the
   coder stops and reports)
@@ -2753,7 +3147,9 @@ case's own disable:
   `V + I - 1 s`, the documented window; rejected at `V + I`, with Information 3101 carrying the verdict
   `UserMissing` (Z2). Its positive control and its request at `V + I - 1 s` go to `GET /favicon.png` (Phase 1,
   the session-host request rule, N1) and answer 200 with no clearing `Set-Cookie` and no 3101)
-- `DemoDisable_ShouldSignTheDemoCircuitOutAtItsNextCheck` (deciding test, circuit, provider level)
+- `DemoDisable_ShouldSignTheDemoCircuitOutAtItsNextCheck` (deciding test, circuit, provider level; the
+  registration rule, Phase 1 after the run-await rule, applies to it when it is written, if it falls within
+  that rule's scope; it is not part of the coder round after the section Revision after Phase 3, H47)
 - `DemoDisable_ShouldRefuseTheDemoRefreshToken` (`POST /api/auth/refresh` answers 200 before and 401 after)
 - `DemoDisable_ShouldRefuseNewSignInsThroughBothDoors` (both doors succeed before; after, the API answers 401
   and the form 200 with `#login-error` and no auth cookie)
