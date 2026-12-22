@@ -263,12 +263,17 @@ public sealed class CircuitSessionRevalidationTests : IAsyncLifetime
             var firstVerdict = _host.TimeProvider.BlockNextReadUnder(circuit.Lock);
             AdvanceTo(validatedAt + Interval);
             await reads.WaitForCallAsync(1);
+
+            // The applied Valid's next wait is registered outside this case's calls (the
+            // registration rule).
+            var nextWait = _host.TimeProvider.ObserveTimerDueAt(validatedAt + Interval + Interval);
             await LetTheWriteThroughAsync(circuit, firstVerdict);
 
             circuit.State.ShouldBeSameAs(signedIn, "Control: a freshly issued principal must pass its first check.");
             SignOutsFor(userId).ShouldBeEmpty("Control: a freshly issued principal must pass its first check.");
 
             await RevokeAsync(email, userId, revocation);
+            await nextWait.WaitAsync(RealTimeBound);
             AdvanceTo(validatedAt + Interval + Interval);
 
             await circuit.WaitForAsync(IsAnonymous, "anonymous");
@@ -362,11 +367,16 @@ public sealed class CircuitSessionRevalidationTests : IAsyncLifetime
             var firstVerdict = _host.TimeProvider.BlockNextReadUnder(circuit.Lock);
             AdvanceTo(firstCheckAt);
             await reads.WaitForCallAsync(1);
+
+            // The applied Valid's next wait is registered outside this case's calls (the
+            // registration rule).
+            var nextWait = _host.TimeProvider.ObserveTimerDueAt(anchor + Interval);
             await LetTheWriteThroughAsync(circuit, firstVerdict);
 
             circuit.State.ShouldBeSameAs(signedIn, "Control: the first check's Valid must be applied.");
 
             reads.Hang(observeToken: false);
+            await nextWait.WaitAsync(RealTimeBound);
             AdvanceTo(anchor + Interval - OneSecond);
 
             reads.CallCount.ShouldBe(1, "The second check started before one interval after the first check's floored start.");
@@ -674,12 +684,16 @@ public sealed class CircuitSessionRevalidationTests : IAsyncLifetime
             await RevokeAsync(email, userId, "StampChange");
             AdvanceTo(checkStart + Deadline - OneSecond);
 
+            // The applied Valid's next wait is registered outside this case's calls (the registration
+            // rule); it is awaited only after both release steps below.
+            var nextWait = _host.TimeProvider.ObserveTimerDueAt(checkStart + Interval);
             await reads.ReleaseAsync();
             await LetTheWriteThroughAsync(circuit, verdict);
 
             circuit.State.ShouldBeSameAs(signedIn, "Control: the snapshot's Valid must be applied before its deadline.");
 
             reads.Pass();
+            await nextWait.WaitAsync(RealTimeBound);
             AdvanceTo(checkStart + Interval - OneSecond);
 
             reads.CallCount.ShouldBe(1, "The store was read again before one interval after the check's start.");
@@ -1618,14 +1632,19 @@ public sealed class CircuitSessionRevalidationTests : IAsyncLifetime
         var email = Email("logs");
         var userId = await RecreateUserAsync(email);
         var now = _host.Clock.GetUtcNow();
-        var overdue = StateOf(await CreatePrincipalAsync(email, now - Interval, now - Interval));
+
+        // Validated now, so the run the set starts still waits for its due time when the set
+        // captures it.
+        var signedIn = StateOf(await CreatePrincipalAsync(email, now, now));
         var circuit = OpenCircuit();
 
         try
         {
             await RevokeAsync(email, userId, "StampChange");
 
-            _ = circuit.Set(overdue);
+            _ = circuit.Set(signedIn);
+
+            AdvanceTo(now + Interval);
 
             await circuit.WaitForAsync(IsAnonymous, "anonymous");
             await _host.Logs.WaitForAsync(SignedOutEventId, userId);
