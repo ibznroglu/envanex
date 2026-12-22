@@ -804,9 +804,10 @@ failed with a `TimeoutException` at CircuitSessionRevalidationTests.cs:690. A co
 `Valid`, the run reads the clock outside the lock (RevalidatingIdentityAuthenticationStateProvider.cs:502) and
 then registers its next wait (:504, `Task.Delay` on the `TimeProvider`), while the case advances the fake clock
 (CircuitSessionRevalidationTests.cs:683, :688) without observing that registration; an advance between the read
-and the registration anchors the timer later, so it fires after the case's last instant. Two links are
-UNVERIFIED: that `FakeTimeProvider` anchors a timer's relative due time to its own current time at registration,
-and that the scheduler lets that interleaving happen. The cause of the timeout is not established and stays
+and the registration anchors the timer later, so it fires after the case's last instant. Of its two links, a
+source reading settles one (section Review response, re-review r19): `FakeTimeProvider` anchors a timer's
+relative due time to its own current time at registration. The other, that the scheduler lets that interleaving
+happen, is UNVERIFIED. The cause of the timeout is not established and stays
 unknown. The same shape is in the valid-user case (:365-375) and the revocation case (:266-272). The fake-clock
 fix (H47) is the registration rule, stated in Phase 1 after the run-await rule, with its observation point, its
 cases and its verification in Phase 3's evidence standard. It changes test code only. No production change
@@ -838,6 +839,54 @@ What changes:
 - Phase 4, Tests to add: the version note in the LifecycleScope case (F8(b)), and the registration rule for the
   demo-disable circuit case once it is written (H47).
 - Mutation proofs do not change: S3's Observed cells stay `pending` (H21, H47).
+
+## Review response, re-review r19
+
+r19 (`thoughts/shared/reviews/2026-12-15_feat-pr7-session-security-plan-review-r19.md`, NEEDS_REVISION on
+`0398245`) asks for one change, text only, and finds the rest of the revision after Phase 3 correct against the
+code and the tests at HEAD. This answer changes no Files list, signature, Validation command, test or mutation
+row.
+
+- **H48.** Four points on how the work goes on. (1) The coder round that H47 describes follows this answer
+  without another plan review: r19 finds what that round implements correct (its sections 2, 3 and 5), its one
+  change is text that it prescribes, and a reviewer is run again only when it will learn something new
+  (CLAUDE.md, Verification rules). The next plan review also covers this answer. (2) That round also shows the
+  ordering gap and its closing directly. It runs twice the three cases that the registration rule names, each
+  time with a temporary `Thread.Sleep` in the provider between the clock read and the `Task.Delay` of the run's
+  wait (RevalidatingIdentityAuthenticationStateProvider.cs:502, :504 at `9f4e3a1`): before the test fix, where
+  they are expected red, and after it, where they are expected green. The provider is restored after each run,
+  and the logs are `clock-gap-before.txt` and `clock-gap-after.txt` under
+  `TestResults/feat-pr7-session-security/mutations/`. This is an experiment, not a production change. (3) Phase
+  3's db-review runs beside the code re-review, on the same commit, because that round changes tests only. If the
+  code re-review then asks for a change under `src/`, the db-review runs again on the commit that makes it. (4)
+  No plan revision is opened only to fill S3's Observed cells: by H21's own rule they are filled in the next plan
+  revision, which is expected after S4, with S4's (decided on 2026-12-22 under the human's delegation of that
+  day).
+
+| # | Required change | Governs | Disposition | Where in the plan | Tests or validation | Reason where it differs, is deferred or not met |
+|---|---|---|---|---|---|---|
+| r19's R1(a) | Account for every check in CircuitSessionRevalidationTests whose protective value rests on behaviour (ii), or on (ii) and (iii) together | planner | met | Phase 3, the evidence standard, "How each behaviour is shown" | None: text only | none |
+| r19's R1(b) | Scope "no case's outcome depends on it" to the two circuit classes, and record the two outcomes on the shared session host that depend on (ii) | planner | met | The same place | None: text only | none |
+| r19's O2 (optional) | The package-graph record calls an unfiltered `dotnet package list` output "four lines" | planner | met | DB review, the package-graph bullet | None: text only | The file is the project's whole list, 9,191 bytes; the four lines are what a grep of it printed |
+| r19's O4 (optional) | A stop-and-report when an observation never completes | planner | met | Phase 3, the evidence standard, behaviour (i) | The coder round | none |
+
+Source readings of 2026-12-22, made for the human from the tagged sources on GitHub. They are readings, not
+records in the repository. They settle r19's U1, U2 and U3:
+
+- `FakeTimeProvider` at dotnet/extensions tag `v10.10.0`, the pinned version of
+  `Microsoft.Extensions.TimeProvider.Testing` (FakeTimeProvider.cs). A timer's wake time is the clock's own
+  current time at registration plus the due time (:202-207, :217-227). `Advance` moves the clock and then invokes
+  every due timer's callback on the calling thread before it returns (:124-134, :231-311), with one exception:
+  while that wake loop is already running, in another thread or further up the same call stack, the call returns
+  at once and the running loop invokes the callbacks (:233-237). `GetUtcNow` and `CreateTimer` enter the same
+  loop (:83, :226).
+- `Task.Delay(TimeSpan, TimeProvider, CancellationToken)` at dotnet/runtime tag `v10.0.16` (Task.cs). It
+  truncates the delay to whole milliseconds (:5779-5788). For a delay that is not zero and a provider other than
+  `TimeProvider.System`, it calls the provider's `CreateTimer`, with that delay as the due time and
+  `Timeout.InfiniteTimeSpan` as the period, before it returns (:5773-5777, :5796-5817).
+
+So behaviour (ii) holds except while the wake loop is already running. Where a run's continuation runs, behaviour
+(iii), is not settled by these readings.
 
 ---
 
@@ -1044,7 +1093,8 @@ are that file's).
 - The package graph (H43): for `tests/Envanex.IntegrationTests/Envanex.IntegrationTests.csproj` at `9f4e3a1`,
   `dotnet package list --project tests/Envanex.IntegrationTests/Envanex.IntegrationTests.csproj --include-transitive --no-restore`
   wrote `.git/dbr1-9f4e3a1-r2/graph-before.txt` on 2026-12-13, SHA-256
-  `9221cde285f8efb5bd5036cf4b5f3ac7720a4c14f2ef9dafcb2bfa2d95ed00d7`, four lines: Microsoft.Data.SqlClient 6.1.8,
+  `9221cde285f8efb5bd5036cf4b5f3ac7720a4c14f2ef9dafcb2bfa2d95ed00d7`: the project's whole package list, 9,191 bytes,
+  in which a grep for the four packages that matter here printed four lines: Microsoft.Data.SqlClient 6.1.8,
   Microsoft.EntityFrameworkCore 10.0.16, Microsoft.EntityFrameworkCore.Relational 10.0.16 and
   Microsoft.EntityFrameworkCore.SqlServer 10.0.16. On 2026-12-14 the same command at the same HEAD wrote
   `graph-after.txt`, which `cmp` found equal to it, and two `project.assets.json` files still had their
@@ -1243,7 +1293,9 @@ wording (ADR 0009, by the human).
    once the plan review approves that revision, one coder round makes the Phase 3 code review's R1, with its
    option (a), and the fake-clock fix (Phase 3, Tests to add and the evidence standard); then, in this order, the
    code re-review; Phase 3's db-review, with the inputs H43 names; the tester, whose `/gate` runs on a HEAD that
-   contains `a464ee3`; and S3, whose Observed cells stay `pending` until the revision H21 names.
+   contains `a464ee3`; and S3, whose Observed cells stay `pending` until the revision H21 names. H48 changes two of
+   these steps: the coder round follows the answer to r19 without another plan review, and Phase 3's db-review runs
+   beside the code re-review, on the same commit.
 6. Phase 4, the same cycle with db-reviewer (phase 4). Then S4.
 7. Phase 5 (docs only, a separate docs commit), code-reviewer, human commits the review, tester.
 8. Explainer, the human writes ADR 0009, then the PR-end sequence: the whole-branch code-reviewer with
@@ -1797,15 +1849,17 @@ verdict that B4 applies as a `Valid`: the run then reads the clock outside the l
 any call the test makes. The run's first wait does not count: a run runs inline up to its first await (:310), and
 `WaitUntilAsync` calls `Task.Delay` before that await (:453, :504), so the first wait is registered inside the
 set call that starts the run, whichever thread makes it; that `Task.Delay` creates its timer through the
-`TimeProvider` before it returns is a reading of the runtime, UNVERIFIED, on which every case that advances to a
-first wait already relies. A deadline timer does not count either: a check registers it, with the same
+`TimeProvider` before it returns is a reading of the runtime's source (section Review response, re-review r19), on
+which every case that advances to a first wait already relies.
+A deadline timer does not count either: a check registers it, with the same
 read-then-register order, before invoking its reader (C5; SessionVerdictService.cs:127-151 at `9f4e3a1`), so
 before the reader control records the call that a case awaits before it advances to a deadline. The rule binds
 the classes that the run-await rule binds; its observation point, the cases it applies to and its verification
 are in Phase 3's evidence standard. Three behaviours stay apart: (i) the registration of the relevant next wait,
 which the observation shows; (ii) a due timer's callback running inside the `Clock.Advance` call that makes it
-due, the Phase 3 code review's F7 assumption, taken up on its own and UNVERIFIED here (reading `FakeTimeProvider`
-at the pinned `Microsoft.Extensions.TimeProvider.Testing` 10.10.0 settles it); (iii) the run's continuation after
+due, the Phase 3 code review's F7 assumption, taken up on its own: a source reading finds it true except while
+the fake clock's wake loop is already running (section Review response, re-review r19); (iii) the run's
+continuation after
 its `Task.Delay` completes, which the run-await rule covers. F7's assumption is not the same question as the
 second step's UNVERIFIED condition above, but a part of it: if (ii) fails, the continuation cannot run inside the
 `Clock.Advance` call, so the second step becomes possible, but it happens only where a due-time wait completed
@@ -2750,7 +2804,8 @@ facts, never on elapsed real time:
     then :425) and does not need it: :425 stops one minute before the next wait's instant, `validatedAt + 2I`, and
     is meant to bring nothing due, since :427 asserts that no second read happened. The next wait is registered no
     earlier than the clock read that computed its remaining time, so an advance that lands between the two can
-    make it later, never earlier (reading; how the fake clock anchors a relative due time is UNVERIFIED).
+    make it later, never earlier: the fake clock anchors a relative due time at registration (section Review
+    response, re-review r19).
   - `Provider_AfterFailedSignInsLockTheUserOut_ShouldKeepTheCircuitSignedIn` (:328),
     `Provider_BeforeTheCheckIsDue_ShouldNotReadTheStore` (after :228) and
     `Provider_ForANewCircuitWithAnOlderValidatedAt_ShouldCheckAtThePrincipalsDueTime` (after :459): a `Valid` is
@@ -2765,23 +2820,39 @@ facts, never on elapsed real time:
   - `DemoDisable_ShouldSignTheDemoCircuitOutAtItsNextCheck` (Phase 4): the rule applies to it when it is written,
     not in this round.
 
-  How each behaviour is shown, and what stays UNVERIFIED: (i) by the observation, in the three cases that need
-  it; (ii) by nothing in this round, which leaves it UNVERIFIED and taken up on its own; on the code under test no
-  case's outcome depends on it, and the one check known to rely on it, the valid-user case's token check
-  (:377-380), relies on it only to catch the regression that the Phase 3 code review's F7 names; (iii) only by its
-  effect: each case's own await, within the real-time bound, of a notification, a recorded read or a log record
-  shows that the continuation ran by then, without needing it to run inside the advancing call; where and when it
-  runs is not shown and stays UNVERIFIED (Phase 1, the run-await rule). So no case relies on (ii) or (iii) where
-  the plan says none may: the run-await rule rests on
-  its first step only, as it says, and no ordering claim rests on elapsed real time. Verification: Phase 3's
-  Validation commands and the tester's /gate on the round's HEAD, which show the cases green with the observation
-  in place; and code review, which checks that each of the three cases arms, releases, awaits and advances in
-  that order, and that the member completes only after `Clock.CreateTimer` has returned and only for the
-  matching call. What that cannot show: that the ordering gap caused the earlier timeout; that the fake clock
-  anchors a relative due time at registration, or that the scheduler allows the interleaving; behaviour (ii), and
-  where and when the continuation in (iii) runs; and that no other interleaving can still time a case out. A green
-  run, or many, does not prove that a
-  race is absent.
+  How each behaviour is shown, and what stays UNVERIFIED (line numbers of CircuitSessionRevalidationTests.cs at
+  `9f4e3a1` unless another file is named):
+  - (i) By the observation, in the three cases that need it. An observation that never completes is a
+    stop-and-report for the coder: the match condition is not loosened.
+  - (ii) By the source reading in section Review response, re-review r19, not by a test: it holds except while
+    the fake clock's wake loop is already running. In CircuitSessionRevalidationTests and CircuitStateWriteTests,
+    no case's outcome on the code under test depends on it. What depends on it there is what these checks can
+    catch; on the code under test each of them holds either way:
+    - on (ii), the checks, on the line after an advance that stops one second before a deadline, that the read's
+      token is still live: :377-380 (the one that the Phase 3 code review's F7 names), :532-534, :861-862 and
+      :1750-1752. Each catches a deadline that falls earlier, and only if (ii) holds;
+    - on (ii) and (iii) together, both running inside the advancing call, the point-in-time checks, right after
+      an advance that stops short of an instant, that no further read happened or that the state is unchanged:
+      :223-226, :370-372, :425-427, :456-457, :535, :626-627, :683-686, :728-729, :863, :1248-1249 and :1753.
+      Each catches a wait that falls due early.
+    On the same shared session host, the outcomes of two checks do depend on (ii):
+    SessionVerdictServiceTests.cs:467-468 and CookieSessionRevalidationTests.cs:351-352 each assert, on the line
+    after `_host.Clock.Advance(OneSecond)` and with no await between, that a token is cancelled. Their passing
+    runs are consistent with (ii) and do not prove it.
+  - (iii) Only by its effect: each case's own await, within the real-time bound, of a notification, a recorded
+    read or a log record shows that the continuation ran by then, without needing it to run inside the advancing
+    call. Where and when it runs is not shown and stays UNVERIFIED (Phase 1, the run-await rule).
+
+  So no case relies on (ii) or (iii) where the plan says none may: the run-await rule rests on its first step
+  only, as it says, and no ordering claim rests on elapsed real time. Verification: Phase 3's Validation commands
+  and the tester's /gate on the round's HEAD, which show the cases green with the observation in place; the
+  round's two runs with a forced gap (H48), which are expected to show the three cases red without the
+  observation and green with it; and code review, which checks that each of the three cases arms, releases,
+  awaits and advances in that order, and that the member completes only after `Clock.CreateTimer` has returned
+  and only for the matching call. What that cannot show: that the ordering gap caused the earlier timeout, or
+  that the scheduler allows the interleaving without a forced gap; where and when the continuation in (iii) runs;
+  and that no other interleaving can still time a case out. A green run, or many, does not prove that a race is
+  absent.
 
 "The sign-out setup" means: an overdue principal is set, its read hangs, the user is deleted, and the read is
 released, so the run applies anonymous in its own continuation, outside the test's release call; that it runs
