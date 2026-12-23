@@ -78,8 +78,9 @@ internal sealed partial class IdentityService : IIdentityService
             // there is nothing to choose after incrementing, and the absence of that re-check is
             // what structurally guarantees AccessFailedAsync cannot fire twice on one attempt.
             // AccessFailedAsync updates the tracked entity in place, so LockoutEnd is readable
-            // without a second round trip.
-            if (user.LockoutEnd > _timeProvider.GetUtcNow())
+            // without a second round trip. It also stamps LockoutEnd on an account whose lockout is
+            // disabled, which IsLockedOutAsync then ignores, so the log asks the same question.
+            if (user.LockoutEnabled && user.LockoutEnd > _timeProvider.GetUtcNow())
             {
                 LogLockedOut(user.Id, _userManager.Options.Lockout.MaxFailedAccessAttempts);
             }
@@ -87,7 +88,17 @@ internal sealed partial class IdentityService : IIdentityService
             return Result.Failure<AuthenticatedUser>(AuthErrors.InvalidCredentials);
         }
 
-        await _userManager.ResetAccessFailedCountAsync(user);
+        var reset = await _userManager.ResetAccessFailedCountAsync(user);
+
+        if (!reset.Succeeded)
+        {
+            // A user deleted or changed since it was read here makes the reset lose its write. The
+            // failed update stays in this request's context, so going on would let a later save in
+            // the same request send it again, and a later read find this stale entity. It answers as
+            // every other credential failure does, so neither door goes on to issue a token or a
+            // cookie; a later attempt with no new conflict succeeds.
+            return Result.Failure<AuthenticatedUser>(AuthErrors.InvalidCredentials);
+        }
 
         // The success path only, and deliberately after the reset. Every failure branch above
         // returns before this line: a role lookup on any of them would add a round trip that only
