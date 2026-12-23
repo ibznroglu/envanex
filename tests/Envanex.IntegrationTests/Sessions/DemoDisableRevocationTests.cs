@@ -31,9 +31,10 @@ namespace Envanex.IntegrationTests.Sessions;
 /// <see cref="DemoSeederProvider"/>, which is what the next boot with those settings does. Every case
 /// runs a positive control between the enable and the disable, so a refusal can come from nothing
 /// but the case's own disable. Every boot with <c>Demo:Enabled=false</c> deletes every marked
-/// account, so both shared hosts are booted before any case writes. Every request accepted with a
-/// signed-in principal goes to <see cref="StaticAssetPath"/>, which renders no component, and the one
-/// case that sets a state on a provider awaits the runs its set started after disposing the scope.
+/// account, so both shared hosts are booted before any case writes. On the session host, every request
+/// accepted with a signed-in principal goes to <see cref="StaticAssetPath"/>, which renders no
+/// component, and the one case that sets a state on a provider awaits the runs its set started after
+/// disposing the scope.
 /// </remarks>
 [Collection(DatabaseCollection.Name)]
 public sealed partial class DemoDisableRevocationTests : IAsyncLifetime

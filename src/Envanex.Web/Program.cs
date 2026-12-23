@@ -212,8 +212,8 @@ app.MapRazorComponents<App>()
         }
     });
 
-// Between Build() and Run(): the roles always, the demo account when Demo:Enabled is true. A
-// failure here throws, so a misconfigured host never starts serving.
+// Between Build() and Run(): the roles, then the demo account, there when Demo:Enabled is true and
+// deleted when it is false. A failure here throws, so a misconfigured host never starts serving.
 await app.SeedIdentityAsync();
 
 app.Run();

@@ -7,7 +7,7 @@ using Microsoft.Extensions.Options;
 namespace Envanex.Infrastructure.Identity;
 
 /// <summary>
-/// Seeds the identity store at host start: the two roles always, and the demo account's lifecycle.
+/// Seeds the identity store at host start: the roles, demo or not, and the demo account's lifecycle.
 /// With <c>Demo:Enabled</c> true, the account at <c>Demo:Email</c> exists, carries
 /// <see cref="DemoAccountMarker"/>, has lockout disabled and is in <see cref="EnvanexRoles.Viewer"/>;
 /// with it false, no account carries the marker.
@@ -16,9 +16,10 @@ namespace Envanex.Infrastructure.Identity;
 /// <para>
 /// The demo account is the account that carries the marker claim, never one that merely holds the
 /// configured address. An unmarked account at <c>Demo:Email</c> is refused rather than adopted: an
-/// enabled boot fails with <c>DemoAccount.NotMarked</c>, and a disabled boot never reads that address,
-/// so no code path here marks, changes or deletes an unmarked account. A marked account at an earlier
-/// address is deleted once the address changes.
+/// enabled boot fails with <c>DemoAccount.NotMarked</c>, or with <c>DemoAccount.HasOtherRoles</c> when
+/// that account holds a role other than <see cref="EnvanexRoles.Viewer"/>, and a disabled boot never
+/// reads that address, so no code path here marks, changes or deletes an unmarked account. A marked
+/// account at an earlier address is deleted once the address changes.
 /// </para>
 /// <para>
 /// Disabling the demo deletes every marked account, and its claims, roles and refresh tokens with it,
@@ -30,9 +31,10 @@ namespace Envanex.Infrastructure.Identity;
 /// <see cref="EnvanexIdentityDbContext"/>, which is the context the scope's
 /// <see cref="UserManager{TUser}"/> writes through. A failed step, whether Identity reports it or
 /// throws, commits nothing, and the next call starts again in a new scope. The read phase and the
-/// roles are outside the transaction: the roles are structural and idempotent, and a serving write
-/// that lands between the read and a lifecycle write makes that write report
-/// <c>ConcurrencyFailure</c>, which fails the call as a whole.
+/// roles are outside the transaction: the roles are structural and idempotent, and a serving write to
+/// a marked account's user row, such as a sign-in's <c>AccessFailedAsync</c> or
+/// <c>ResetAccessFailedCountAsync</c>, that lands between the read and this call's first write to that
+/// row makes this call's write report <c>ConcurrencyFailure</c>, which fails the call as a whole.
 /// </para>
 /// <para>
 /// Lockout is disabled on the demo account. Its password is shared, so lockout protects nothing on it,
@@ -43,11 +45,12 @@ namespace Envanex.Infrastructure.Identity;
 /// password (OQ-1 of the PR 7a plan).
 /// </para>
 /// <para>
-/// Not handled: two boots in the lifecycle at once. The loser fails on <c>UserNameIndex</c> or
-/// <c>EmailIndex</c>, on <c>DuplicateEmail</c>, or on a delete that finds nothing; either way its
-/// transaction rolls back, its boot fails, and the next boot converges. Production is a single App
-/// Service instance, so the limit is recorded rather than handled; an overlapped restart or slot swap
-/// can still run two processes on that one instance.
+/// Not handled: two boots in the lifecycle at once. The loser fails, for example on
+/// <c>UserNameIndex</c> or <c>EmailIndex</c>, on <c>DuplicateEmail</c>, or on an update or a delete
+/// whose row the winner has changed or deleted; in each case its transaction rolls back, its boot
+/// fails, and the next boot converges. Production is a single App Service instance, so the limit is
+/// recorded rather than handled; an overlapped restart or slot swap can still run two processes on
+/// that one instance.
 /// </para>
 /// </remarks>
 public static class DemoAccountSeeder
@@ -203,7 +206,8 @@ public static class DemoAccountSeeder
         {
             ct.ThrowIfCancellationRequested();
 
-            // CreateAsync has just enabled it, since lockout is allowed for new users.
+            // Lockout is on here either way: CreateAsync has just enabled it on a new account, because
+            // Lockout.AllowedForNewUsers is true, and an existing account gets here only with it on.
             var unlocked = await userManager.SetLockoutEnabledAsync(configured!, false);
 
             if (!unlocked.Succeeded)
