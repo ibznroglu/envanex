@@ -8,7 +8,9 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 namespace Envanex.Infrastructure.Identity;
 
 /// <summary>
-/// Wires ASP.NET Core Identity, the JWT options and the three authentication services.
+/// Wires ASP.NET Core Identity, the JWT and demo account options, and the four authentication services:
+/// <see cref="IIdentityService"/>, <see cref="ISessionStateReader"/>,
+/// <see cref="IRefreshTokenService"/> and <see cref="IAccessTokenIssuer"/>.
 /// </summary>
 public static class IdentityInfrastructureExtensions
 {

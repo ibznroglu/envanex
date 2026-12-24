@@ -48,9 +48,10 @@ namespace Envanex.Infrastructure.Identity;
 /// Not handled: two boots in the lifecycle at once. The loser fails, for example on
 /// <c>UserNameIndex</c> or <c>EmailIndex</c>, on <c>DuplicateEmail</c>, or on an update or a delete
 /// whose row the winner has changed or deleted; in each case its transaction rolls back, its boot
-/// fails, and the next boot converges. Production is a single App Service instance, so the limit is
-/// recorded rather than handled; an overlapped restart or slot swap can still run two processes on
-/// that one instance.
+/// fails, and the next boot converges. Two enabled boots with different <c>Demo:Email</c> values can
+/// also both commit, and two marked accounts then exist until the next boot. Production is a single
+/// App Service instance, so the limit is recorded rather than handled; an overlapped restart or slot
+/// swap can still run two processes on that one instance.
 /// </para>
 /// </remarks>
 public static class DemoAccountSeeder
