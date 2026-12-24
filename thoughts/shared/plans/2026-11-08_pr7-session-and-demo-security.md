@@ -59,11 +59,16 @@ a case:
 Not verifiable before that component: that the hub makes those calls in this app, the visible flip, the
 reconnect UI, the invoker in a live circuit, the transport on the target (C1.4).
 
-7c inherits two inputs from 7a, named here so 7c's plan carries them. The first (H14): its verification of a
+7c inherits four inputs from 7a, named here so 7c's plan carries them. The first (H14): its verification of a
 successful demo disable on the real host covers a disable boot that failed on a serving write and left the
 demo account usable (section Deletion while serving, the seeding-boot row). The second (H33): its limiter's
 design takes as an input the cost of up to one session read per due cookie-authentication pass on non-`/api`
-paths (the phase 2 db-review's DBR-4; section Where the moved items go, the limiter row).
+paths (the phase 2 db-review's DBR-4; section Where the moved items go, the limiter row). The third (H51): its
+retry strategy covers a sign-in, a rotation or a logout that deadlocks with a disabling boot, and that boot
+itself; it reads the target database's `is_optimized_locking_on` beside DBR-2's
+`is_read_committed_snapshot_on`, because both change what waits. The fourth (H51): if the hub accepts repeated
+state sets on one connection, which 7b's live test settles, its limits take the reads that those sets start as
+an input (the phase 3 db-review's DBR-7).
 
 Order change: roadmap :73-78 and R3's draft order put design and shell first. 7a goes first because of
 (1); the visual design is decided (2026-11-07), only its implementation waits, and 7a needs none of it.
@@ -888,6 +893,146 @@ records in the repository. They settle r19's U1, U2 and U3:
 So behaviour (ii) holds except while the wake loop is already running. Where a run's continuation runs, behaviour
 (iii), is not settled by these readings.
 
+## Revision after Phase 4
+
+This revision answers no plan review. It records what was established after the answer to r19 (`41032e2`): Phase
+3's code re-review r1, db-review and validation; mutation steps S3 and S4; and Phase 4's code review, the comment
+correction it asked for, its re-review r1, its db-review and its validation. Phase 5's roadmap list changes the
+text of two of its new rows and gains two items (H51), the last steps run in another order (H50), item 3 of the
+PR-end DB check expects five files in which only comments changed (H49), and the mutation table gains one row,
+M17-cap (H49). No other Files list, signature, test or Validation command changes, H1 to H48 stay as recorded,
+and nothing here approves a deploy or loosens #16 or any other deploy gate.
+
+The decisions of 2026-12-22 and 2026-12-23, taken under the human's delegation of 2026-12-22, recorded here once
+and cited where they govern:
+
+- **H49.** Six points on how the work since the answer to r19 ran. (1) S3 and Phase 4's coder shared one turn on
+  `f288eec`, S3 first. (2) Phase 4's code review and db-review ran side by side on `10f6885`. The code review
+  found the code correct on every point and asked for three comment changes; `d04bd50` makes them and takes its
+  observations O2, O3, O5 and O6, comment lines only, in five files. Three of the five, DemoAccountOptions.cs,
+  IdentitySeedingExtensions.cs and Program.cs, are not in Phase 4's Files list; their comments described the
+  seeder as it was before the phase. The db-review did not run again on `d04bd50`: every line that it changes is
+  a comment (the re-review r1, its point 1), and a reviewer is run again only when it will learn something new
+  (CLAUDE.md, Verification rules). Item 3 of the PR-end DB check expects these five files from now on (section DB
+  review). (3) S4 ran on `0b8547e`, in one turn with Phase 4's tester and before it. (4) M17 names the
+  at-deadline case in place of the at-cap one. Without B4's in-lock time check a `Valid` applied at the cap is
+  published, and the run's next loop then signs the circuit out at the cap with the same verdict, so the at-cap
+  case stays green; M17-cap, a row added here, shows what that case protects. (5) A named test that is red by the
+  `TimeoutException` of its own bound counts as caught, as H19 reads M2 and M6: in M12, M13, M14, M17, M29 and
+  M30. This answers, for S3, the question that O5 of re-review r13 left open. M23's first named test counts by
+  the `DbUpdateException` that escapes `IssueAsync`, because that exception is what the test is there to prevent.
+  (6) Not taken: the observations O1 to O4 of Phase 3's code re-review, and a `DistinctBy` on the accounts to
+  delete (O1 of Phase 4's code review, O3 of its db-review). Only a write from outside the application can give
+  an account the marker twice, and a boot that then has to delete that account fails before it serves anything.
+- **H50.** The last steps. Phase 5 changes documentation only, and its texts are in this plan word for word, so
+  they are applied without a coder turn, in a commit of their own (H7). The whole-branch code review is also
+  Phase 5's code review, and the PR-end tester runs Phase 5's Validation with its text checks. The explainer runs
+  after Phase 5's commit, on Phase 4's READY_TO_PUSH, because no behaviour changes after that verdict. No plan
+  re-review r20 runs for this revision: it holds records and Phase 5's texts, and the whole-branch review reads
+  both.
+- **H51.** What the reviews leave to later slices. (1) The phase 4 db-review's O1: by reading, a sign-in's token
+  insert, a rotation or a logout can deadlock with a disabling boot's deletion. A request that SQL Server picks
+  as the victim answers 500; a boot that it picks fails as a whole, as in H14, and the next boot converges. No
+  order leaves wrong data, because the foreign key holds and a boot reports success only after its commit. 7c
+  takes it with its retry strategy, which has to wrap `SeedAsync` from outside; EF Core 10.0.16 counts error 1205
+  as transient (a source reading, SqlServerTransientExceptionDetector.cs:614). (2) Its O2: nothing prunes
+  `auth.RefreshTokens`, so a disable deletes in one statement every row that the demo account has gathered, and
+  thousands of rows can escalate to a table lock until the commit. (3) Its O4: on an account that many visitors
+  share, H12's refusal is also ordinary contention, a wrong password beside a right one; 7b's one-click door
+  inherits it. (4) The phase 3 db-review's DBR-7: a state set repeated between a principal's due time and its
+  latest verdict moment starts one read each time and passes no HTTP limiter. 7b's live test settles whether the
+  hub accepts such a set; if it does, 7c's limits take it as an input beside DBR-4 (H33). (5) N1 of Phase 4's
+  code re-review: two enabled boots with different `Demo:Email` values can both commit, and two marked accounts
+  then exist until the next boot; it belongs to the seeder-against-seeder race, 7c's. (6) 7c reads
+  `is_optimized_locking_on` together with DBR-2's `is_read_committed_snapshot_on`, because both change what
+  waits. Points (1) and (2) go into Phase 5's texts, and points (1), (4) and (6) into the Slicing rationale's
+  list of what 7c inherits.
+- **H52.** S3's fourteen logs and S4's seven are accepted as they are, and Observed is written from them (H21),
+  by the human's advisor in the planner's place. S3 ran on `f288eec`, every run with the filter
+  `FullyQualifiedName~Envanex.IntegrationTests.Sessions.Circuit`, 57 cases. S4 ran on `0b8547e`; each log shows
+  its filter and its total. In S3's cells `:N` is a line of CircuitSessionRevalidationTests.cs and `W:N` one of
+  CircuitStateWriteTests.cs; in S4's, `:N` is a line of the file that holds the row's tests. It is the line of
+  the failing assertion or wait. A `TimeoutException` comes from the case's own bound (H19) unless the cell says
+  otherwise, and every other red is a Shouldly assertion unless the cell says otherwise. The logs, under
+  `TestResults/feat-pr7-session-security/mutations/`, at these SHA-256s:
+  - `M12.txt`: `6308e0f418130d29b89a4c367f260f32044daea6e091cd077bcb49ec2b8d368d`
+  - `M13.txt`: `d0588869fac9466ec3402a7f4d637068bb8cb6e286ecbf97a6ca548d39c6b1a9`
+  - `M14.txt`: `ba3032fdbd6279f13aeb290a4f93bb8ae52a94a30aff6df0b876d8b9b78173e6`
+  - `M15.txt`: `3493017883ed70f82cf10884a0324c1af1df81be0774171d64b9453104fa584e`
+  - `M16.txt`: `dd955b42cbe16ac55d765b2053ca93e6f350dcd44446ed7c12a7f2f7caa4a3e7`
+  - `M17.txt`: `956fa868bd94aac5e102447f1dcf82f0509a8dd4d5ec2e9cfbad6c6a2417c47b`
+  - `M17-cap.txt`: `0e71d9fae15b52a2632a39349a3f9b17a5eb70e80572bafb3fcb458e5e600c06`
+  - `M24.txt`: `1b255279ce89bbeb0fed28caf428aa140870c673ff6847234c56baf831546023`
+  - `M25.txt`: `199b43914dfa6a2a2632258284f8052fc5a4f6754934a86527afe19e3f7a6403`
+  - `M26.txt`: `ead80f0f5ae2b411f98dd63381c6e2f25f92c6bdf1716e573207ae0de1235ccc`
+  - `M27.txt`: `4e1475c8de6489ed43ece09199ac283d3136e5b6516ad7ddde3d492be9f2f686`
+  - `M29.txt`: `ede548e2ac743721e7785024213839308b2e6f44c0dda99ca216029507f84fa5`
+  - `M30.txt`: `0d43c8898e2da570b74a7e62f9850fb2375518859b05d0abbcb4dd99d7c62e2d`
+  - `M31.txt`: `4a98563660ce97fcccf27b70a4f986fc4d96c8a380392cd235ee7f1dc7bd2c49`
+  - `M18.txt`: `95d2356c931b2451c3aa640581c096a81efdf982764acc31d80d645cebc9a0cf`
+  - `M19.txt`: `097277702d78ad287ea05c07beddf482a05edf6f262ec65c888861b205192da2`
+  - `M20.txt`: `5c0adb9fbbd6e86e0757a10cbf2b09d521e6d1c1f11318bad87c9eec7c3c300a`
+  - `M21.txt`: `9245105428c11dfd1d736ebdc9b3d60fb8de6b16375a18e2fe60a08617a99da2`
+  - `M22.txt`: `aacaca8e2dbb7e59e9e203eed4e434cc2e1717b7ea8fa60299d65359f05bfb1c`
+  - `M23.txt`: `55cd8b91eef2ccf2d31c9c354b73ac55302935ad513274cb41a2d98874ca5625`
+  - `M28.txt`: `1b491d4cdc5063cad160f20383a3c47284e8b0d11b29bc115fcc9e852ce0b394`
+
+Claims that this plan marks UNVERIFIED where it makes them, and that the green cases, the logs or a source
+reading now settle. The text in place stays as recorded:
+
+- Identity opens no transaction of its own, so the boot's one transaction holds every `UserManager` write: the
+  two rollback theories, which M21 turns red.
+- SQL Server raises 547 for a token issued to a deleted user:
+  `IssueAsync_ForAUserThatNoLongerExists_ShouldReturnInvalidCredentialsAndTrackNothing`, and M23.txt.
+- Identity's store reports a lost update or deletion as `ConcurrencyFailure`: every recorded `StoreOutcome`
+  (M28.txt holds five) and the serving-write theory.
+- `AddEntityFrameworkStores` registers the ten-parameter `UserStore`, on the scope's own context:
+  `LifecycleScope_TheUserManagersStore_ShouldShareTheScopesIdentityContext`.
+- The claims factory copies the marker into the cookie:
+  `DemoAccount_SignedInThroughTheForm_ShouldCarryTheMarkerClaimInItsCookie`.
+- `FindByIdAsync` answers from the tracked user, so the form door issues a cookie after the deletion:
+  `LoginForm_WhenTheUserIsDeletedAfterTheCredentialCheck_ShouldIssueACookieThatItsFirstDueRequestRejects`.
+- `AccessFailedAsync` stamps `LockoutEnd` on a user whose lockout is off (AR-C4): the control in both new
+  IdentityServiceTests cases. `CreateAsync` turns lockout on for a new user (AR-C4): UserManager.cs:511 at
+  dotnet/aspnetcore v10.0.16, and M20.txt, where the created account stays lockable.
+- The servicing `a464ee3` restores, builds, keeps its format and passes the full test run (F7 and F9 of its
+  review): the tester's /gate on `f288eec`, which contains it.
+
+Still UNVERIFIED, all 7c's: which error a refresh rotation that races a deletion reports; any behaviour with
+`READ_COMMITTED_SNAPSHOT` on; a disable on the real host; and the deadlock and the two-address case of H51, which
+rest on reading.
+
+Readings corrected here, at `0b8547e`. CookieSignInService.cs:59-64 and :68 in the text are now :66-70 and :80,
+and IdentitySeedingExtensions.cs:23-27 is :24-28. `auth.AspNetUserClaims` has one more index than the one that
+row 4 of the DB review table calls the only one, its clustered primary key; the scan stands.
+
+The records of the two validations:
+
+- Phase 3: the tester's READY_TO_PUSH on `f288eec`. The build at 0 warnings and 0 errors; 155, 169 and 572 tests,
+  Sessions 137 and Blazor 17, none failed and none skipped; `Envanex.IntegrationTests` at 1 m 11 s. The records
+  are archived under `TestResults/feat-pr7-session-security/archive/phase3-f288eec/`: `tester-verdict.md`,
+  SHA-256 `91c80f88246e2efe0f689c5af795ed9d9e11ace23eedbc3eccc3f8aac7edf1af`, and `gates.txt`, SHA-256
+  `81f186ead584db2e77016522fbad682031414fb83640b54fee87b5bf40410ae6`.
+- Phase 4: the tester's READY_TO_PUSH on `0b8547e`. The build at 0 warnings and 0 errors; 155, 169 and 620 tests,
+  none failed and none skipped; DemoAccountSeederTests 39, IdentityServiceTests 16,
+  IdentityServiceTimingOrderTests 10, RefreshTokenServiceTests 28, IdentitySeedingScopeTests 1, Sessions 152 and
+  DemoAppSettingsTests 2; `Envanex.IntegrationTests` at 1 m 22 s, for roadmap :207's follow-up (H29). The
+  records, under `TestResults/feat-pr7-session-security/`: `tester-verdict.md`, SHA-256
+  `ef869b8768a22f38e2f18a63d67671f040979f9e9f3a7c85ca76f7fb5d8f0097`, and `gates.txt`, SHA-256
+  `f8089e55458bb8916c059153f33278a3afe94e8b4cb945fa9fcd2dd9fb50a50c`. The verdict file puts one line in place of
+  gate.sh's list of 107 files; gates.txt:15-121 holds the list, so nothing is run again.
+
+What changes:
+
+- Slicing rationale: 7c inherits two more inputs (H51).
+- Deletion while serving: the logout row and the waiting-request row name the deadlock (H51).
+- DB review: item 3 of the PR-end check expects `d04bd50`'s five comment-only files (H49).
+- Pipeline and order: steps 7 and 8 (H50), and Phase 5's suggested commit subject, which was longer than 72
+  characters.
+- Phase 5, Files: the texts of the second and the third known-gap row, and the items 11 and 12 (H51; item 12 only
+  records that #19 is merged).
+- Mutation proofs: Observed for S3 and S4, M17's expected red, and the row M17-cap (H49, H52).
+
 ---
 
 # Plan: PR 7a — session and demo security
@@ -969,8 +1114,9 @@ PR-end check, run by the human before `/pr` (after `/gate`):
 
 1. Each of the four files exists, and the highest `-rN` of each kind starts with `Verdict: DB_APPROVED`.
 2. For each, `git merge-base --is-ancestor <its Head> HEAD` exits 0.
-3. `git diff --name-only <Head of the newest db-review> HEAD -- src/ tests/ db/` prints nothing. Anything
-   it prints is a code change after the last db-review, and that phase's db-review runs again.
+3. `git diff --name-only <Head of the newest db-review> HEAD -- src/ tests/ db/` prints exactly the five files of
+   `d04bd50`, which changes comment lines only (H49), and `git diff --name-only d04bd50 HEAD -- src/ tests/ db/`
+   prints nothing. Anything else is a code change after the last db-review, and that phase's db-review runs again.
 4. The PR body's Verdicts list cites the four files in pr SKILL.md:93's form.
 
 Phase 5 records the automation gap as a known-gap row; fixing it is not part of this PR (H5).
@@ -1239,10 +1385,10 @@ stops and reports.
 | `POST /login` (form), user deleted after the credential check | By the mechanism above (UNVERIFIED), `FindByIdAsync` (CookieSignInService.cs:68) returns the tracked user rather than null, the claims factory builds a principal from whatever its queries find at that moment, and the form sets the auth cookie. Its content depends on when the deletion lands. `V = S < R`, so the first due request rejects it | Accepted (H13); production behaviour unchanged. Data access rests on its own policy and on CanRead at every read (7b's invoker). A cookie without roles is only what the test's interleaving shows, not a general property. Phase 1 corrects the comment at CookieSignInService.cs:66-73 | `LoginForm_WhenTheUserIsDeletedAfterTheCredentialCheck_ShouldIssueACookieThatItsFirstDueRequestRejects` |
 | The credential check's own writes | `AccessFailedAsync` (IdentityService.cs:75, wrong password) and `ResetAccessFailedCountAsync` (:90, right password with a non-zero count) update a row that may be gone or changed. By reading, Identity's store reports the lost update as `IdentityResult.Failed` with `ConcurrencyFailure` (UNVERIFIED). The wrong-password path reaches no later save and no `FindByIdAsync`, so it answers `InvalidCredentials` either way. The reset path, if the result were ignored, would continue with the stale update left Modified: the REST door's `IssueAsync` save would resend it, and the form door's `FindByIdAsync` would return the tracked user (both UNVERIFIED) | Fixed in Phase 4 (H12): when `ResetAccessFailedCountAsync` does not succeed, `IdentityService` returns `InvalidCredentials`, and neither door issues a token or a cookie. Nothing later in the request saves the context after that early return (reading, UNVERIFIED; the tests settle it). Two causes are tested apart: the user deleted, and the user present while a write from a scope of its own commits to the same row first. A later sign-in with no new conflict succeeds; nothing guarantees the failure happens only once in real use | `LoginApi_WhenTheCredentialCheckLosesAWriteToAConcurrentChange_ShouldAnswer401WithTheInvalidCredentialsDetail`, `LoginForm_WhenTheCredentialCheckLosesAWriteToAConcurrentChange_ShouldShowTheLoginErrorAndSetNoCookie`, `Login_AfterTheResetLostToAConcurrentWrite_ShouldSucceedWhenNoNewConflictOccurs`; M28 |
 | `POST /api/auth/refresh` | The join finds token and user (RefreshTokenService.cs:84-91), then the deletion cascades. The save holds the parent's `RowVersion` update (0 rows, `DbUpdateConcurrencyException`, handled at :157-170) and the child insert (a foreign-key failure, not handled). Which one EF Core reports is UNVERIFIED | Deferred to 7c, with the restart model and E2's retrying strategy, which changes this same save (R2:998-1016). The family is deleted with the user either way, so no access is extended; one request may answer 500 | 7c: a test whose test-only `SaveChangesInterceptor`, added through `ConfigureDbContext<EnvanexIdentityDbContext>` (UNVERIFIED API use), deletes the user just before the rotation's save, asserting 401 `InvalidRefreshToken`. Phase 5 records the known-gap row |
-| `POST /api/auth/logout` | The family read finds nothing after the cascade, or its revocation save loses and retries (RefreshTokenService.cs:244-279) | No failure by reading | Existing tests of the paths it takes: `AuthApiTests.Logout_WithAnUnknownToken_ShouldReturn204`, `RefreshTokenServiceTests.RevokeFamilyAsync_UnknownToken_ShouldReturnSuccess`, `RefreshTokenRevocationRetryTests.RevokeFamilyAsync_WhenTheFinalAttemptLosesToAWriterThatRevokedTheFamily_ShouldReturnSuccess` |
+| `POST /api/auth/logout` | The family read finds nothing after the cascade, or its revocation save loses and retries (RefreshTokenService.cs:244-279) | No failure by reading, apart from a deadlock with the cascade, which answers 500 (H51) | Existing tests of the paths it takes: `AuthApiTests.Logout_WithAnUnknownToken_ShouldReturn204`, `RefreshTokenServiceTests.RevokeFamilyAsync_UnknownToken_ShouldReturnSuccess`, `RefreshTokenRevocationRetryTests.RevokeFamilyAsync_WhenTheFinalAttemptLosesToAWriterThatRevokedTheFamily_ShouldReturnSuccess` |
 | Cookie validation, circuit revalidation | Reads only: the verdict is `UserMissing` | No failure | Phases 2 and 3 deletion cases |
 | Bearer-authenticated endpoints | Read no user (C3.5) | No failure; the token lives to its `exp` | `DemoDisable_ShouldLeaveAnIssuedAccessTokenValidForItsConfiguredLifetime` |
-| The seeding boot, a serving request waiting on it | The lifecycle transaction holds its row locks until commit; with `READ_COMMITTED_SNAPSHOT` off (the isolation paragraph above), a serving request on those rows waits, then sees the account gone. With it on, a serving read does not wait and sees the account until the commit; a serving write still waits, then meets the credential-writes row's lost update | No failure by reading | — |
+| The seeding boot, a serving request waiting on it | The lifecycle transaction holds its row locks until commit; with `READ_COMMITTED_SNAPSHOT` off (the isolation paragraph above), a serving request on those rows waits, then sees the account gone. With it on, a serving read does not wait and sees the account until the commit; a serving write still waits, then meets the credential-writes row's lost update | No failure by reading, apart from a deadlock (H51) | — |
 | The seeding boot, a serving write landing first | The read phase is outside the transaction. A serving write committed between it and the lifecycle write changes the account's `ConcurrencyStamp`: a wrong-password `AccessFailedAsync` against the public demo email (IdentityService.cs:75; appsettings.json:25) or `ResetAccessFailedCountAsync` (:90). The boot's `DeleteAsync` or update of the entity it read then reports `ConcurrencyFailure` (advisor reading: UserStore.cs:212-230 and :238-254 at v10.0.0 catch `DbUpdateConcurrencyException`; UNVERIFIED; read at v10.0.0, not at the 10.0.16 that Envanex.Web ships since `a464ee3`, and not re-read, H47): `DemoAccount.DeleteFailed`, `LockoutUpdateFailed` or `AddToRoleFailed` | H14: a test and a record. The boot fails as a whole (IdentitySeedingExtensions.cs:23-27) and its transaction rolls back every write; the next boot completes only if no new conflict occurs. The window's size is not used as a reason. A failed disable boot can leave the demo account usable: Phase 5 records it as a known gap, and 7c's verification of a successful disable covers it (Slicing rationale). No deploy gate is loosened | `SeedAsync_WhenAServingWriteChangesTheAccountBetweenTheReadAndTheStep_ShouldFailWithoutCommittingAndConvergeOnTheNextBoot` |
 
 ## Conditions carried from review
@@ -1297,8 +1443,10 @@ wording (ADR 0009, by the human).
    these steps: the coder round follows the answer to r19 without another plan review, and Phase 3's db-review runs
    beside the code re-review, on the same commit.
 6. Phase 4, the same cycle with db-reviewer (phase 4). Then S4.
-7. Phase 5 (docs only, a separate docs commit), code-reviewer, human commits the review, tester.
-8. Explainer, the human writes ADR 0009, then the PR-end sequence: the whole-branch code-reviewer with
+7. Phase 5 (docs only, a separate docs commit), applied from this plan without a coder turn; step 8's
+   whole-branch review and tester cover it (H50).
+8. Explainer, after Phase 5's commit (H50), the human writes ADR 0009, then the PR-end sequence: the
+   whole-branch code-reviewer with
    `Range:` from `1286ea1`; `/security-review` (not skipped: `src/` changes); the human commits the review
    files; tester; the three-run median of roadmap :207 (H29); `/gate`; the human's PR-end DB check (section
    DB review); `/pr`. The PR body states that the branch carries `chore/pr7-research`'s research, notes, plan
@@ -1309,7 +1457,7 @@ Suggested commit subjects (the human commits):
 - Phase 2: `feat(auth): revalidate the cookie session on an interval with a deadline`
 - Phase 3: `feat(auth): revalidate circuits through one write point on an anchored clock`
 - Phase 4: `feat(auth): mark the demo account, disable it by deletion in one transaction, never lock it`
-- Phase 5: `docs(roadmap): record the PR 7 split and the session and demo blockers' state`
+- Phase 5: `docs(roadmap): record the PR 7 split and the state of its blockers`
 
 Every test phase needs Docker running (Testcontainers). Every full `dotnet test` records the
 `Envanex.IntegrationTests.dll` summary time, roadmap :207's metric. This PR adds about 145 test methods to
@@ -3334,9 +3482,18 @@ Documentation only, its own commit (H7).
 
    ```
    | `/pr` does not gate query-only db-reviews. Its precondition 7 requires `db-review` files only when a plan answers **Touches schema?** with yes or a changed path lies under `db/`, `src/Envanex.Infrastructure/Migrations/` or `src/Envanex.Infrastructure/Persistence/`. A phase that adds or changes a production query elsewhere, as PR 7a's phases 1 to 4 do under `Identity/` and `Web/Authentication/`, is reviewed because its plan requires it, and the human checks those verdicts by hand before `/pr` (the PR 7a plan, section DB review) | its own chore — make precondition 7 read a plan's DB review section |
-   | A refresh-token rotation that races the deletion of its user, as a demo-disable boot overlapping a still-serving process can produce, may fail its save on the child row's foreign key rather than on the parent's concurrency check that `RotateAsync` handles, and answer 500 for that one request. Which of the two EF Core reports is not established. The family is deleted with the user either way, so no access is extended. The two sign-in doors and token issue are handled in PR 7a | PR 7c, with the restart model and the retry strategy |
-   | A demo-disable boot that meets a serving write to the demo account between its read and its write (a wrong password against the public demo email, or a reset of the failed-access count) fails as a whole and rolls back every write, so the demo account stays usable until a later boot succeeds; the next boot completes only if no new conflict occurs (the PR 7a plan, section Deletion while serving) | PR 7c — its verification of a successful disable covers it |
+   | A refresh-token rotation that races the deletion of its user, as a demo-disable boot overlapping a still-serving process can produce, may fail its save on the child row's foreign key rather than on the parent's concurrency check that `RotateAsync` handles, and answer 500 for that one request. Which of the two EF Core reports is not established. By reading, a sign-in's token insert, a rotation and a logout can also deadlock with that deletion, and a request that SQL Server picks as the victim answers 500. The family is deleted with the user either way, so no access is extended. PR 7a handles the two sign-in doors and token issue for a deletion that has already committed | PR 7c, with the restart model and the retry strategy |
+   | A demo-disable boot that meets a serving write to the demo account between its read and its write (a wrong password against the public demo email, or a reset of the failed-access count), or that SQL Server picks as the victim of a deadlock with a request on that account, fails as a whole and rolls back every write, so the demo account stays usable until a later boot succeeds; the next boot completes only if no new conflict occurs (the PR 7a plan, section Deletion while serving) | PR 7c — its verification of a successful disable covers it |
    ```
+
+11. Row :181 (no refresh-token pruning job): this text follows "grows without bound", and its "Closes in" cell stays
+    (H51):
+
+   ```
+   . The demo account gathers a row per API sign-in and refresh too, and disabling the demo deletes them all in one statement. With thousands of them SQL Server may lock the whole table until that boot commits, so count them before a disable
+   ```
+
+12. Row :61 (`fix(domain)`): its status cell becomes `done (#19)`.
 
 `docs/adr/0009-session-revalidation-and-the-demo-account-lifecycle.md` — created with the single line
 `# 0009 — Session revalidation for the cookie and the circuit, and the demo account's lifecycle`. The human
@@ -3397,26 +3554,27 @@ as H21 sets out.
 | M10 | S2 | `SessionCookieValidator.cs` | Remove the clock re-check after the verdict | `Cookie_WhenAValidVerdictIsAppliedAtTheCap_ShouldRejectTheSession` | Red 2 of 27 (`M10.txt`), each a Shouldly assertion: the named test (:780) and `Cookie_WhenAValidVerdictIsAppliedAtTheDeadline_ShouldRejectTheSessionWithDeadlineExceeded` (:838). The second frame of each red's stack trace in the test file, :797 and :856, the closing brace of each case's `finally`, is the same failure |
 | M11 | S2 | `JwtAuthenticationExtensions.cs` | Set `cookie.TimeProvider = TimeProvider.System` in the `AddCookie` callback | `CookieOptions_ShouldUseTheHostsTimeProvider` | Red 3 of 27 (`M11.txt`), each a Shouldly assertion: the named test (:97) and, in the log's order, `Cookie_IdleLongerThanTheIdleTimeout_ShouldBeIgnored` (:287) and `Cookie_OnceDue_ShouldReadOnceAndRenewWithTheCheckStartAsValidatedAt` (:148) |
 | S2-abort | S2 | `SessionCookieValidator.cs` | Catch the request's `OperationCanceledException` around `CheckAsync` and return without rejecting the principal (H25; Phase 2 code review, P1) | `CookieEvents_WhenTheRequestIsAbortedDuringTheCheck_ShouldThrowOperationCanceledExceptionAndNotRejectThePrincipal` alone; every other case of the run stays green, `Cookie_WhenTheRequestIsAbortedDuringTheCheck_ShouldCancelTheReadAndNotRejectTheSession` included | Red 1 of 27 (`S2-abort.txt`): the named test alone, a Shouldly assertion at its null check (:499); the second frame of its stack trace in the test file, :512, the closing brace of the case's `finally`, is the same failure. The other 26 are green, `Cookie_WhenTheRequestIsAbortedDuringTheCheck_ShouldCancelTheReadAndNotRejectTheSession` included; the log names failing tests only, so this rests on its summary (Failed 1, Passed 26, Skipped 0, Total 27) |
-| M12 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | Remove the generation compare before applying a verdict | `Provider_WhenALateInvalidResultArrivesAfterAReconnect_ShouldKeepTheNewerState`, `Provider_WhenAVerdictIsDiscardedAsSuperseded_ShouldLeaveCurrentRunOnTheNewerRun` | pending |
-| M13 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | Anchor a new generation's first check at the time of the set | `Provider_OnReconnectWithTheSamePrincipal_ShouldKeepThePrincipalsDueTime`, `Provider_ForANewCircuitWithAnOlderValidatedAt_ShouldCheckAtThePrincipalsDueTime`, `Provider_ForACircuitStartedJustBeforeTheCookieFallsDue_ShouldEnforceARevocationWithinIntervalPlusDeadlineOfIt`, `Provider_WhenTheStateIsSetRepeatedlyDuringAHungCheck_ShouldStillSignOutByTheFirstChecksDeadline` | pending |
-| M14 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | Pass `latestVerdictAt: null` (deadline from each check's start) | `Provider_WhenTheStateIsSetRepeatedlyDuringAHungCheck_ShouldStillSignOutByTheFirstChecksDeadline`, `Provider_ForAnOverduePrincipal_ShouldCheckAtOnceWithTheRemainingDeadline` | pending |
-| M15 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | `SetAuthenticationState` writes state and generation without taking the lock | `Provider_WhenAStateIsSetWhileAVerdictIsBeingApplied_ShouldWaitForTheLockAndKeepTheNewerState` | pending |
-| M16 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | Each writer raises its own notification right after its lock, without the delivery loop | `Provider_WhenAStateIsSetWhileANotificationIsBeingDelivered_ShouldDeliverTheNewerStateAfterIt`, `Provider_WhenTwoStatesAreSetDuringOneDelivery_ShouldDeliverOnlyTheNewest` | pending |
-| M17 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | Remove B4's in-lock time check | `Provider_WhenAValidVerdictIsAppliedAtTheCap_ShouldSignTheCircuitOutInstead` | pending |
-| M24 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | The deliverer raises once and releases the delivery role without checking for a newer generation | `Provider_WhenAStateIsSetAtTheEndOfADelivery_ShouldStillDeliverIt` | pending |
-| M25 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | On a subscriber's exception, release the role and rethrow at once | `Provider_WhenASubscriberThrowsDuringADelivery_ShouldStillDeliverTheNewerStateAndRethrowAfterwards` | pending |
-| M26 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | Publish a pending state task as given and start a run that awaits it | `Provider_WhenTheStateTaskIsPendingAtTheSet_ShouldPublishAnonymousAtOnceWithoutAReadOrARun` | pending |
-| M27 | S3 | `Program.cs` | Register the provider as `IHostEnvironmentAuthenticationStateProvider` after :55 | `StaticRender_ShouldWriteTheAuthenticationStateOnce`, `TheProvider_ShouldNotBeRegisteredAsAHostEnvironmentAuthenticationStateProvider` | pending |
-| M29 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | B4 ignores the disposed flag | `Provider_WhenDisposedWhileAnInvalidVerdictWaitsForTheLock_ShouldDiscardItAndPublishNothing` | pending |
-| M30 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | `Dispose` also increments the generation inside its lock | `Provider_WhenDisposedWhileAnInvalidVerdictWaitsForTheLock_ShouldDiscardItAndPublishNothing` (B4's order then writes 3204 in place of 3205) | pending |
-| M31 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | B4's superseded discard stores a completed task into `CurrentRun` | `Provider_WhenAVerdictIsDiscardedAsSuperseded_ShouldLeaveCurrentRunOnTheNewerRun` | pending |
-| M18 | S4 | `DemoAccountSeeder.cs` | Disabled path deletes the account at `Demo:Email`, ignoring the marker | `SeedAsync_WhenDemoIsDisabled_ShouldNotTouchAnUnmarkedAccountAtTheDemoEmail` | pending |
-| M19 | S4 | `DemoAccountSeeder.cs` | Mark an unmarked account at `Demo:Email` instead of refusing it | `SeedAsync_WhenAnUnmarkedAccountHoldsTheDemoEmail_ShouldFailWithNotMarkedAndChangeNothing` | pending |
-| M20 | S4 | `DemoAccountSeeder.cs` | Remove `SetLockoutEnabledAsync(false)` | `SeedAsync_WhenDemoIsEnabled_ShouldCreateTheAccountMarkedLockoutDisabledAndInViewer`, `DemoAccount_AfterFiveWrongPasswords_ShouldStillSignIn` | pending |
-| M21 | S4 | `DemoAccountSeeder.cs` | Remove the transaction (no `BeginTransactionAsync`, no commit) | `SeedAsync_WhenAnEnabledBootFailsAtAStep_ShouldRollBackEveryWriteAndARetryShouldConverge`, `SeedAsync_WhenADisabledBootFailsAtItsSecondDeletion_ShouldRestoreEveryMarkedAccountAndARetryShouldConverge`. These show the rollback on the same failure path as a serving write (an `IdentityResult` failure, no commit); the serving-write theory is not bound to M21 (G3) | pending |
-| M22 | S4 | `IdentityService.cs` | Restore `user.LockoutEnd > now` at :82 | `ValidateCredentialsAsync_FiveWrongPasswordsOnALockoutDisabledUser_ShouldNotLogLockedOut` | pending |
-| M23 | S4 | `RefreshTokenService.cs` | Remove the 547 classification in `IssueAsync` | `IssueAsync_ForAUserThatNoLongerExists_ShouldReturnInvalidCredentialsAndTrackNothing`, `LoginApi_WhenTheUserIsDeletedAfterTheCredentialCheck_ShouldAnswer401WithTheInvalidCredentialsDetail` | pending |
-| M28 | S4 | `IdentityService.cs` | Ignore the result of `ResetAccessFailedCountAsync` at :90 (H12) | `LoginApi_WhenTheCredentialCheckLosesAWriteToAConcurrentChange_ShouldAnswer401WithTheInvalidCredentialsDetail` and `LoginForm_WhenTheCredentialCheckLosesAWriteToAConcurrentChange_ShouldShowTheLoginErrorAndSetNoCookie`, their `CommitAccessFailedFromAnotherScope` rows | pending |
+| M12 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | Remove the generation compare before applying a verdict | `Provider_WhenALateInvalidResultArrivesAfterAReconnect_ShouldKeepTheNewerState`, `Provider_WhenAVerdictIsDiscardedAsSuperseded_ShouldLeaveCurrentRunOnTheNewerRun` | Red 2 of 57 (`M12.txt`), both a `TimeoutException`: the named tests (:1005, no 3204 for the user; :1106, the wait that ends the case) |
+| M13 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | Anchor a new generation's first check at the time of the set | `Provider_OnReconnectWithTheSamePrincipal_ShouldKeepThePrincipalsDueTime`, `Provider_ForANewCircuitWithAnOlderValidatedAt_ShouldCheckAtThePrincipalsDueTime`, `Provider_ForACircuitStartedJustBeforeTheCookieFallsDue_ShouldEnforceARevocationWithinIntervalPlusDeadlineOfIt`, `Provider_WhenTheStateIsSetRepeatedlyDuringAHungCheck_ShouldStillSignOutByTheFirstChecksDeadline` | Red 18 of 57 (`M13.txt`), each a `TimeoutException`, because no check starts when the case expects one: the four named tests (:430, :472, :507, :1743), eight more in the same file (:540, :739, :778, :827, :985, :1054, :1132, :1743), and six in CircuitStateWriteTests, all in their shared sign-out setup (W:654) |
+| M14 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | Pass `latestVerdictAt: null` (deadline from each check's start) | `Provider_WhenTheStateIsSetRepeatedlyDuringAHungCheck_ShouldStillSignOutByTheFirstChecksDeadline`, `Provider_ForAnOverduePrincipal_ShouldCheckAtOnceWithTheRemainingDeadline` | Red 3 of 57 (`M14.txt`), each a `TimeoutException`, because no anonymous state is delivered in time: the named tests (:549, :1776) and `Provider_WhenTheStateIsSetRepeatedlyDuringASlowCooperativeCheck_ShouldStillSignOutByTheFirstChecksDeadline` (:1776) |
+| M15 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | `SetAuthenticationState` writes state and generation without taking the lock | `Provider_WhenAStateIsSetWhileAVerdictIsBeingApplied_ShouldWaitForTheLockAndKeepTheNewerState` | Red 7 of 57 (`M15.txt`): the named test (W:231, one in-lock read instead of two), five more in CircuitStateWriteTests (W:83, W:171, W:343, and W:613 twice), and `Provider_WhenALateInvalidResultArrivesAfterAReconnect_ShouldKeepTheNewerState` (:994, a `TimeoutException`). As applied, a state set takes a lock of its own instead of none |
+| M16 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | Each writer raises its own notification right after its lock, without the delivery loop | `Provider_WhenAStateIsSetWhileANotificationIsBeingDelivered_ShouldDeliverTheNewerStateAfterIt`, `Provider_WhenTwoStatesAreSetDuringOneDelivery_ShouldDeliverOnlyTheNewest` | Red 6 of 57 (`M16.txt`): the named tests (W:607, both), both rows of `Provider_WhenASubscriberThrowsDuringADelivery_ShouldStillDeliverTheNewerStateAndRethrowAfterwards` (W:419, W:428), `Provider_WhenASubscriberSetsAStateFromInsideANotification_ShouldNotDeadlockAndShouldDeliverItAfterwards` (W:168), and `Provider_WhenAStateIsSetAtTheEndOfADelivery_ShouldStillDeliverIt` (W:329, a `TimeoutException` of the lock probe: the setting thread was never seen waiting) |
+| M17 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | Remove B4's in-lock time check | `Provider_WhenAValidVerdictIsAppliedAtTheDeadline_ShouldSignTheCircuitOutWithDeadlineExceeded` (H49) | Red 1 of 57 (`M17.txt`): the named test (:834), a `TimeoutException`, because no anonymous state is delivered. The at-cap case stays green, as H49 explains |
+| M17-cap | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | B4 turns a late `Valid` into `DeadlineExceeded` at the cap too: the `LifetimeExceeded` arm is removed (H49) | `Provider_WhenAValidVerdictIsAppliedAtTheCap_ShouldSignTheCircuitOutInstead` | Red 1 of 57 (`M17-cap.txt`): the named test (:790), whose 3202 text says `DeadlineExceeded` and not `LifetimeExceeded` |
+| M24 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | The deliverer raises once and releases the delivery role without checking for a newer generation | `Provider_WhenAStateIsSetAtTheEndOfADelivery_ShouldStillDeliverIt` | Red 7 of 57 (`M24.txt`): the named test (W:339) and six more in CircuitStateWriteTests (W:165, W:239, W:419, W:431, and W:625 twice) |
+| M25 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | On a subscriber's exception, release the role and rethrow at once | `Provider_WhenASubscriberThrowsDuringADelivery_ShouldStillDeliverTheNewerStateAndRethrowAfterwards` | Red 2 of 57 (`M25.txt`): both rows of the named test (W:419, W:431) |
+| M26 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | Publish a pending state task as given and start a run that awaits it | `Provider_WhenTheStateTaskIsPendingAtTheSet_ShouldPublishAnonymousAtOnceWithoutAReadOrARun` | Red 3 of 57 (`M26.txt`): the named test (:1425), and the two cases of a pending task that completes after its latest verdict moment (:1467) or after the cap (:1501). As applied, the set publishes the pending task and a continuation sets its completed state, instead of a run that awaits it |
+| M27 | S3 | `Program.cs` | Register the provider as `IHostEnvironmentAuthenticationStateProvider` after :55 | `StaticRender_ShouldWriteTheAuthenticationStateOnce`, `TheProvider_ShouldNotBeRegisteredAsAHostEnvironmentAuthenticationStateProvider` | Red 3 of 57 (`M27.txt`): the named tests, the first in both of its rows (:146) and the second (:103) |
+| M29 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | B4 ignores the disposed flag | `Provider_WhenDisposedWhileAnInvalidVerdictWaitsForTheLock_ShouldDiscardItAndPublishNothing` | Red 1 of 57 (`M29.txt`): the named test (:1161), a `TimeoutException`: no 3205 for the user |
+| M30 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | `Dispose` also increments the generation inside its lock | `Provider_WhenDisposedWhileAnInvalidVerdictWaitsForTheLock_ShouldDiscardItAndPublishNothing` (B4's order then writes 3204 in place of 3205) | Red 1 of 57 (`M30.txt`): the named test (:1161), a `TimeoutException`: no 3205 for the user |
+| M31 | S3 | `RevalidatingIdentityAuthenticationStateProvider.cs` | B4's superseded discard stores a completed task into `CurrentRun` | `Provider_WhenAVerdictIsDiscardedAsSuperseded_ShouldLeaveCurrentRunOnTheNewerRun` | Red 1 of 57 (`M31.txt`): the named test (:1095) |
+| M18 | S4 | `DemoAccountSeeder.cs` | Disabled path deletes the account at `Demo:Email`, ignoring the marker | `SeedAsync_WhenDemoIsDisabled_ShouldNotTouchAnUnmarkedAccountAtTheDemoEmail` | Red 5 of 39 (`M18.txt`): the named test (:374), and four more cases that a marked account decides (:352, :391, :772, :781). As applied, a disabled boot replaces the marked accounts by the one at `Demo:Email` |
+| M19 | S4 | `DemoAccountSeeder.cs` | Mark an unmarked account at `Demo:Email` instead of refusing it | `SeedAsync_WhenAnUnmarkedAccountHoldsTheDemoEmail_ShouldFailWithNotMarkedAndChangeNothing` | Red 2 of 39 (`M19.txt`): both rows of the named test (:281). As applied, `AddClaimAsync` takes the place of the refusal |
+| M20 | S4 | `DemoAccountSeeder.cs` | Remove `SetLockoutEnabledAsync(false)` | `SeedAsync_WhenDemoIsEnabled_ShouldCreateTheAccountMarkedLockoutDisabledAndInViewer`, `DemoAccount_AfterFiveWrongPasswords_ShouldStillSignIn` | Red 16 of 39 (`M20.txt`): the named tests (:258, :671), the ten rows of the step theory (:772, :781, and :871 eight times), the serving-write theory's `LockoutOff` row (:596), and three converging boots (:871). As applied, the flag that asks for the step is always false |
+| M21 | S4 | `DemoAccountSeeder.cs` | Remove the transaction (no `BeginTransactionAsync`, no commit) | `SeedAsync_WhenAnEnabledBootFailsAtAStep_ShouldRollBackEveryWriteAndARetryShouldConverge`, `SeedAsync_WhenADisabledBootFailsAtItsSecondDeletion_ShouldRestoreEveryMarkedAccountAndARetryShouldConverge`. These show the rollback on the same failure path as a serving write (an `IdentityResult` failure, no commit); the serving-write theory is not bound to M21 (G3) | Red 12 of 39 (`M21.txt`): the named tests and nothing else, ten rows (:496) and two (:539), each because the failed boot's writes stay |
+| M22 | S4 | `IdentityService.cs` | Restore `user.LockoutEnd > now` at :82 | `ValidateCredentialsAsync_FiveWrongPasswordsOnALockoutDisabledUser_ShouldNotLogLockedOut` | Red 1 of 16 (`M22.txt`): the named test (:225) |
+| M23 | S4 | `RefreshTokenService.cs` | Remove the 547 classification in `IssueAsync` | `IssueAsync_ForAUserThatNoLongerExists_ShouldReturnInvalidCredentialsAndTrackNothing`, `LoginApi_WhenTheUserIsDeletedAfterTheCredentialCheck_ShouldAnswer401WithTheInvalidCredentialsDetail` | Red 2 of 37 (`M23.txt`): the named tests, the first by the `DbUpdateException` that escapes `IssueAsync` (RefreshTokenServiceTests.cs:110; H49), the second by its assertion that the answer is no 500 (DeletionWhileServingTests.cs:94) |
+| M28 | S4 | `IdentityService.cs` | Ignore the result of `ResetAccessFailedCountAsync` at :90 (H12) | `LoginApi_WhenTheCredentialCheckLosesAWriteToAConcurrentChange_ShouldAnswer401WithTheInvalidCredentialsDetail` and `LoginForm_WhenTheCredentialCheckLosesAWriteToAConcurrentChange_ShouldShowTheLoginErrorAndSetNoCookie`, their `CommitAccessFailedFromAnotherScope` rows | Red 5 of 9 (`M28.txt`): the named rows (:178, :215), the `DeleteUser` rows after the same point (:178, :215), and `Login_AfterTheResetLostToAConcurrentWrite_ShouldSucceedWhenNoNewConflictOccurs` (:241). As applied, the call stays and its result is replaced by a success |
 
 ## Rollback notes
 
