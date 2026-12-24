@@ -14,8 +14,10 @@ namespace Envanex.Web.Authentication;
 /// <remarks>
 /// Every outcome but the caller's own cancellation is a verdict, never an exception, and every
 /// failure is a verdict that ends the session: a store that fails or does not answer in time ends it
-/// as surely as a revocation does. Lockout is deliberately not read: a lockout from failed sign-ins
-/// ends no session.
+/// as surely as a revocation does. Only a fault in the check itself, such as a log record that cannot
+/// be written, still leaves it as an exception, and no caller takes that for a valid session: the
+/// cookie's request fails, and the circuit is signed out. Lockout is deliberately not read: a lockout
+/// from failed sign-ins ends no session.
 /// <para>
 /// A check reads the clock at its start and at the registration of its deadline, and never after
 /// the store answers: whoever applies the verdict reads the time and compares it with

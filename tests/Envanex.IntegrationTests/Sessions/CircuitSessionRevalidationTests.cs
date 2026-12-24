@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
@@ -965,6 +966,83 @@ public sealed class CircuitSessionRevalidationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Provider_WhenACheckThrowsInsteadOfAnswering_ShouldStillSignTheCircuitOut()
+    {
+        var email = Email("check-throws");
+        var userId = await RecreateUserAsync(email);
+        var validatedAt = _host.Clock.GetUtcNow();
+        var signedIn = StateOf(await CreatePrincipalAsync(email, validatedAt, validatedAt));
+        var raised = new ConcurrentQueue<Task<AuthenticationState>>();
+        _host.Reader.For(userId).Throw(new InvalidOperationException("The session store is unavailable."));
+
+        // The log fails with the store, so the check throws while it records the store's failure, and
+        // the run cannot record its own either. The subscriber fails on the sign-out as well.
+        using var loggers = LoggerFactory.Create(logging => logging.AddProvider(new FailingLog()));
+        using var provider = CreateProvider(_host.Options, loggers);
+        provider.AuthenticationStateChanged += state =>
+        {
+            raised.Enqueue(state);
+
+            if (IsAnonymous(state))
+            {
+                throw new InvalidOperationException("The subscriber failed.");
+            }
+        };
+
+        provider.SetAuthenticationState(signedIn);
+        var run = provider.CurrentRun;
+        run.IsCompleted.ShouldBeFalse("Control: the set starts a run that waits for its due time.");
+
+        AdvanceTo(validatedAt + Interval);
+        await Task.WhenAny(run, Task.Delay(RealTimeBound));
+
+        IsAnonymous(provider.GetAuthenticationStateAsync())
+            .ShouldBeTrue("The circuit stayed signed in after a check that threw.");
+        run.IsCompletedSuccessfully.ShouldBeTrue("The run did not end within the bound, or it faulted.");
+        raised.Select(IsAnonymous).ShouldBe([false, true]);
+        _host.Reader.For(userId).CallCount.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Provider_WhenItsWaitIsLongerThanATimerTakes_ShouldSignTheCircuitOutAtTheSet()
+    {
+        var email = Email("wait-throws");
+        var userId = await RecreateUserAsync(email);
+        var now = _host.Clock.GetUtcNow();
+        var signedIn = StateOf(await CreatePrincipalAsync(email, now, now));
+        var raised = new ConcurrentQueue<Task<AuthenticationState>>();
+
+        // Task.Delay takes at most 4,294,967,294 ms, about 49.7 days.
+        var options = new EnvanexSessionOptions
+        {
+            RevalidationInterval = TimeSpan.FromDays(50),
+            IdleTimeout = TimeSpan.FromDays(50),
+            AbsoluteLifetime = TimeSpan.FromDays(60),
+        };
+
+        // Control: a host boots with these values.
+        EnvanexSessionOptionsGuard.ThrowIfInvalid(options);
+
+        using var provider = CreateProvider(options, _host.Factory.Services.GetRequiredService<ILoggerFactory>());
+        provider.AuthenticationStateChanged += raised.Enqueue;
+
+        provider.SetAuthenticationState(signedIn);
+
+        IsAnonymous(provider.GetAuthenticationStateAsync())
+            .ShouldBeTrue("The circuit stayed signed in with no check to come.");
+        provider.CurrentRun.IsCompletedSuccessfully.ShouldBeTrue("The run did not end with the set, or it faulted.");
+        raised.Select(IsAnonymous).ShouldBe([true]);
+
+        var failure = _host.Logs.WithEventId(StateFailedEventId).ShouldHaveSingleItem();
+        Carries(failure, userId).ShouldBeTrue();
+        failure.Level.ShouldBe(LogLevel.Error);
+        failure.Message.ShouldContain("CheckThrew");
+        failure.Exception.ShouldBeOfType<ArgumentOutOfRangeException>();
+        SignOutsFor(userId).ShouldBeEmpty();
+        _host.Reader.For(userId).CallCount.ShouldBe(0);
+    }
+
+    [Fact]
     public async Task Provider_WhenALateInvalidResultArrivesAfterAReconnect_ShouldKeepTheNewerState()
     {
         var email = Email("late-invalid");
@@ -1801,6 +1879,30 @@ public sealed class CircuitSessionRevalidationTests : IAsyncLifetime
 
     private Circuit OpenCircuit(bool observe = true) => new(_host.Factory.Services, observe);
 
+    /// <summary>
+    /// A provider outside the container, for a case that needs other options or another log than the
+    /// host's; its store, claim types and clock are the host's. The caller disposes it.
+    /// </summary>
+    private RevalidatingIdentityAuthenticationStateProvider CreateProvider(
+        EnvanexSessionOptions options,
+        ILoggerFactory loggers)
+    {
+        var services = _host.Factory.Services;
+        var sessionOptions = Options.Create(options);
+        var verdicts = new SessionVerdictService(
+            services.GetRequiredService<IServiceScopeFactory>(),
+            services.GetRequiredService<IOptions<IdentityOptions>>(),
+            sessionOptions,
+            _host.TimeProvider,
+            loggers.CreateLogger<SessionVerdictService>());
+
+        return new RevalidatingIdentityAuthenticationStateProvider(
+            verdicts,
+            sessionOptions,
+            _host.TimeProvider,
+            loggers.CreateLogger<RevalidatingIdentityAuthenticationStateProvider>());
+    }
+
     private Task<ClaimsPrincipal> CreatePrincipalAsync(string email, DateTimeOffset startedAt, DateTimeOffset validatedAt)
         => SessionPrincipalFactory.CreateAsync(_host.Factory.Services, email, startedAt, validatedAt);
 
@@ -1947,6 +2049,28 @@ public sealed class CircuitSessionRevalidationTests : IAsyncLifetime
 
     /// <summary>A state a subscriber was given, with what it saw when it was given it.</summary>
     private sealed record Observed(Task<AuthenticationState> State, bool LockHeld, int ThreadId);
+
+    /// <summary>A log that cannot be written, as a full disk or a full event log makes one.</summary>
+    private sealed class FailingLog : ILoggerProvider, ILogger
+    {
+        public ILogger CreateLogger(string categoryName) => this;
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+            => throw new IOException("The log is full.");
+
+        public void Dispose()
+        {
+        }
+    }
 
     /// <summary>
     /// A one-shot signal a dedicated thread waits on with the real-time bound.

@@ -16,9 +16,9 @@ namespace Envanex.Web.Authentication;
 /// applies. A set that publishes an authenticated principal starts a run for it, anchored at the
 /// principal's <c>ValidatedAt</c>; the run checks the session when it falls due, signs the circuit
 /// out on any verdict but a <see cref="SessionVerdict.Valid"/> applied in time, and signs it out at
-/// its absolute lifetime without waiting for a check in flight. A verdict is applied only while the
-/// state it was computed for is still the current one and the provider is not disposed, so a late
-/// result never overwrites a newer state.
+/// its absolute lifetime without waiting for a check in flight. A wait or a check that throws signs it
+/// out too. A run writes only while the state it was started for is still the current one and the
+/// provider is not disposed, so a late result never overwrites a newer state.
 /// <para>
 /// A lockout from failed sign-ins ends no session: the check does not read it.
 /// </para>
@@ -89,6 +89,7 @@ internal sealed partial class RevalidatingIdentityAuthenticationStateProvider
         StateTaskFaulted,
         StateTaskCanceled,
         SubscriberThrew,
+        CheckThrew,
     }
 
     /// <summary>
@@ -172,7 +173,7 @@ internal sealed partial class RevalidatingIdentityAuthenticationStateProvider
             TaskScheduler.Default);
 
     /// <summary>
-    /// The one write point. Inside the lock: for a verdict, the generation compare and the disposed
+    /// The one write point. Inside the lock: for a run's write, the generation compare and the disposed
     /// flag, either of which discards it; for a state set, the disposed flag, which decides only
     /// whether a run may start; then one clock read, the decision, and the field writes. After the
     /// lock, in this order: cancel the superseded run's source and hand its disposal to that run's
@@ -421,7 +422,8 @@ internal sealed partial class RevalidatingIdentityAuthenticationStateProvider
 
     /// <summary>
     /// One generation's revalidation, anchored at its principal's <c>ValidatedAt</c>. Never faults: its
-    /// own cancellation ends it quietly, and a subscriber's exception from its own delivery is logged.
+    /// own cancellation ends it quietly, a wait or a check that throws signs the circuit out and is
+    /// logged, and a subscriber's exception from its own delivery is logged.
     /// </summary>
     private async Task RunAsync(Run run)
     {
@@ -475,10 +477,15 @@ internal sealed partial class RevalidatingIdentityAuthenticationStateProvider
         {
             // Superseded or disposed: no state change and no error.
         }
-        catch (Exception exception)
+        catch (Exception exception) when (run.Handle.TakenByItsRun)
         {
             // A subscriber's exception, rethrown to this run after its own sign-out's delivery.
-            LogStateFailed(run.Session.UserId, StateFailure.SubscriberThrew, exception);
+            LogRunFailed(run, StateFailure.SubscriberThrew, exception);
+        }
+        catch (Exception exception)
+        {
+            // The wait or the check threw, so no verdict came and no later check will.
+            SignOutAfterAFailedCheck(run, exception);
         }
         finally
         {
@@ -502,6 +509,41 @@ internal sealed partial class RevalidatingIdentityAuthenticationStateProvider
         var remaining = instant - _timeProvider.GetUtcNow();
 
         return remaining > TimeSpan.Zero ? Task.Delay(remaining, _timeProvider, token) : Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Fails closed for a run whose wait or check threw: signs the circuit out through the one write
+    /// point, which still discards the write when the run is superseded or the provider disposed. The
+    /// Error 3201 that follows is this sign-out's record; it has no verdict to log.
+    /// </summary>
+    private void SignOutAfterAFailedCheck(Run run, Exception exception)
+    {
+        try
+        {
+            _ = Write(WriteRequest.ForFailedCheck(run));
+        }
+        catch (Exception subscriberException)
+        {
+            LogRunFailed(run, StateFailure.SubscriberThrew, subscriberException);
+        }
+
+        LogRunFailed(run, StateFailure.CheckThrew, exception);
+    }
+
+    /// <summary>
+    /// Records how a run failed. The state is settled by now, so a log that throws, which may be what
+    /// failed the check, is ignored: there is nowhere left to report it, and a run never faults.
+    /// </summary>
+    private void LogRunFailed(Run run, StateFailure failure, Exception exception)
+    {
+        try
+        {
+            LogStateFailed(run.Session.UserId, failure, exception);
+        }
+        catch (Exception)
+        {
+            // Ignored on purpose; see the summary.
+        }
     }
 
     // Logs carry the user id and nothing else about the user; the id is null when the state carries
@@ -530,10 +572,13 @@ internal sealed partial class RevalidatingIdentityAuthenticationStateProvider
         Message = "Circuit session verdict for user {UserId} discarded: provider disposed")]
     private partial void LogDiscardedAsDisposed(Guid userId);
 
-    /// <summary>What one write asks for: a state set, or a verdict that a run applies.</summary>
+    /// <summary>
+    /// What one write asks for: a state set, a verdict that a run applies, or the sign-out of a run
+    /// whose check threw, which carries no verdict.
+    /// </summary>
     private readonly struct WriteRequest
     {
-        private WriteRequest(Task<AuthenticationState>? state, Run? run, SessionVerdict verdict, DateTimeOffset applyBefore)
+        private WriteRequest(Task<AuthenticationState>? state, Run? run, SessionVerdict? verdict, DateTimeOffset applyBefore)
         {
             State = state;
             Run = run;
@@ -545,14 +590,16 @@ internal sealed partial class RevalidatingIdentityAuthenticationStateProvider
 
         public Run? Run { get; }
 
-        public SessionVerdict Verdict { get; }
+        public SessionVerdict? Verdict { get; }
 
         public DateTimeOffset ApplyBefore { get; }
 
-        public static WriteRequest ForStateSet(Task<AuthenticationState> state) => new(state, null, default, default);
+        public static WriteRequest ForStateSet(Task<AuthenticationState> state) => new(state, null, null, default);
 
         public static WriteRequest ForVerdict(Run run, SessionVerdict verdict, DateTimeOffset applyBefore)
             => new(null, run, verdict, applyBefore);
+
+        public static WriteRequest ForFailedCheck(Run run) => new(null, run, null, default);
     }
 
     /// <summary>A state set's task, as it was at the set.</summary>
