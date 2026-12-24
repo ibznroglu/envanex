@@ -1,7 +1,8 @@
 # 0012 — Cookie ve circuit için oturum yeniden doğrulaması, demo hesabının yaşam döngüsü
 
 Dal `feat/pr7-session-security` (PR 7a), HEAD `55d7a3c`. Plan: `thoughts/shared/plans/2026-11-08_pr7-session-and-demo-security.md`.
-ADR 0009'u sen yazacaksın; bu not onun altlığı ve hiçbir deploy'u onaylamıyor.
+ADR 0009'u sen yazacaksın; bu not onun altlığı ve hiçbir deploy'u onaylamıyor. Dalın son incelemesinden sonra
+düzeltildi; o düzeltmenin değiştirdiği dosyaların satır numaraları düzeltmeden sonrasına ait.
 
 ## Ne yaptık
 
@@ -35,7 +36,7 @@ circuit yarısı yalnız provider düzeyinde, canlı doğrulaması 7b'nin (`docs
   (`Program.cs:55`). İçindeki `System.Threading.Lock` .NET 9'un kilitleme tipi: `lock` gövdesine aynı anda tek
   thread girer, gövdede `await` derleme hatasıdır; tek thread'li JavaScript'te karşılığı yok.
 - **Alternatifi neydi:** `main`'deki, framework'ün `RevalidatingServerAuthenticationStateProvider`'ından türeyen sınıf;
-  plan anchor'lı saat, tek yazma noktası ve geç sonuçların atılmasını istedi. Vazgeçilen: basitlik (~650 satır kod).
+  plan anchor'lı saat, tek yazma noktası ve geç sonuçların atılmasını istedi. Vazgeçilen: basitlik (~700 satır kod).
 - **Nerede okunur:** https://learn.microsoft.com/aspnet/core/blazor/security/ ve
   https://learn.microsoft.com/dotnet/api/system.threading.lock
 
@@ -44,8 +45,8 @@ circuit yarısı yalnız provider düzeyinde, canlı doğrulaması 7b'nin (`docs
 - **Ne işe yarar:** `TimeProvider` saati ve zamanlayıcıları soyutlar; `Task.Delay(süre, timeProvider, token)` ve
   `new CancellationTokenSource(süre, timeProvider)` ondan beslenir. `FakeTimeProvider` zamanı yalnız `Advance` ile
   ilerletir ve vadesi gelen zamanlayıcıları o çağrıda tetikler: Jest'in `useFakeTimers` + `advanceTimersByTime`'ı gibi.
-- **Bu projede nerede:** üretimde `TimeProvider.System` (`IdentityInfrastructureExtensions.cs:34`),
-  `SessionVerdictService.cs:134`, provider'ın `WaitUntilAsync`'i (:500-505); testte `Fixtures/SessionTimeProvider.cs`.
+- **Bu projede nerede:** üretimde `TimeProvider.System` (`IdentityInfrastructureExtensions.cs:36`),
+  `SessionVerdictService.cs:136`, provider'ın `WaitUntilAsync`'i (:507-512); testte `Fixtures/SessionTimeProvider.cs`.
 - **Alternatifi neydi:** gerçek saat; 15 dakikalık aralık ya beklenir ya küçültülür ve sonuç thread zamanlamasına kalır.
 - **Nerede okunur:** https://learn.microsoft.com/dotnet/api/system.timeprovider ve
   https://learn.microsoft.com/dotnet/api/microsoft.extensions.time.testing.faketimeprovider
@@ -108,7 +109,7 @@ bağlı bir saat ilk kontrolü 10:29'a koyar ve 10:01'deki bir iptal neredeyse i
 10:15'te (`Provider_ForACircuitStartedJustBeforeTheCookieFallsDue_ShouldEnforceARevocationWithinIntervalPlusDeadlineOfIt`).
 
 State'e statik render, circuit host'u (framework kaynağının okunmasına göre başlangıçta, reconnect'te, resume'da;
-canlı doğrulaması 7b'nin) ve provider'ın run'ı yazıyor; hepsi tek bir `Write`'tan geçiyor, alanlar tek bir `lock`
+canlı doğrulaması 7b'nin) ve provider'ın run'ı yazıyor; hepsi tek bir `Write`'tan geçiyor, state'in alanları tek bir `lock`
 içinde değişiyor. Her yayın `_generation`'ı artırıyor, her run kendi generation'ını taşıyor; güncel olmayan
 generation'ın kararı atılıyor (log 3204), provider dispose edilmişse de (3205).
 
@@ -117,7 +118,7 @@ okuma eski principal için doğru, yeni principal için yanlış bir `StampChang
 (AR-K1; `Provider_WhenALateInvalidResultArrivesAfterAReconnect_ShouldKeepTheNewerState`). Geç bir `Valid` eski run'ı
 sürdürüp istenmeyen kontroller planlardı
 (`Provider_WhenASupersededRunsReadReturnsValidAfterTheSupersede_ShouldEndThroughItsTokenAndScheduleNoCheck`). Lock
-olmasaydı karşılaştırmayla yazım arasına başka bir yazar girebilirdi: lock'suz bir state set'i (M15) 7 testi kırdı.
+olmasaydı karşılaştırmayla yazım arasına başka bir yazar girebilirdi: o lock'u almayan bir set (M15) 7 testi kırdı.
 
 ### 4. Testte zaman ve bu PR'ın karşılaştığı yarış
 
@@ -125,13 +126,13 @@ olmasaydı karşılaştırmayla yazım arasına başka bir yazar girebilirdi: lo
 (`AdvanceOnNextRead`, `BlockNextReadUnder(lock)`, `ObserveTimerDueAt`), `src/`'ye kanca eklemeden. Servicing sırasında
 `Provider_WhenTheStampChangesAfterTheReadAndBeforeTheVerdict_ShouldReadAgainAtTheCheckStartPlusTheInterval` bir kez
 `TimeoutException` ile düştü. Bir coder analizinin önerdiği sıra: run bir `Valid` uyguladıktan sonra `WaitUntilAsync`
-saati okuyup kalan süreyi hesaplar (:502), sonra `Task.Delay` ile zamanlayıcıyı kaydeder (:504); test arada `Advance`
+saati okuyup kalan süreyi hesaplar (:509), sonra `Task.Delay` ile zamanlayıcıyı kaydeder (:511); test arada `Advance`
 yaparsa `FakeTimeProvider` kalan süreyi kendi *yeni* saatine ekler. Örnek: run 12:00:14'te okur, hedef 12:15:00, kalan
 14 dk 46 sn; test 12:14:59'a ilerletir; zamanlayıcı şimdi kaydedilir, vadesi 12:29:45; son `Advance` 12:15:00'a gider.
 
 Süreyi kayıttaki saate bağlama bir kaynak okumasıyla kuruldu; zamanlayıcının bu araya girişe izin verdiği UNVERIFIED,
 timeout'un nedeni bilinmiyor. Düzeltme yalnız testte (H47): `ObserveTimerDueAt(dueAt)` o vadeli zamanlayıcı oluşunca
-tamamlanan bir task döner, test önce onu bekleyip sonra ilerletiyor (`CircuitSessionRevalidationTests.cs:689-697`).
+tamamlanan bir task döner, test önce onu bekleyip sonra ilerletiyor (`CircuitSessionRevalidationTests.cs:690-698`).
 Üretim değişmedi: geç kaydedilen bekleme daha geç vadeye gelir, o anda başlayan kontrol `ApplyBefore`'u geçmişse
 okumadan biter; sıra fail closed.
 
@@ -140,9 +141,10 @@ okumadan biter; sıra fail closed.
 **Adres değil claim.** Demo hesabı `envanex:demo_account = true` user claim'ini taşıyan hesap (`DemoAccountMarker.cs`).
 Yalnız adrese bakılsaydı `Demo:Email`'i tutan, seeder'ın yaratmadığı bir hesap bile sahiplenilir ya da silinirdi; adres
 değişince sonraki boot eskisini claim'inden bulup siliyor (`SeedAsync_WhenDemoEmailChanged_ShouldCreateTheNewAccountAndDeleteThePreviousOne`).
-Etkin boot o adreste işaretsiz bir hesap bulursa `DemoAccount.NotMarked` ile düşüp hiçbir şey yazmıyor, devre dışı boot
-adresi hiç okumuyor (M18, M19). Vazgeçilen: bu PR'dan önceki seeder hesabı işaretsiz yaratıyordu; öyle bir hesap
-duruyorsa etkin boot düşer ve elle düzeltme gerekir.
+Etkin boot o adreste işaretsiz bir hesap bulursa `DemoAccount.NotMarked` ile, o hesabın Viewer dışında bir rolü varsa
+`DemoAccount.HasOtherRoles` ile düşüp hiçbir şey yazmıyor; devre dışı boot adresi hiç okumuyor (M18, M19).
+Vazgeçilen: bu PR'dan önceki seeder hesabı işaretsiz yaratıyordu; öyle bir hesap duruyorsa etkin boot düşer ve elle
+düzeltme gerekir.
 
 **Kapatmak, tek transaction'da silmek.** Silinen kullanıcıya her kapı aynı cevabı veriyor: giriş kullanıcıyı bulamıyor,
 refresh token'lar `OnDelete(Cascade)` ile (`RefreshTokenConfiguration.cs:55`) aynı silmede gidiyor, cookie ve circuit
@@ -151,8 +153,8 @@ refresh token'lar `OnDelete(Cascade)` ile (`RefreshTokenConfiguration.cs:55`) ay
 Transaction sayesinde ikinci hesabın silinmesi başarısız olursa ilki de geri geliyor
 (`SeedAsync_WhenADisabledBootFailsAtItsSecondDeletion_ShouldRestoreEveryMarkedAccountAndARetryShouldConverge`; M21
 39 testin 12'sini kırdı). Vazgeçilenler: silme geçmiş bırakmaz, yeniden açmak yeni id'li bir hesap yaratır; okuma
-aşaması transaction'ın dışında, arada gelen bir hizmet yazımı boot'u `ConcurrencyFailure` ile düşürür ve sonraki boot
-toparlar (H14); başarısız bir kapatma hesabı kullanılabilir bırakabilir (bilinen açık, 7c).
+aşaması transaction'ın dışında, arada gelen bir hizmet yazımı boot'u `ConcurrencyFailure` ile düşürür, sonraki boot
+(yine çakışmazsa) toparlar (H14); başarısız bir kapatma hesabı kullanılabilir bırakabilir (bilinen açık, 7c).
 
 **Kilitlenmiyor.** `SetLockoutEnabledAsync(false)`; kodun gerekçesi: parola paylaşılıyor, lockout hiçbir şeyi korumuyor
 ve herkes beş yanlış parolayla herkesi dışarıda bırakabilirdi (`DemoAccount_AfterFiveWrongPasswords_ShouldStillSignIn`).
@@ -178,8 +180,8 @@ hangisini raporladığı UNVERIFIED, bir istek 500 dönebilir (7c).
 
 **Yalnız okumayla görülen deadlock.** İki transaction birbirinin kilidini bekleyince SQL Server birini kurban seçer
 (hata 1205). Phase 4 db-review'ı (O1) koddan okuyarak giriş, rotation ya da logout ile kapatma boot'unun silmesinin
-deadlock'a girebileceğini söylüyor: kurban istekse 500, boot ise boot düşer ve sonraki toparlar; foreign key tuttuğu,
-boot başarıyı commit'ten sonra bildirdiği için yanlış veri kalmıyor. Test yok; 7c'nin retry stratejisine (H51). Bu
+deadlock'a girebileceğini söylüyor: kurban istekse 500, boot ise boot düşer, sonraki (yine çakışmazsa) toparlar; foreign key
+tuttuğu, boot başarıyı commit'ten sonra bildirdiği için yanlış veri kalmıyor. Test yok; 7c'nin retry stratejisine (H51). Bu
 bekleme anlatımları SQL Server'ın varsayılanına (`READ_COMMITTED_SNAPSHOT` kapalı, Testcontainers'da da) dayanıyor;
 Azure SQL Database'de açık geliyor, oradaki davranış UNVERIFIED ve 7c'nin.
 
@@ -207,7 +209,8 @@ git diff main...HEAD --stat -- src/ tests/
 
 İlki oturum, demo kapatma, silme ve seeder testlerini koşar (Testcontainers için Docker çalışıyor olmalı); `--filter`
 VSTest filtresi, `~` "içerir", `|` "veya". İkincisindeki `detailed` geçen testlerin çıktısını da basar: `StoreOutcome`
-satırları Identity'nin her müdahalede ne döndürdüğünü gösterir. Üçüncüsü `thoughts/` dışında değişen dosyaları listeler.
+satırları Identity'nin her müdahalede ne döndürdüğünü gösterir. Üçüncüsü `src/` ve `tests/` altında
+değişen dosyaları listeler.
 
 ## Dikkat edilen tuzaklar
 
@@ -220,6 +223,11 @@ satırları Identity'nin her müdahalede ne döndürdüğünü gösterir. Üçü
 - **Kapalı lockout'ta da `LockoutEnd` yazılıyor.** `AccessFailedAsync` onu lockout'u kapalı hesapta da damgaladığı için
   "kilitlendi" logu `user.LockoutEnabled &&` ile başlıyor, yoksa demo için yalan bir 1002 logu düşerdi (M22). Loglar
   yalnız user id taşıyor, e-postayı asla (`*Logs_ShouldCarryTheUserIdAndNeverTheEmail`).
+- **Framework sınıfının yerine geçen kod, onun hata yolunu da taşımalı.** Dalın son incelemesi bir boşluk gösterdi:
+  kontrol cevap vermek yerine hata fırlatırsa (örneğin store düşmüşken log da yazılamazsa) run hatayı loglayıp bitiyor,
+  circuit ise cap'ten sonra bile açık kalıyordu. `RevalidatingServerAuthenticationStateProvider` böyle bir hatada oturumu
+  kapatır; bizimki bunu taşımamıştı. Artık run önce aynı `Write`'tan anonim state yazıyor, sonra logluyor (H54;
+  `Provider_WhenACheckThrowsInsteadOfAnswering_ShouldStillSignTheCircuitOut`).
 
 ## Farklı düşündüğüm yer
 
@@ -246,7 +254,7 @@ satırları Identity'nin her müdahalede ne döndürdüğünü gösterir. Üçü
 6. `EnvanexSessionOptionsGuard` `ValidationDeadline >= RevalidationInterval`'ı reddediyor. Kontrol kaldırılıp deadline 20
    dakika yapılsa R + I + δ ne olur, ve `RunAsync`'te bir kontrol sürerken bir sonrakinin vadesi gelirse ne olur?
 7. Circuit'te bir `Valid`'in uygulanıp uygulanmayacağına karar veren saat okuması `Write`'ın lock'unun içinde
-   (`RevalidatingIdentityAuthenticationStateProvider.cs:211`). `RunAsync`'te, `Write`'tan hemen önce yapılsaydı hangi
+   (`RevalidatingIdentityAuthenticationStateProvider.cs:212`). `RunAsync`'te, `Write`'tan hemen önce yapılsaydı hangi
    sıralamada sınır aşılırdı? Testlerin `BlockNextReadUnder(circuit.Lock)` kullanması bununla nasıl ilgili?
 8. `StateSet.Read` set anında tamamlanmamış bir task'ı anonim yayınlıyor ve run başlatmıyor (H11). Task tamamlanınca
    principal'ı yayınlayan bir continuation (M26'nın uyguladığı gibi) hangi iki zaman sınırını task'ın tamamlanma anına

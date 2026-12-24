@@ -89,6 +89,7 @@ separate human decision based on measurement.
 | --- | --- | --- |
 | The store fails, for a transient or any other reason | Rejected | Signed out |
 | The store does not answer before the deadline | Rejected | Signed out |
+| The check itself throws, for example because its log record cannot be written | The request fails with an error | Signed out |
 | The request is aborted, or the circuit's state is replaced or closed | The cancellation is passed on; the cookie is not rejected | The check ends quietly and changes nothing |
 
 Access is lost early, never late. If a missing answer counted as "still valid",
@@ -152,13 +153,14 @@ add up. It also signs out without asking whether a newer state has arrived
 since the check began.
 
 Every write goes through one method under one lock: the states that static
-rendering and the circuit host set, and the verdicts of the provider's own
-check. Each published state gets the next generation number. A verdict counts
-only while the generation it was computed for is the current one and the
-provider is not disposed, and a `Valid` that comes at or after its latest moment
-signs the circuit out. So a late answer can neither sign out a newer state nor
-keep an older one alive. A state whose task has not completed when it is set is
-published as anonymous, so no state can grant access later.
+rendering and the circuit host set, the verdicts of the provider's own check,
+and a sign-out when that check throws. Each published state gets the next
+generation number. A verdict counts only while the generation it was computed
+for is the current one and the provider is not disposed, and a `Valid` that
+comes at or after its latest moment signs the circuit out. So a late answer can
+neither sign out a newer state nor keep an older one alive. A state whose task
+has not completed when it is set is published as anonymous, so no state can
+grant access later.
 
 Subscribers are told after the lock is released, in the order of the
 generations. They never get an older state after a newer one. They can miss a
@@ -230,7 +232,8 @@ interactive component exists yet. Its live proof belongs to PR 7b, and the
 roadmap keeps it a blocker on the deploy.
 
 - One query per cookie request that is due, and one per open circuit and
-  interval. Requests that run in parallel with the same due cookie each ask.
+  interval. Requests that run in parallel with the same due cookie each ask, and
+  a request that is run again for an error page asks twice.
 - A database that fails or answers too late signs people out. A free database
   that pauses takes about a minute to resume, by the research for this PR, and
   that is longer than the deadline.
@@ -250,8 +253,11 @@ roadmap keeps it a blocker on the deploy.
   answer 500. By reading, a sign-in, a refresh or a logout can also deadlock
   with it. The request that loses answers 500, and a boot that loses fails as a
   whole. No access is extended. Both belong to PR 7c, with its retry strategy.
-- **Two boots that seed at once.** The loser rolls back and fails, and the next
-  boot converges. This is accepted while production is a single instance.
+- **Two boots at once.** The loser rolls back and fails, and the next boot
+  converges. Two enabled boots with different `Demo:Email` values can both
+  succeed; two demo accounts then exist until the next boot, which keeps at most
+  one. This is accepted while production is a single instance, and PR 7c decides
+  it with its restart model.
 - **The demo password is not decided** (OQ-1 of the PR 7a plan). ADR 0008
   assumes that it is public. The decisions here hold whether it is published,
   kept secret or removed, because the account is shared in every case. When it

@@ -1033,6 +1033,48 @@ What changes:
   records that #19 is merged).
 - Mutation proofs: Observed for S3 and S4, M17's expected red, and the row M17-cap (H49, H52).
 
+## Revision after the branch review
+
+This revision answers the whole-branch code review of `4e40b6a`
+(`thoughts/shared/reviews/2026-12-24_feat-pr7-session-security-code-review-branch.md`, NEEDS_REVISION). The
+review found the code right on its ten points and asks for four changes, F1 to F4, in one comment and three
+documents. All four hold and are made. Its observation O1 asks for none and is made all the same, because it is a
+gap in the code (H54). H1 to H52 stay as recorded, and nothing here approves a deploy or loosens #16 or any other
+deploy gate.
+
+The decisions of 2026-12-24, taken under the human's delegation of 2026-12-22:
+
+- **H53.** The findings. F1, with O2: two comments, in IdentityInfrastructureExtensions.cs and
+  DemoAccountSeeder.cs, in a commit of their own. F2, with O5: the journal. F3, with O3: ADR 0009, which also
+  gains H54's case, because the list under "ADR needed?" asks for every kind of failure on both paths. F4:
+  roadmap :213 joins Phase 5's list as item 13. Not made: O4, because that summary is incomplete, not wrong. The
+  coder makes the changes under `src/` and `tests/`; the documents' texts are written in advance and applied
+  without an agent, as in H50. No plan re-review runs, because the branch re-review reads this section. Its file
+  ends in `-r2`: pr SKILL.md counts a review without a number as the first.
+- **H54.** O1: a circuit whose wait or check throws. `RunAsync` logged Error 3201 and ended, and the circuit kept
+  its authenticated state with no later check and no cap. That is against H9, by which every non-cancellation
+  failure fails closed on both paths, unexpected ones included. It is also against this plan's claim that the
+  provider matches the framework's base class there (Phase 3, Failure policy): that class signs out on every
+  exception but its own cancellation (RevalidatingServerAuthenticationStateProvider.cs at v10.0.16). The review
+  asked for no change, because only an absurd setting or a broken contract reaches the case. Runs made for the
+  human outside the repository, on the branch's own provider and verdict service, showed how little that takes:
+  with the shipped settings, the store failed, the log record of that failure threw, and more than an hour after
+  its cap the circuit was still signed in. The cookie path is closed, because an exception there fails the
+  request. Nothing was exposed: no circuit runs before 7b adds the first interactive component. The change is B6's
+  third source: the run signs the circuit out through the one write point before it logs 3201, so a log that
+  throws cannot keep the circuit open. Its two tests come first and must be red on the old provider.
+  `EnvanexSessionOptionsGuard` gets no upper bound: with an interval longer than a timer takes, each circuit is
+  now signed out at its set, and 3201 says why.
+- **H55.** No db-review runs again. The provider's change adds no query, no transaction and no read, because a
+  run that fails still ends there, and every other change under `src/` is a comment. Item 3 of the PR-end DB check
+  names the files and what must hold (section DB review).
+
+What changes:
+
+- DB review: item 3 of the PR-end check (H55).
+- Phase 3: B3, B6, B11, the failure policy, one argued case and two tests (H54).
+- Phase 5, Files: item 13 (H53).
+
 ---
 
 # Plan: PR 7a — session and demo security
@@ -1114,9 +1156,13 @@ PR-end check, run by the human before `/pr` (after `/gate`):
 
 1. Each of the four files exists, and the highest `-rN` of each kind starts with `Verdict: DB_APPROVED`.
 2. For each, `git merge-base --is-ancestor <its Head> HEAD` exits 0.
-3. `git diff --name-only <Head of the newest db-review> HEAD -- src/ tests/ db/` prints exactly the five files of
-   `d04bd50`, which changes comment lines only (H49), and `git diff --name-only d04bd50 HEAD -- src/ tests/ db/`
-   prints nothing. Anything else is a code change after the last db-review, and that phase's db-review runs again.
+3. `git diff --name-only <Head of the newest db-review> HEAD -- src/ tests/ db/` prints exactly nine files: the
+   five of `d04bd50` (H49); `src/Envanex.Infrastructure/Identity/IdentityInfrastructureExtensions.cs` (H53); and,
+   for H54, `RevalidatingIdentityAuthenticationStateProvider.cs` and `SessionVerdictService.cs` under
+   `src/Envanex.Web/Authentication/`, and `CircuitSessionRevalidationTests.cs` under
+   `tests/Envanex.IntegrationTests/Sessions/`. Outside that provider and that test file, every line that the same
+   diff adds or removes is a comment; the provider's change is H54's, which H55 covers. Anything else is a code
+   change after the last db-review, and that phase's db-review runs again.
 4. The PR body's Verdicts list cites the four files in pr SKILL.md:93's form.
 
 Phase 5 records the automation gap as a known-gap row; fixing it is not part of this PR (H5).
@@ -2492,7 +2538,8 @@ Behaviour contract (each item is tested, or listed under "Unreached or argued"):
   applies as a sign-out (any non-`Valid` verdict, or a `Valid` that B4 refuses for its time) publishes
   anonymous with Information 3202, and the run ends. A verdict that B4 discards (its generation superseded,
   or its provider disposed) publishes nothing, writes only its discard record (3204 or 3205), and ends the
-  run (G8). Every wait is bound to the run's token.
+  run (G8). Every wait is bound to the run's token. A wait or a check that throws anything but that token's
+  cancellation ends the run with a sign-out (B6, H54).
 - **B4. A verdict is applied only while its generation is current, its provider not disposed, and before
   its `ApplyBefore`.** From the check's return to B4's lock the run consults no token (H15; code review checks
   the rule). Inside the lock, in this order: compare the generation; if it is current, read the disposed
@@ -2511,13 +2558,18 @@ Behaviour contract (each item is tested, or listed under "Unreached or argued"):
   set, and a write made after a verdict's application supersedes it.
 - **B5.** Cancellation of the run's token, by supersede or dispose, ends the run quietly: no state change,
   no Error log.
-- **B6. Error 3201** has two sources: a state task that is faulted or cancelled at the set (B2, H11), and a
-  subscriber's exception rethrown to the run after its own delivery (B10). For the second, the run logs 3201
+- **B6. Error 3201** has three sources: a state task that is faulted or cancelled at the set (B2, H11); a
+  subscriber's exception rethrown to the run after its own delivery (B10); and a wait or a check that throws
+  instead of answering (H54). For the second, the run logs 3201
   and ends. When no other write lands during that delivery, the state stays the anonymous state the run
   itself wrote, raised once. When another write lands during it, B10's exception path applies: that write's
   state is raised too, the state ends as the newer one, 3201 is still logged once (carrying the exception, or
   an `AggregateException` when the subscriber threw more than once), and the run ends. `Dispose` raises
-  nothing (B7), so it cannot change this (G4). A run never faults.
+  nothing (B7), so it cannot change this (G4). For the third, the run first signs the circuit out through the one
+  write point, under B4's generation compare and disposed flag, and then logs 3201 with the exception. It writes
+  no 3202, because there is no verdict, as for a faulted state task. A subscriber that throws on that sign-out is
+  logged as in the second source. When a run logs 3201 the state is already settled, so a log that throws there
+  is ignored. A run never faults.
 - **B7.** `Dispose` takes the lock to set the provider's disposed flag and to take the current run's source and
   completion handle, if any, out of their field; it leaves the generation and the state as they are, so a
   delivery in progress raises nothing again and B10's argument, which speaks of writes only, stays true (G1).
@@ -2591,10 +2643,11 @@ Behaviour contract (each item is tested, or listed under "Unreached or argued"):
     never a delivered snapshot such as a cascaded `Task<AuthenticationState>` or a value a component kept
     from a notification. This is why no security decision depends on delivery, the limit included.
 - **B11. What runs inside the lock.** Four kinds of critical section, and no others:
-  - a write's: for a verdict, the generation compare and then the disposed-flag read, either of which ends the
-    section with a discard; for a state set, the disposed-flag read, which decides only whether a run starts
-    (B7); then one `TimeProvider.GetUtcNow()` call; for a state set, B2's decision at that read (H45): the parse
-    through `SessionVerdictService.CheckLocally` with its later-than-now and cap compares and the latest-verdict
+  - a write's: for a verdict or a failed check's sign-out (H54), the generation compare and then the
+    disposed-flag read, either of which ends the section with a discard; for a state set, the disposed-flag
+    read, which decides only whether a run starts (B7); then one `TimeProvider.GetUtcNow()` call; for a state
+    set, B2's decision at that read (H45): the parse through
+    `SessionVerdictService.CheckLocally` with its later-than-now and cap compares and the latest-verdict
     compare, which call virtual members of `ClaimsPrincipal` and `ClaimsIdentity` under the lock, and, when
     anonymous is published instead, the anonymous state's allocation; then, unless the verdict is an applied
     `Valid`, the field writes (state, generation, the current run's source and completion handle, which a set
@@ -2611,7 +2664,9 @@ Behaviour contract (each item is tested, or listed under "Unreached or argued"):
   that run's completion handle (B8); start the new run if any (it runs inline to its first await); store into
   `CurrentRun`, if the write is one that stores (below); deliver; log. A run's own sign-out write took its own
   source: it cancels and attaches nothing, and the run disposes the source in its `finally` (B8). After a check
-  returns, the run's first clock read is the one inside the lock.
+  returns, the run's first clock read is the one inside the lock. A run that fails inside the set that started
+  it (H54) signs out before that set stores and delivers, so the set stores the run's completed task, and what
+  is delivered is the anonymous state.
 
   `CurrentRun` (B12) is not a critical section: it returns what the last store into it left there. The store
   rule (r6, R1): a state set stores the task of the run it started, or a completed task when it started none
@@ -2662,8 +2717,8 @@ Behaviour contract (each item is tested, or listed under "Unreached or argued"):
   are B11's (J3; r6, R1).
 
 Failure policy, this path (G = 0): transient, deadline and unexpected failures all fail closed; the run's
-own cancellation is quiet. This matches today's base class for transient and unexpected failures (AR-C5)
-and fixes its non-quiet cancellation path (AR-C5, K1).
+own cancellation is quiet. This matches today's base class for transient and unexpected failures (AR-C5),
+for the unexpected ones since H54, and fixes its non-quiet cancellation path (AR-C5, K1).
 
 Framework claims, UNVERIFIED, and what settles them:
 - That static rendering writes once, through the cast, with a completed task, and reaches no other write
@@ -2703,6 +2758,10 @@ Unreached or argued, with the reason:
   order discards it as superseded, with 3204. Not tested separately: both branches discard and publish
   nothing, each is reached by its own test, and the order is a code-review item on which M30's expected red
   depends.
+- A check that throws in a run that is superseded or whose provider is disposed (H54): its sign-out takes the
+  generation compare and the disposed flag that a verdict takes (B4), and both discards have their tests. Not
+  tested separately, because a supersede and `Dispose` cancel the run's token, on which a wait and a check end
+  quietly (B5).
 - Code-review items, not tested (F15, J1): that a write cancels the superseded run's source only after its
   lock (B8); the after-lock order of B11; that nothing cancels, disposes, starts a run or logs inside the lock
   (B11); and B8's ownership rule: a run's source leaves the current-run field once, inside the lock, only the
@@ -2794,6 +2853,12 @@ the generation's `CurrentRun`, captured right after its set.
 - `Provider_WhenTheStoreHangs_ShouldSignTheCircuitOutAtTheDeadline` (deadline item, non-cooperative read)
 - `Provider_ShouldHandTheStoreTheRunsTokenAndCancelItWhenTheStateIsSuperseded` (token item)
 - `Provider_WhenTheStoreThrows_ShouldSignTheCircuitOut` (Error 3002 from the service, Information 3202)
+- `Provider_WhenACheckThrowsInsteadOfAnswering_ShouldStillSignTheCircuitOut` (H54: the store fails, every log
+  record throws, and the subscriber throws on the sign-out; the state is anonymous all the same, and the run ends
+  without a fault)
+- `Provider_WhenItsWaitIsLongerThanATimerTakes_ShouldSignTheCircuitOutAtTheSet` (H54: an interval of 50 days,
+  which the guard accepts; a subscriber sees anonymous only; one Error 3201, `CheckThrew`, with the
+  `ArgumentOutOfRangeException`; no read and no 3202)
 - `Provider_WhenALateInvalidResultArrivesAfterAReconnect_ShouldKeepTheNewerState` (K1, H15; the evidence
   standard below applies. Run A's read for an overdue principal hangs and the user is deleted; the test
   captures run A's task (`CurrentRun`) right after that set. `BlockNextReadUnder(providerLock)` is armed, and
@@ -3494,6 +3559,12 @@ Documentation only, its own commit (H7).
    ```
 
 12. Row :61 (`fix(domain)`): its status cell becomes `done (#19)`.
+13. Row :206 (two hosts that start at once) becomes the row below, in the commit that records the branch review
+    (H53):
+
+   ```
+   | The demo account's lifecycle is not safe against two hosts starting at once, whether they create the account, correct it or delete it. The loser fails its boot and the next boot converges; two enabled boots with different `Demo:Email` values can both succeed, and two marked accounts then exist until the next boot. An App Service overlapped restart or slot swap can briefly run two processes even on one instance. Accepted while production is a single instance | PR 7c, with the restart model |
+   ```
 
 `docs/adr/0009-session-revalidation-and-the-demo-account-lifecycle.md` — created with the single line
 `# 0009 — Session revalidation for the cookie and the circuit, and the demo account's lifecycle`. The human
