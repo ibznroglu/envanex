@@ -224,10 +224,10 @@ değişen dosyaları listeler.
   "kilitlendi" logu `user.LockoutEnabled &&` ile başlıyor, yoksa demo için yalan bir 1002 logu düşerdi (M22). Loglar
   yalnız user id taşıyor, e-postayı asla (`*Logs_ShouldCarryTheUserIdAndNeverTheEmail`).
 - **Framework sınıfının yerine geçen kod, onun hata yolunu da taşımalı.** Dalın son incelemesi bir boşluk gösterdi:
-  kontrol cevap vermek yerine hata fırlatırsa (örneğin store düşmüşken log da yazılamazsa) run hatayı loglayıp bitiyor,
-  circuit ise cap'ten sonra bile açık kalıyordu. `RevalidatingServerAuthenticationStateProvider` böyle bir hatada oturumu
-  kapatır; bizimki bunu taşımamıştı. Artık run önce aynı `Write`'tan anonim state yazıyor, sonra logluyor (H54;
-  `Provider_WhenACheckThrowsInsteadOfAnswering_ShouldStillSignTheCircuitOut`).
+  bekleme ya da kontrol cevap vermek yerine hata fırlatırsa run bitiyor, circuit ise cap'ten sonra bile açık kalıyordu.
+  `RevalidatingServerAuthenticationStateProvider` böyle bir hatayı loglar, sonra oturumu kapatır; bizimki kapatmıyordu.
+  Artık run önce aynı `Write`'tan anonim state yazıyor, sonra logluyor; böylece log yazılamasa bile circuit kapanıyor
+  (H54; `Provider_WhenACheckThrowsInsteadOfAnswering_ShouldStillSignTheCircuitOut`).
 
 ## Farklı düşündüğüm yer
 

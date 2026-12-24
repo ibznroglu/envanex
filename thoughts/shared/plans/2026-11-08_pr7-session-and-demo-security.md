@@ -1054,8 +1054,8 @@ The decisions of 2026-12-24, taken under the human's delegation of 2026-12-22:
 - **H54.** O1: a circuit whose wait or check throws. `RunAsync` logged Error 3201 and ended, and the circuit kept
   its authenticated state with no later check and no cap. That is against H9, by which every non-cancellation
   failure fails closed on both paths, unexpected ones included. It is also against this plan's claim that the
-  provider matches the framework's base class there (Phase 3, Failure policy): that class signs out on every
-  exception but its own cancellation (RevalidatingServerAuthenticationStateProvider.cs at v10.0.16). The review
+  provider matches the framework's base class there (Phase 3, Failure policy): that class logs the exception and
+  then signs out (RevalidatingServerAuthenticationStateProvider.cs at v10.0.16). The review
   asked for no change, because only an absurd setting or a broken contract reaches the case. Runs made for the
   human outside the repository, on the branch's own provider and verdict service, showed how little that takes:
   with the shipped settings, the store failed, the log record of that failure threw, and more than an hour after
@@ -1063,8 +1063,8 @@ The decisions of 2026-12-24, taken under the human's delegation of 2026-12-22:
   request. Nothing was exposed: no circuit runs before 7b adds the first interactive component. The change is B6's
   third source: the run signs the circuit out through the one write point before it logs 3201, so a log that
   throws cannot keep the circuit open. Its two tests come first and must be red on the old provider.
-  `EnvanexSessionOptionsGuard` gets no upper bound: with an interval longer than a timer takes, each circuit is
-  now signed out at its set, and 3201 says why.
+  `EnvanexSessionOptionsGuard` gets no upper bound: a run that has to wait longer than a timer takes now signs its
+  circuit out at once, and 3201 says why.
 - **H55.** No db-review runs again. The provider's change adds no query, no transaction and no read, because a
   run that fails still ends there, and every other change under `src/` is a comment. Item 3 of the PR-end DB check
   names the files and what must hold (section DB review).
@@ -1074,6 +1074,42 @@ What changes:
 - DB review: item 3 of the PR-end check (H55).
 - Phase 3: B3, B6, B11, the failure policy, one argued case and two tests (H54).
 - Phase 5, Files: item 13 (H53).
+
+## Revision after the branch re-review
+
+This revision answers the re-review r2 of the whole branch, of `eb4d4cc`
+(`thoughts/shared/reviews/2026-12-24_feat-pr7-session-security-code-review-branch-r2.md`, NEEDS_REVISION). It
+found H54's fix, its tests and the first review's corrections right, and asks for one change, F5, in comments. F5
+is made, and so are the observations that name a loose sentence or a loose test. H1 to H55 stay as recorded,
+except for two sentences of H54, corrected in place (H56). Nothing here approves a deploy or loosens #16 or any
+other deploy gate.
+
+The decisions of 2026-12-24, taken under the human's delegation of 2026-12-22:
+
+- **H56.** The findings. F5: SessionVerdictService.cs and SessionCookieValidator.cs still said that a check never
+  throws; they now say what H54 says. This plan made the same claim in CheckAsync's signature comment (Phase 1) and
+  in items 6 and 7 of Phase 2's pipeline (O8), and is corrected there. O11: the provider's remarks, B1 and the
+  provider's signature comment name the third kind of write, and the circuit tests' remarks name the providers that
+  a case makes itself. O6: the first of H54's two tests also asserts which log records were refused, so it shows
+  that its check threw. O7 and O9: two sentences of H54, one clause of Phase 3's failure policy and the journal's
+  lesson. The framework's base class logs before it signs out, so a log that throws keeps that class signed in, as
+  a run made for the human on 10.0.16 confirmed; this provider signs out first. Not made: O10, because only a
+  broken log or a broken clock reaches it. The log case changes a name in a record, and the production clock does
+  not throw. The coder makes the changes under `src/` and `tests/`; the documents are corrected as in H53.
+- **H57.** What the cookie path does with a check that throws rests on reading and on a run made for the human
+  outside the repository: a minimal app with this app's error middleware, whose `OnValidatePrincipal` throws,
+  answered 500 with no content, and the error page's own pass failed the same way. No repository test drives it.
+- **H58.** Item 3 of the PR-end DB check gains a tenth file, SessionCookieValidator.cs, in which only comments
+  change. H55's reason holds, so no db-review runs again, and no plan re-review runs, because the branch re-review
+  r3 reads this section.
+
+What changes:
+
+- H54: two sentences (H56).
+- DB review: item 3 of the PR-end check (H58).
+- Phase 1: CheckAsync's signature comment. Phase 2: items 6 and 7 of the pipeline (H56, H57).
+- Phase 3: B1, the signature comment of `SetAuthenticationState`, the failure policy, the tests' introduction and
+  the first of H54's two tests (H56).
 
 ---
 
@@ -1156,13 +1192,13 @@ PR-end check, run by the human before `/pr` (after `/gate`):
 
 1. Each of the four files exists, and the highest `-rN` of each kind starts with `Verdict: DB_APPROVED`.
 2. For each, `git merge-base --is-ancestor <its Head> HEAD` exits 0.
-3. `git diff --name-only <Head of the newest db-review> HEAD -- src/ tests/ db/` prints exactly nine files: the
-   five of `d04bd50` (H49); `src/Envanex.Infrastructure/Identity/IdentityInfrastructureExtensions.cs` (H53); and,
-   for H54, `RevalidatingIdentityAuthenticationStateProvider.cs` and `SessionVerdictService.cs` under
-   `src/Envanex.Web/Authentication/`, and `CircuitSessionRevalidationTests.cs` under
-   `tests/Envanex.IntegrationTests/Sessions/`. Outside that provider and that test file, every line that the same
-   diff adds or removes is a comment; the provider's change is H54's, which H55 covers. Anything else is a code
-   change after the last db-review, and that phase's db-review runs again.
+3. `git diff --name-only <Head of the newest db-review> HEAD -- src/ tests/ db/` prints exactly ten files: the
+   five of `d04bd50` (H49); `src/Envanex.Infrastructure/Identity/IdentityInfrastructureExtensions.cs` (H53); for
+   H54 and H56, `RevalidatingIdentityAuthenticationStateProvider.cs`, `SessionVerdictService.cs` and
+   `SessionCookieValidator.cs` under `src/Envanex.Web/Authentication/`, and `CircuitSessionRevalidationTests.cs`
+   under `tests/Envanex.IntegrationTests/Sessions/`. Outside that provider and that test file, every line that the
+   same diff adds or removes is a comment; the provider's code change is H54's, which H55 covers. Anything else is
+   a code change after the last db-review, and that phase's db-review runs again.
 4. The PR body's Verdicts list cites the four files in pr SKILL.md:93's form.
 
 Phase 5 records the automation gap as a known-gap row; fixing it is not part of this PR (H5).
@@ -1686,7 +1722,8 @@ internal sealed partial class SessionVerdictService
 
     // latestVerdictAt: the circuit's anchored latest verdict moment; null for the cookie, which
     // uses the check start plus ValidationDeadline. Throws OperationCanceledException only when
-    // cancellationToken itself is cancelled; every other outcome is a verdict.
+    // cancellationToken itself is cancelled. A fault in the check itself, such as a log record that
+    // cannot be written, leaves as its own exception; all else is a verdict (H56).
     public Task<SessionCheck> CheckAsync(ClaimsPrincipal principal, DateTimeOffset? latestVerdictAt, CancellationToken cancellationToken);
 }
 
@@ -2157,9 +2194,11 @@ Behaviour, per authentication pass:
    (static assets, `/_blazor`, `/login`, `/Error`, `/not-found`) still serve.
 6. An `OperationCanceledException` from an aborted request propagates. A store failure is a verdict, never
    an exception, so it cannot reach `UseExceptionHandler` and `/Error` stays reachable. That closes the
-   bare-500 path (R2 S1).
-7. Failure policy, this path (G = 0): transient, deadline and unexpected failures all reject; cancellation
-   by the request propagates. Access is lost early, never late (R2 S2 table, row 1).
+   bare-500 path (R2 S1). One case stays outside it: a fault in the check itself, such as a log record that
+   cannot be written, fails the request and its error page alike (H54, H57).
+7. Failure policy, this path (G = 0): transient, deadline and unexpected failures of the store all reject; a
+   fault in the check itself fails the request (H54); cancellation by the request propagates. Access is lost
+   early, never late (R2 S2 table, row 1).
 
 Read guarantee (H8). A pass whose cookie is not due reads nothing; a pass whose cookie is due reads the
 store once. Nothing coordinates passes. N requests in flight with one due cookie read N times; each renews
@@ -2450,7 +2489,8 @@ internal sealed partial class RevalidatingIdentityAuthenticationStateProvider
     public override Task<AuthenticationState> GetAuthenticationStateAsync();
 
     // The member the hub (CircuitHost.SetCircuitUser) and static rendering call, both through a
-    // cast. One of the provider's two kinds of write; the other is a verdict its own run applies.
+    // cast. One of the provider's three kinds of write; the other two are its own run's: a verdict it
+    // applies, and a sign-out when its wait or its check throws (H54).
     public void SetAuthenticationState(Task<AuthenticationState> authenticationStateTask);
 
     // What the last store left (B11): a state set stores, after its lock and before it delivers, the task
@@ -2498,7 +2538,8 @@ Behaviour contract (each item is tested, or listed under "Unreached or argued"):
 - **B1. One write point (H2).** Every state write goes through one private method under one
   `System.Threading.Lock`: `SetAuthenticationState` from the hub on start, reconnect and resume (AR-C6) and
   from static rendering (advisor reading of EndpointHtmlRenderer.cs:94-99, UNVERIFIED), both reaching it by
-  a cast, and every verdict the provider's run applies. The lock is used only through C#'s `lock`
+  a cast, every verdict the provider's run applies, and a run's sign-out when its wait or its check throws
+  (H54). The lock is used only through C#'s `lock`
   statement, so an `await` inside it is a compile error (CS1996). The provider does not subscribe to its
   own `AuthenticationStateChanged`.
 - **B2. A state set (H1; the pending-task rule H11).** The state task is read once, before the lock: whether it
@@ -2718,7 +2759,8 @@ Behaviour contract (each item is tested, or listed under "Unreached or argued"):
 
 Failure policy, this path (G = 0): transient, deadline and unexpected failures all fail closed; the run's
 own cancellation is quiet. This matches today's base class for transient and unexpected failures (AR-C5),
-for the unexpected ones since H54, and fixes its non-quiet cancellation path (AR-C5, K1).
+for the unexpected ones since H54, goes further than that class when the log throws (H56), and fixes its
+non-quiet cancellation path (AR-C5, K1).
 
 Framework claims, UNVERIFIED, and what settles them:
 - That static rendering writes once, through the cast, with a completed task, and reaches no other write
@@ -2776,7 +2818,8 @@ Unreached or argued, with the reason:
 ### Tests to add
 
 `CircuitSessionRevalidationTests` (shared session host). Providers are resolved from
-`host.Factory.Services.CreateScope()`, disposed by each test. Principals come from `SessionPrincipalFactory`
+`host.Factory.Services.CreateScope()`, disposed by each test; H54's two cases make theirs with the class's
+`CreateProvider`, for other options or another log. Principals come from `SessionPrincipalFactory`
 with chosen whole-second times. A state is set through `SetAuthenticationState`, the call `SetCircuitUser`
 makes (AR-C6). A "reconnect" is a second call on the same provider; a "new circuit" is a provider from a new
 scope. A flip is awaited through `AuthenticationStateChanged`; "nothing applied" is asserted after awaiting
@@ -2854,8 +2897,8 @@ the generation's `CurrentRun`, captured right after its set.
 - `Provider_ShouldHandTheStoreTheRunsTokenAndCancelItWhenTheStateIsSuperseded` (token item)
 - `Provider_WhenTheStoreThrows_ShouldSignTheCircuitOut` (Error 3002 from the service, Information 3202)
 - `Provider_WhenACheckThrowsInsteadOfAnswering_ShouldStillSignTheCircuitOut` (H54: the store fails, every log
-  record throws, and the subscriber throws on the sign-out; the state is anonymous all the same, and the run ends
-  without a fault)
+  record throws, and the subscriber throws on the sign-out; the state is anonymous all the same, the run ends
+  without a fault, and the log refused 3002 and then two 3201, but no 3202, H56)
 - `Provider_WhenItsWaitIsLongerThanATimerTakes_ShouldSignTheCircuitOutAtTheSet` (H54: an interval of 50 days,
   which the guard accepts; a subscriber sees anonymous only; one Error 3201, `CheckThrew`, with the
   `ArgumentOutOfRangeException`; no read and no 3202)
