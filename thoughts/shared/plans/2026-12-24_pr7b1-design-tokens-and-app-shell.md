@@ -93,10 +93,12 @@ Two things follow from the order:
    `098708e36df076b6d8ae26900081e8b14d63c114`), with its licence beside them. The family is named
    `Roboto Variable`, because Radzen's Material theme declares a family `Roboto` of its own. Turkish
    text needs both files, so every page preloads both.
-4. **One menu for both widths.** Below 768 px, the one breakpoint, the panel is a drawer: the
-   browser's own `popover`. Opening it, Escape and a tap outside need no script. `wwwroot/app.js`
-   only closes it after an enhanced navigation, which keeps the layout's elements. On a narrow
-   screen this needs Chrome or Edge 114, Safari 17 or Firefox 125, or later.
+4. **One menu for both widths.** Below 768 px the panel is a drawer: the browser's own `popover`.
+   Opening it, Escape and a tap outside need no script. `wwwroot/app.js` only closes it after an
+   enhanced navigation, which keeps the layout's elements. On a narrow screen this needs Chrome or
+   Edge 114, Safari 17 or Firefox 125, or later. Below 1280 px the email and the sign-out button
+   stand at the foot of the menu, as they do in the drawer, because the header can be too narrow for
+   them. Both breakpoints are on Radzen's scale.
 5. **One-click sign-out.** The shell's button is a form that posts to the sign-out page's existing
    handler, with `_handler=sign-out` and an antiforgery token. A GET still signs nobody out, and the
    page stays, because the 403 body links to it.
@@ -126,11 +128,12 @@ Two things follow from the order:
    the first component that uses a type of Envanex.Infrastructure, the constants of
    `DemoAccountMarker`, and it touches neither EF Core nor a `DbContext`.
 10. **`favicon.png` keeps its name**, because 7a's session tests request it as a static file.
-11. **Three visual choices are not in the drawings.** They are for the human's look. The sign-out
+11. **Four visual choices are not in the drawings.** They are for the human's look. The sign-out
     icon's arrow leaves the door; the board drew it going in, which is the usual icon for signing
     in. The signed-out notice uses the colours of the selected menu item, because the palette has
     none for plain information. The shell's button says "Çıkış yap", as drawn, while the sign-out
-    page says "Oturumu kapat" and the 403 body "oturumu kapatın".
+    page says "Oturumu kapat" and the 403 body "oturumu kapatın". The drawings show 1280 px and 360
+    px; between the two, the account stands at the foot of the menu (Decision 4).
 12. **The integration suite's duration.** At the end of 7a its median was 87 s, over ADR 0007's 60 s
     line. The roadmap row now says that its follow-up comes before PR 8. This part adds 44 cases; 28
     of them start no host.
@@ -152,7 +155,9 @@ applies it in three steps, so no coder agent runs:
 
 The answer to the branch review arrives in a patch of its own, on top of `177a2de`, by steps 2 and 3
 alone. The staged tree must then hold `95b90d93b84beef14ecafe59cf0e92a7d27771d5` as `src/` and
-`c568fc6e78427de20bde1e7516727a4a3d12dc6c` as `tests/`.
+`c568fc6e78427de20bde1e7516727a4a3d12dc6c` as `tests/`. The answer to the re-review arrives the same
+way, on top of `d0a5169`. It changes `src/` to `62f420c4cdf730ace1883962182a2bc3e4d18bff` and leaves
+`tests/` as it is.
 
 If a check fails after that, the step stops and the patch goes back to its author. Nobody repairs it
 on the spot.
@@ -169,7 +174,9 @@ itself:
   at a time).
 - In Chrome, axe-core found no WCAG 2.0 to 2.2 A or AA violation on the login card, its error, the
   shell, the open menu, sign-out, not found and error, at 1280 px and at 360 px. Nothing overflowed
-  between 320 px and 1920 px, nor with the text at 200 %.
+  between 320 px and 1920 px, nor with the text at 200 %. After the re-review's answer the shell was
+  measured again, every 8 px in that range: at both text sizes nothing in the header overlaps, and
+  nothing passes its padding. axe found nothing on the shell at 768 px either.
 - With JavaScript off, signing in, the menu and signing out worked.
 
 ## What checks the pages
@@ -179,6 +186,7 @@ itself:
 | Language, titles, the main landmark, one heading, its place after the header, the tied error, the skip link's markup and place, both sign-out forms, the tokens' contrast | The tests below | The same tests |
 | The menu: its button, Escape, a tap outside, and closing after a navigation | The human's look | Browser tests |
 | The keyboard: the skip link comes before the menu and the sign-out button | The human's look | Browser tests |
+| The header's items have room beside the heading, at every width from 768 px | The human's look, at full width and at 820 px | Browser tests |
 | Where the focus goes: into the page after the skip link, to the heading after a navigation | The author's trial only | Browser tests |
 | 320 px, text at 200 %, JavaScript off, axe on every state, contrast and focus ring as rendered (visual note, acceptance checks) | The author's trial only | Browser tests |
 | The reconnect dialog and the error bar | Nothing: no page can open them | Browser tests |
@@ -290,6 +298,8 @@ marked accounts.
     button and its notice, an address that does not exist, and `/Error`
   - at phone width, 360 px in the browser's device mode: the login card, the shell, and the menu. He
     closes it with its button, with Escape, with a tap outside and by following its link
+  - at tablet width, 820 px: the shell, with the email and the sign-out button at the foot of the
+    menu
   - with the keyboard, on `/`: Tab reaches the skip link before the menu and the sign-out button
 
 ## Pipeline and order
@@ -300,7 +310,8 @@ marked accounts.
    commit.
 3. The code review of the whole branch, with its `Range:` from `git merge-base main HEAD`. There is
    one phase, so this is the phase's review and the PR-end review in one. Its first round asked for
-   changes; two commits answer them, and a re-review follows (Branch review response).
+   changes. The second approved, and found the header too narrow near 768 px. Two commits answer
+   each of them, and a third round reads the last answer (Branch review response).
 4. The human looks at the pages, then runs `/security-review` and sets its verdict.
 5. The last code review and the security review, in one commit; then the tester, once; then `/gate`
    and `/pr`.
@@ -360,6 +371,18 @@ Its observations, by its own numbers:
 - Left as they are: the three untested items of D2, because tests for them would gain little; C8,
   for the human's look and 7b2; and R4 (a), because the roadmap does not list the inputs of 7c's
   limiter.
+
+The re-review,
+`thoughts/shared/reviews/2026-12-25_feat-pr7b1-design-shell-code-review-branch-r2.md`, is APPROVED
+on `d0a5169`. By reading, it found that the answer to C4 had left the demo account's header too
+little room near 768 px (its 2.1). The author measured it in Chrome, and so it was: at 768 px the
+email had no width, and the button stood 17.5 px past the page's padding. The answer is the second
+breakpoint of Decision 4. The review's own idea, a shorter badge, was tried too. It keeps the button
+in its place, but at 768 px it leaves the email two letters, and none with the text at 200 %.
+
+Of the re-review's precisions, `SignOut.razor` takes up two: its comment now speaks of a browser
+session, and of the 403 body. The others stay as they are. The review calls each of them true in its
+context, and what the colour test would miss occurs in no stylesheet today.
 
 ## Rollback notes
 
