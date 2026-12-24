@@ -1,6 +1,7 @@
-/* Envanex's own styles for every page. Three parts, in this order: the design tokens, the base
-   elements, and the few building blocks that more than one page uses. Whatever belongs to one
-   component lives in that component's .razor.css.
+/* Envanex's own styles for every page, in this order: the two font files, the design tokens, the base
+   elements and the building blocks. A building block is a look that any page may ask for by its class,
+   such as .button or .notice, even if only one page asks for it today. How a component lays itself out
+   stays in that component's .razor.css.
 
    Values: thoughts/shared/notes/2026-11-07_pr7-visual-design-decisions.md, direction B. A colour is
    written here once and used by its token's name everywhere else. */
@@ -268,7 +269,7 @@ h1:focus-visible {
     gap: 16px;
 }
 
-/* The framework writes this one's text through CSS. */
+/* The framework renders this one empty; the second rule gives it its text. */
 .blazor-error-boundary {
     padding: 12px 16px;
     border: 1px solid var(--ev-danger-border);

@@ -6,9 +6,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
     <ResourcePreloader />
-    @* Not through @Assets: app.css names the font by its plain path, and a preload only counts when
-       both name the same URL. *@
+    @* Both files, because Turkish text needs both. Not through @Assets: app.css names them by their
+       plain paths, and a preload only counts when the two name the same URL. *@
     <link rel="preload" href="fonts/roboto-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="fonts/roboto-latin-ext.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["Envanex.Web.styles.css"]" />
     <ImportMap />

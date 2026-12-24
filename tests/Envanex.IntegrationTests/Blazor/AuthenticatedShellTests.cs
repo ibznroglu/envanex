@@ -10,7 +10,8 @@ using Shouldly;
 namespace Envanex.IntegrationTests.Blazor;
 
 /// <summary>
-/// The layout around every page: who is signed in, and what an anonymous visitor gets instead.
+/// The shell around the signed-in pages: who is signed in, the way out and the way past the menu, and
+/// what an anonymous visitor gets instead.
 /// </summary>
 [Collection(DatabaseCollection.Name)]
 public sealed partial class AuthenticatedShellTests
@@ -130,6 +131,7 @@ public sealed partial class AuthenticatedShellTests
         var link = SkipLink().Match(body);
         link.Success.ShouldBeTrue("The shell renders no skip link.");
         link.Value.ShouldContain("data-enhance-nav=\"false\"");
+        link.Index.ShouldBeLessThan(body.IndexOf("<nav", StringComparison.Ordinal), "The link has to come before what it skips.");
 
         // Its target exists, and can take the focus.
         var main = MainElement().Match(body);
@@ -175,7 +177,7 @@ public sealed partial class AuthenticatedShellTests
     [GeneratedRegex("<input type=\"hidden\" name=\"(?<name>[^\"]*)\" value=\"(?<value>[^\"]*)\"")]
     private static partial Regex HiddenField();
 
-    [GeneratedRegex("<a class=\"skip-link\" href=\"#(?<target>[^\"]*)\"[^>]*>")]
+    [GeneratedRegex("<a class=\"skip-link\" href=\"\\./#(?<target>[^\"]*)\"[^>]*>")]
     private static partial Regex SkipLink();
 
     [GeneratedRegex("<main id=\"(?<id>[^\"]*)\"[^>]*>")]

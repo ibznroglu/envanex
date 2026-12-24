@@ -46,6 +46,7 @@ public sealed partial class PageMarkupTests : IAsyncLifetime
 
         body.ShouldContain("<html lang=\"tr\">");
         MainElement().Count(body).ShouldBe(1, $"{path} must have exactly one main landmark.");
+        HeadingStart().Count(body).ShouldBe(1, $"{path} must have exactly one h1.");
         Text(HeadingElement().Matches(body).ShouldHaveSingleItem()).ShouldBe(heading);
         Text(TitleElement().Matches(body).ShouldHaveSingleItem()).ShouldBe($"{heading} · Envanex");
     }
@@ -68,6 +69,9 @@ public sealed partial class PageMarkupTests : IAsyncLifetime
 
     [GeneratedRegex("<main[ >]")]
     private static partial Regex MainElement();
+
+    [GeneratedRegex("<h1[ >]")]
+    private static partial Regex HeadingStart();
 
     [GeneratedRegex("<h1[^>]*>(?<text>[^<]*)</h1>")]
     private static partial Regex HeadingElement();

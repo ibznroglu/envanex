@@ -7,10 +7,11 @@
 @inject NavigationManager Navigation
 
 @*
-    The one place that signs a user out. The button in the shell posts straight to this page's
-    handler; the page itself is for a user who arrives by its address, as the access-denied page
-    asks a user without a role to do. A POST rather than a GET, so that a link or an image on another
-    page cannot sign the user out.
+    The one sign-out that a user asks for: the button in the shell posts straight to this page's
+    handler, and the page itself is for a user who arrives by its address, as the access-denied page
+    asks a user without a role to do. A session that fails its check is ended elsewhere, by
+    SessionCookieValidator. A POST rather than a GET, so that a link or an image on another page
+    cannot sign the user out.
 *@
 
 <PageHeading Title="Oturumu kapat" />

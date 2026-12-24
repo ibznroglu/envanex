@@ -77,6 +77,6 @@
 
 @code {
     // <base href="/"> makes a bare "#main-content" mean "/#main-content", so the link names the page
-    // it is on.
-    private string MainContentUrl => $"{Navigation.ToBaseRelativePath(Navigation.Uri)}#main-content";
+    // it is on. The "./" keeps the address that the request came with a path, whatever it holds.
+    private string MainContentUrl => $"./{Navigation.ToBaseRelativePath(Navigation.Uri)}#main-content";
 }

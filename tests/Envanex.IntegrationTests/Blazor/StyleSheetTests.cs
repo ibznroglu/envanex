@@ -1,3 +1,4 @@
+using System.Drawing;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Shouldly;
@@ -14,14 +15,20 @@ public sealed partial class StyleSheetTests
 
     private static readonly string AppStyles = File.ReadAllText(Path.Combine(WebDirectory, "wwwroot", "app.css"));
 
+    /// <summary>A colour written out: hexadecimal, by a function such as rgb() or oklch(), or by its name.</summary>
+    private static readonly Regex ColourLiteral = new(
+        @"#[0-9a-f]{3,8}\b|\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\(|(?<![\w-])("
+            + string.Join('|', ColourNames()) + @")(?![\w-])",
+        RegexOptions.IgnoreCase);
+
     [Fact]
     public void Colours_ShouldBeWrittenOnlyAsTokens()
     {
         var tokens = TokenBlock().Match(AppStyles);
         tokens.Success.ShouldBeTrue("app.css has no :root block, so this test would check nothing.");
-        ColourLiteral().Count(tokens.Value).ShouldBeGreaterThan(10, "Control: the pattern must see the tokens' own colours.");
+        ColoursIn(tokens.Value).Length.ShouldBeGreaterThan(10, "Control: the tokens' own colours must be seen.");
 
-        ColourLiteral().Matches(AppStyles.Remove(tokens.Index, tokens.Length)).Select(match => match.Value)
+        ColoursIn(AppStyles.Remove(tokens.Index, tokens.Length))
             .ShouldBeEmpty("app.css writes a colour outside its :root block.");
 
         var componentStyles = Directory.GetFiles(Path.Combine(WebDirectory, "Components"), "*.razor.css", SearchOption.AllDirectories);
@@ -29,10 +36,21 @@ public sealed partial class StyleSheetTests
 
         foreach (var file in componentStyles)
         {
-            ColourLiteral().Matches(File.ReadAllText(file)).Select(match => match.Value)
+            ColoursIn(File.ReadAllText(file))
                 .ShouldBeEmpty($"{Path.GetFileName(file)} writes a colour of its own instead of a token.");
         }
     }
+
+    // The rule above is only as good as its eye for a colour.
+    [Theory]
+    [InlineData("a { color: #FFF; }", 1)]
+    [InlineData("a { box-shadow: 0 1px 2px rgb(29 26 23 / 0.06), 0 8px 24px hsl(20 10% 10%); }", 2)]
+    [InlineData("a { background: oklch(0.7 0.1 200) }", 1)]
+    [InlineData("a { border: 1px solid lightyellow; outline-color: DarkSlateGrey; }", 2)]
+    [InlineData("a:hover { white-space: nowrap; color: var(--ev-text); background: transparent; fill: currentColor; }", 0)]
+    [InlineData("/* color: red; */ #fade { font-family: \"Tan Snow\", serif; }", 0)]
+    public void ColoursIn_ShouldTellAWrittenColourFromAnythingElse(string css, int count)
+        => ColoursIn(css).Length.ShouldBe(count);
 
     [Fact]
     public void Tokens_ThatAreUsed_ShouldAllBeDefined()
@@ -54,7 +72,7 @@ public sealed partial class StyleSheetTests
     }
 
     [Fact]
-    public void Fonts_ShouldExistAndIncludeTheOneThatEveryPagePreloads()
+    public void Fonts_ShouldExistAndBePreloadedByEveryPage()
     {
         var urls = StyleUrl().Matches(AppStyles).Select(match => match.Groups["path"].Value).ToArray();
 
@@ -62,9 +80,9 @@ public sealed partial class StyleSheetTests
         urls.Where(url => !File.Exists(Path.Combine(WebDirectory, "wwwroot", url))).ShouldBeEmpty();
 
         // A preload of any other address downloads a file that no page uses.
-        var preload = Preload().Match(File.ReadAllText(Path.Combine(WebDirectory, "Components", "App.razor")));
-        preload.Success.ShouldBeTrue("App.razor preloads no font.");
-        urls.ShouldContain(preload.Groups["path"].Value);
+        Preload().Matches(File.ReadAllText(Path.Combine(WebDirectory, "Components", "App.razor")))
+            .Select(match => match.Groups["path"].Value)
+            .ShouldBe(urls, ignoreOrder: true);
     }
 
     // WCAG 2.2, 1.4.3 for text and 1.4.11 for the parts of a control. The visual decisions of
@@ -112,6 +130,23 @@ public sealed partial class StyleSheetTests
         return (0.2126 * Channel(0)) + (0.7152 * Channel(2)) + (0.0722 * Channel(4));
     }
 
+    /// <summary>The colours written out in the values of <paramref name="css"/>, comments and strings aside.</summary>
+    private static string[] ColoursIn(string css)
+        => Declaration().Matches(CommentOrString().Replace(css, " "))
+            .SelectMany(declaration => ColourLiteral.Matches(declaration.Groups["value"].Value))
+            .Select(match => match.Value)
+            .ToArray();
+
+    /// <summary>
+    /// CSS's named colours. .NET knows them all, but spells them with "Gray" only; its system colours and
+    /// Transparent are left out.
+    /// </summary>
+    private static IEnumerable<string> ColourNames()
+        => Enum.GetValues<KnownColor>()
+            .Where(known => known != KnownColor.Transparent && !Color.FromKnownColor(known).IsSystemColor)
+            .SelectMany(known => new[] { known.ToString(), known.ToString().Replace("Gray", "Grey", StringComparison.Ordinal) })
+            .Distinct();
+
     private static string FindSolutionDirectory()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
@@ -127,9 +162,11 @@ public sealed partial class StyleSheetTests
     [GeneratedRegex(@":root \{[^}]*\}")]
     private static partial Regex TokenBlock();
 
-    // Hexadecimal and functional colours, and the two names that a stylesheet reaches for first.
-    [GeneratedRegex(@"#[0-9a-fA-F]{3,8}\b|\b(rgb|hsl)a?\(|(?<=[\s:])(white|black)(?=[\s;])")]
-    private static partial Regex ColourLiteral();
+    [GeneratedRegex(@"/\*.*?\*/|""[^""]*""", RegexOptions.Singleline)]
+    private static partial Regex CommentOrString();
+
+    [GeneratedRegex(@":(?<value>[^:;{}]*)[;}]")]
+    private static partial Regex Declaration();
 
     [GeneratedRegex(@"^\s*(?<name>--ev-[a-z-]+):", RegexOptions.Multiline)]
     private static partial Regex TokenDefinition();

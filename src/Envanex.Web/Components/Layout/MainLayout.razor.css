@@ -92,6 +92,11 @@
     display: none;
 }
 
+/* A menu that was opened in a narrow window keeps its button when the window grows. */
+.menu:popover-open .menu-close {
+    display: inline-flex;
+}
+
 /* The header and the page share one grid cell: the header lies over the line that the page's own
    heading starts with, and leaves that heading room. */
 .shell-body {
@@ -110,7 +115,9 @@
     align-self: start;
     justify-self: end;
     gap: 12px;
-    max-width: 60%;
+    /* The heading leaves 60% of the page free, inside its 32px of padding on each side. 16px of that
+       keep the two apart. */
+    max-width: calc((100% - 64px) * 0.6 - 16px);
     min-height: 36px;
     margin: 20px 32px 0;
 }
@@ -147,6 +154,7 @@
     margin-bottom: 28px;
     padding-right: 60%;
     font-size: 1.25rem;
+    overflow-wrap: anywhere;
 }
 
 .shell-main:focus {
@@ -246,7 +254,7 @@
     }
 
     .shell-main ::deep .page-heading {
-        height: 56px;
+        min-height: 56px;
         margin: 0 -16px 16px;
         padding: 0 96px 0 52px;
         border-bottom: 1px solid var(--ev-border);
