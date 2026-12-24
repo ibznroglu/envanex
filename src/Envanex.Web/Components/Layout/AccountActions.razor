@@ -1,7 +1,7 @@
 @using System.Security.Claims
 @*
-    Who is signed in, and the way out. MainLayout renders it twice: in the header, and in the menu
-    that takes its place on a narrow screen. CSS shows one of the two.
+    Who is signed in, and the way out. MainLayout renders it twice: in the header, and in the menu for
+    a screen where the header has no room for it. CSS shows one of the two.
 
     The form posts to the sign-out page's own handler, named by _handler, with the antiforgery token
     that page expects. So one click signs out, no layout needs a form handler of its own, and a GET
