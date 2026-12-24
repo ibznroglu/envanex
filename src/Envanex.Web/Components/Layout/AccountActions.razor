@@ -1,0 +1,39 @@
+@using System.Security.Claims
+@*
+    Who is signed in, and the way out. MainLayout renders it twice: in the header, and in the menu
+    that takes its place on a narrow screen. CSS shows one of the two.
+
+    The form posts to the sign-out page's own handler, named by _handler, with the antiforgery token
+    that page expects. So one click signs out, no layout needs a form handler of its own, and a GET
+    still signs nobody out.
+*@
+
+<AuthorizeView>
+    <span class="account">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
+        </svg>
+        <span id="@EmailId" class="account-email" title="@Email(context.User)">@Email(context.User)</span>
+    </span>
+    <form method="post" action="sign-out">
+        <AntiforgeryToken />
+        <input type="hidden" name="_handler" value="@Pages.SignOut.FormName" />
+        <button type="submit" class="button sign-out">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4" />
+                <path d="M16 17l5-5-5-5" />
+                <path d="M21 12H9" />
+            </svg>
+            Çıkış yap
+        </button>
+    </form>
+</AuthorizeView>
+
+@code {
+    /// <summary>The id of the element that holds the user's email; two are rendered, so each has its own.</summary>
+    [Parameter, EditorRequired]
+    public string EmailId { get; set; } = string.Empty;
+
+    private static string? Email(ClaimsPrincipal user) => user.FindFirst(ClaimTypes.Email)?.Value;
+}

@@ -1,98 +1,256 @@
-.page {
-    position: relative;
+/* One breakpoint: 768px, Radzen's "sm". Below it the menu is a drawer. */
+
+.skip-link {
+    position: absolute;
+    z-index: 10;
+    top: 8px;
+    left: 8px;
+    padding: 10px 16px;
+    border-radius: var(--ev-radius);
+    background: var(--ev-primary);
+    color: var(--ev-on-primary);
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.skip-link:not(:focus) {
+    clip-path: inset(50%);
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    width: 1px;
+}
+
+.shell {
     display: flex;
+    min-height: 100vh;
+    min-height: 100dvh;
+}
+
+/* The resets undo the browser's own popover box; the menu lays itself out in both of its forms. */
+.menu {
+    position: sticky;
+    inset: 0 auto auto 0;
+    display: flex;
+    flex: 0 0 240px;
     flex-direction: column;
+    gap: 22px;
+    width: 240px;
+    height: 100vh;
+    margin: 0;
+    padding: 20px 12px;
+    overflow-y: auto;
+    border: 0;
+    border-right: 1px solid var(--ev-border);
+    background: var(--ev-surface);
+    color: var(--ev-text-secondary);
 }
 
-main {
-    flex: 1;
-}
-
-.sidebar {
-    background-image: linear-gradient(180deg, rgb(5, 39, 103) 0%, #3a0647 70%);
-}
-
-.top-row {
-    background-color: #f7f7f7;
-    border-bottom: 1px solid #d6d5d5;
-    justify-content: flex-end;
-    height: 3.5rem;
+.menu-top {
     display: flex;
     align-items: center;
+    justify-content: space-between;
+    padding-left: 8px;
 }
 
-    .top-row ::deep a, .top-row ::deep .btn-link {
-        white-space: nowrap;
-        margin-left: 1.5rem;
-        text-decoration: none;
-    }
-
-    .top-row ::deep a:hover, .top-row ::deep .btn-link:hover {
-        text-decoration: underline;
-    }
-
-    .top-row ::deep a:first-child {
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-@media (max-width: 640.98px) {
-    .top-row {
-        justify-content: space-between;
-    }
-
-    .top-row ::deep a, .top-row ::deep .btn-link {
-        margin-left: 0;
-    }
+.menu-items {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
 }
 
-@media (min-width: 641px) {
-    .page {
-        flex-direction: row;
-    }
+.menu ::deep .menu-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 40px;
+    padding: 0 14px;
+    border-radius: var(--ev-radius-pill);
+    color: var(--ev-text-secondary);
+    font-size: 0.9375rem;
+    text-decoration: none;
+}
 
-    .sidebar {
-        width: 250px;
-        height: 100vh;
-        position: sticky;
-        top: 0;
-    }
+.menu ::deep .menu-item:hover {
+    background: var(--ev-surface-muted);
+    color: var(--ev-text-title);
+}
 
-    .top-row {
-        position: sticky;
-        top: 0;
-        z-index: 1;
-    }
+.menu ::deep .menu-item[aria-current="page"] {
+    background: var(--ev-primary-tint);
+    color: var(--ev-primary-hover);
+    font-weight: 500;
+}
 
-    .top-row.auth ::deep a:first-child {
-        flex: 1;
-        text-align: right;
-        width: 0;
-    }
+.menu-close,
+.menu-open,
+.menu-account {
+    display: none;
+}
 
-    .top-row, article {
-        padding-left: 2rem !important;
-        padding-right: 1.5rem !important;
-    }
+/* The header and the page share one grid cell: the header lies over the line that the page's own
+   heading starts with, and leaves that heading room. */
+.shell-body {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    min-width: 0;
+}
+
+.shell-header {
+    z-index: 1;
+    display: flex;
+    grid-area: 1 / 1;
+    align-items: center;
+    align-self: start;
+    justify-self: end;
+    gap: 12px;
+    max-width: 60%;
+    min-height: 36px;
+    margin: 20px 32px 0;
+}
+
+.header-account {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.header-account ::deep form {
+    flex: none;
+}
+
+.header-account ::deep .button {
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: 0.875rem;
+}
+
+.shell-main {
+    grid-area: 1 / 1;
+    width: 100%;
+    min-width: 0;
+    max-width: 1236px;
+    padding: 20px 32px 48px;
+}
+
+.shell-main ::deep .page-heading {
+    display: flex;
+    align-items: center;
+    min-height: 36px;
+    margin-bottom: 28px;
+    padding-right: 60%;
+    font-size: 1.25rem;
+}
+
+.shell-main:focus {
+    outline: none;
 }
 
 #blazor-error-ui {
-    color-scheme: light only;
-    background: lightyellow;
-    bottom: 0;
-    box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
-    box-sizing: border-box;
-    display: none;
-    left: 0;
-    padding: 0.6rem 1.25rem 0.7rem 1.25rem;
     position: fixed;
-    width: 100%;
     z-index: 1000;
+    right: 16px;
+    bottom: 16px;
+    left: 16px;
+    display: none;
+    max-width: 560px;
+    margin: 0 auto;
+    padding: 8px 8px 8px 16px;
+    border: 1px solid var(--ev-danger-border);
+    border-radius: var(--ev-radius);
+    background: var(--ev-danger-tint);
+    box-shadow: var(--ev-shadow-card);
+    color: var(--ev-danger);
 }
 
-    #blazor-error-ui .dismiss {
-        cursor: pointer;
-        position: absolute;
-        right: 0.75rem;
-        top: 0.5rem;
+.error-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+#blazor-error-ui .reload {
+    margin-left: auto;
+    color: inherit;
+    font-weight: 500;
+}
+
+@media (max-width: 767.98px) {
+    .menu {
+        position: fixed;
+        width: min(288px, 85vw);
+        height: 100dvh;
+        padding: 8px 12px 16px;
+        box-shadow: var(--ev-shadow-card);
     }
+
+    .menu:not(:popover-open) {
+        display: none;
+    }
+
+    .menu::backdrop {
+        background: var(--ev-scrim);
+    }
+
+    .menu ::deep .menu-item {
+        min-height: var(--ev-control-height);
+    }
+
+    .menu-close,
+    .menu-open {
+        display: inline-flex;
+    }
+
+    .menu-account {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+        margin-top: auto;
+        padding-top: 14px;
+        border-top: 1px solid var(--ev-border);
+    }
+
+    .menu-account ::deep .account {
+        color: var(--ev-text);
+    }
+
+    .menu-account ::deep form,
+    .menu-account ::deep .button {
+        width: 100%;
+    }
+
+    .header-account,
+    .shell-header ::deep .badge-detail {
+        display: none;
+    }
+
+    .shell-header {
+        justify-content: space-between;
+        justify-self: stretch;
+        max-width: none;
+        height: 56px;
+        margin: 0;
+        padding: 0 8px 0 4px;
+    }
+
+    .shell-main {
+        padding: 0 16px 32px;
+    }
+
+    .shell-main ::deep .page-heading {
+        height: 56px;
+        margin: 0 -16px 16px;
+        padding: 0 96px 0 52px;
+        border-bottom: 1px solid var(--ev-border);
+        background: var(--ev-surface);
+        font-size: 1.125rem;
+    }
+}

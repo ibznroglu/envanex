@@ -28,7 +28,7 @@ namespace Envanex.IntegrationTests.Api;
 [Collection(DatabaseCollection.Name)]
 public sealed class AnonymousExemptionTests : IAsyncLifetime
 {
-    private const string NotFoundPageMarker = "Sorry, the content you are looking for does not exist.";
+    private const string NotFoundPageMarker = "id=\"not-found-message\"";
     private const string UnknownPath = "/gibberish-unmatched-path";
 
     private const string TestEmail = "anonymous-exemption@envanex.local";

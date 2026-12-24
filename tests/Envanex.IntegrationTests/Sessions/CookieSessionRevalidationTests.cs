@@ -44,8 +44,8 @@ public sealed class CookieSessionRevalidationTests : IAsyncLifetime
     private const string ErrorPagePath = "/Error";
     private const string ThrowingPath = "/session-test/throw";
     private const string UnmatchedPagePath = "/session-test/no-such-page";
-    private const string NotFoundPageMarker = "Sorry, the content you are looking for does not exist.";
-    private const string ErrorPageMarker = "An error occurred while processing your request.";
+    private const string NotFoundPageMarker = "id=\"not-found-message\"";
+    private const string ErrorPageMarker = "id=\"error-message\"";
 
     private const int DeadlineExceededEventId = 3001;
     private const int StoreFailedEventId = 3002;
