@@ -25,13 +25,13 @@ namespace Envanex.IntegrationTests.Sessions;
 /// it applies, when it signs the circuit out, and what a late or superseded verdict may still do.
 /// </summary>
 /// <remarks>
-/// Providers come from scopes of the host's own, which each test disposes. A state is set through
+/// Providers come from scopes of the host's own, which each test disposes; a case that needs other
+/// options or another log makes its own with <see cref="CreateProvider"/>. A state is set through
 /// <c>SetAuthenticationState</c>, the call the hub makes; a reconnect is a second call on the same
 /// provider, a new circuit a provider from a new scope. A flip is awaited through
-/// <c>AuthenticationStateChanged</c>. Every run a set starts is captured right after the set and
-/// awaited after the scope's disposal, so none reaches a later test. Every instant comes from the
-/// host's clock and every span from its options; the clock only moves forward, by whole seconds unless
-/// a case says otherwise.
+/// <c>AuthenticationStateChanged</c>. Every run is captured right after its set and ends before its test
+/// does, so none reaches a later one. Every instant comes from the host's clock and every span from the
+/// provider's options; the clock only moves forward, by whole seconds unless a case says otherwise.
 /// </remarks>
 [Collection(DatabaseCollection.Name)]
 public sealed class CircuitSessionRevalidationTests : IAsyncLifetime
@@ -977,7 +977,8 @@ public sealed class CircuitSessionRevalidationTests : IAsyncLifetime
 
         // The log fails with the store, so the check throws while it records the store's failure, and
         // the run cannot record its own either. The subscriber fails on the sign-out as well.
-        using var loggers = LoggerFactory.Create(logging => logging.AddProvider(new FailingLog()));
+        var log = new FailingLog();
+        using var loggers = LoggerFactory.Create(logging => logging.AddProvider(log));
         using var provider = CreateProvider(_host.Options, loggers);
         provider.AuthenticationStateChanged += state =>
         {
@@ -1001,6 +1002,10 @@ public sealed class CircuitSessionRevalidationTests : IAsyncLifetime
         run.IsCompletedSuccessfully.ShouldBeTrue("The run did not end within the bound, or it faulted.");
         raised.Select(IsAnonymous).ShouldBe([false, true]);
         _host.Reader.For(userId).CallCount.ShouldBe(1);
+
+        // The check threw at its record of the store's failure (3002), so no verdict came; a verdict's
+        // sign-out would have tried to log 3202. The 3201s are the subscriber's failure and the check's.
+        log.Refused.ShouldBe([StoreFailedEventId, StateFailedEventId, StateFailedEventId]);
     }
 
     [Fact]
@@ -2050,9 +2055,16 @@ public sealed class CircuitSessionRevalidationTests : IAsyncLifetime
     /// <summary>A state a subscriber was given, with what it saw when it was given it.</summary>
     private sealed record Observed(Task<AuthenticationState> State, bool LockHeld, int ThreadId);
 
-    /// <summary>A log that cannot be written, as a full disk or a full event log makes one.</summary>
+    /// <summary>
+    /// A log that cannot be written, as a full disk or a full event log makes one. It keeps the event ids
+    /// of the records that it refused, in their order.
+    /// </summary>
     private sealed class FailingLog : ILoggerProvider, ILogger
     {
+        private readonly ConcurrentQueue<int> _refused = new();
+
+        public IEnumerable<int> Refused => _refused;
+
         public ILogger CreateLogger(string categoryName) => this;
 
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
@@ -2065,7 +2077,11 @@ public sealed class CircuitSessionRevalidationTests : IAsyncLifetime
             TState state,
             Exception? exception,
             Func<TState, Exception?, string> formatter)
-            => throw new IOException("The log is full.");
+        {
+            _refused.Enqueue(eventId.Id);
+
+            throw new IOException("The log is full.");
+        }
 
         public void Dispose()
         {
