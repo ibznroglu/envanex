@@ -59,8 +59,12 @@ in the README. That branch is never merged.
 | — | `chore(agents)` — enforce the agent pipeline's rules and tier models by risk | done (#15, #17) |
 | — | `fix(infra)` — patch vulnerable System.Security.Cryptography.Pkcs and Xml packages | done (#16) |
 | — | `fix(domain)` — bound the persisted numeric fields and reject a negative list price | done (#19) |
-| 7a | `feat(auth)` — cookie and circuit session revalidation, the demo account's lifecycle | |
-| 7b | `feat(web)` — design tokens and Radzen theme, login card, app shell, product grid | |
+| 7a | `feat(auth)` — cookie and circuit session revalidation, the demo account's lifecycle | done (#20) |
+| 7b1 | `feat(web)` — the app's own look: design tokens, login card, app shell, Turkish pages | |
+| 7b2 | `feat(web)` — product grid: first interactive component, per-call authorization, Radzen theme, browser and live circuit tests | |
+| 7b3 | `feat(db)` — Turkish seed catalogue, collation, indexes, datasource gaps | |
+| 7b4 | `feat(web)` — a page for every status, ProblemDetails for every API error | |
+| 7b5 | `feat(web)` — one-click demo, content security policy, README, empty shell projects | |
 | 7c | `feat(deploy)` — forwarded headers, limiter, key ring, **first deploy** | |
 
 Roadmap numbers and GitHub PR numbers are not the same. The status cell of a completed row
@@ -73,16 +77,24 @@ account's mechanism shipped in 6b, off by default; PR 7 turns it on publicly. Th
 the known-gaps table must close first: the demo account's lifecycle, cookie-session revalidation,
 and the login rate-limit partition key behind the reverse proxy. The runtime verification row
 for #16 in the same table must also close before the first deploy.
-PR 7 ships as three pull requests, 7a, 7b and 7c, in that order. 7a comes first and has no design
-phase: cookie and circuit sessions must be revalidated before any data sits behind the cookie
-(ADR 0008) and before any circuit runs on `main`, and none of that work depends on the visual
-design, which was decided on 2026-11-07. 7b starts with the design phase, because the UI must meet
-a senior-frontend bar rather than the Blazor template's: design tokens and a Radzen theme built
-from them, a login card with every state, an app shell without the template's leftovers, a
-responsive layout down to mobile widths, keyboard and screen-reader access to WCAG 2.2 AA, and
-Playwright checks for the sign-in flow. 7c carries the first deploy, and everything after 7c
-ships continuously. Known gaps that name PR 7 without a slice close in 7b or 7c; 7a closes only
-the rows that name it.
+PR 7 ships in three slices, 7a, 7b and 7c, in that order. 7a came first and had no design phase:
+cookie and circuit sessions must be revalidated before any data sits behind the cookie (ADR 0008)
+and before any circuit runs on `main`, and none of that work depended on the visual design, which
+was decided on 2026-11-07.
+
+7b must meet a senior-frontend bar rather than the Blazor template's. It ships as five small pull
+requests, so that each one shows something and can be reviewed in a sitting. 7b1 brings the look:
+design tokens, a login card with its states, an app shell without the template's leftovers, a
+responsive layout down to mobile widths, and keyboard and screen-reader access to WCAG 2.2 AA. 7b2
+brings the first interactive page, the product grid, on a Radzen theme built from the same tokens,
+together with a browser test project that covers the sign-in flow and the live circuit tests named
+in the known-gaps table. 7b3 brings the data behind the grid, 7b4 the pages and API answers for
+errors, and 7b5 what a visitor meets first: the one-click demo, a content security policy and the
+README.
+
+7c carries the first deploy, and everything after 7c ships continuously. Known gaps that name PR 7
+without a slice close in 7b or 7c. A gap that names 7b closes in the part that brings its subject.
+7a closes only the rows that name it.
 
 ### Stock core
 
@@ -211,10 +223,10 @@ Tracked deliberately rather than hidden. Each one names where it closes: a PR, o
 | The shared demo account could be locked out by anyone: five wrong passwords locked it for 15 minutes, across any number of client addresses. Its password is public, so lockout protects nothing on it (pending the password decision, OQ-1 of the PR 7a plan). Closed in PR 7a: lockout is off for the marked demo account, and a wrong password on a lockout-disabled account no longer logs EventId 1002 | PR 7a — closed |
 | Every host start needs a reachable, migrated identity database, because the roles are seeded at boot. There is no `EnableRetryOnFailure`, so a slow first connection (an auto-paused Azure SQL free-tier database) fails the whole host. The boot-time queries project every mapped column, so a future Identity migration must be applied before the build that expects it boots | PR 7c, with the first deploy |
 | The demo account's lifecycle is not safe against two hosts starting at once, whether they create the account, correct it or delete it. The loser fails its boot and the next boot converges; two enabled boots with different `Demo:Email` values can both succeed, and two marked accounts then exist until the next boot. An App Service overlapped restart or slot swap can briefly run two processes even on one instance. Accepted while production is a single instance | PR 7c, with the restart model |
-| The integration suite's duration against the 60 s decision line in ADR 0007. **Measured on 2026-10-23 at `56fd6d4`:** three runs of `dotnet test` at the repository root, in Debug, gave `1 m 2 s`, `55 s` and `52 s` on the `Envanex.IntegrationTests.dll` summary line: a median of 55 s, the same metric as the earlier records. The raw output is in the measurement turn of Claude Code session `3e1d4467-7a9c-42b7-b757-526d3617ea84`. **The condition this row set is only partly met:** the SQL Server container's start-up was not separated out. No timestamped Testcontainers log lines were observed in these three runs, so their output gives no start-up time. No change is made while the median is below the line. **Follow-up:** when a `/gate` record shows the integration suite at `1 m` or more, repeat the three-run median. If the median is 60 s or more, measure the container's start-up directly, in a step approved separately. Then decide between fewer `ResetIdentityAsync` calls (the first suspect, weakens nothing), fewer `ConcurrencyIterations`, parallel test collections (which break `DatabaseCollection`'s serialisation), or a higher line (which revises ADR 0007). | when a `/gate` record reaches `1 m`; the start-up separation stays open until then |
+| The integration suite's duration against the 60 s decision line in ADR 0007. **Measured on 2026-10-23 at `56fd6d4`:** three runs of `dotnet test` at the repository root, in Debug, gave `1 m 2 s`, `55 s` and `52 s` on the `Envanex.IntegrationTests.dll` summary line: a median of 55 s, the same metric as the earlier records. The raw output is in the measurement turn of Claude Code session `3e1d4467-7a9c-42b7-b757-526d3617ea84`. **The condition this row set is only partly met:** the SQL Server container's start-up was not separated out. No timestamped Testcontainers log lines were observed in these three runs, so their output gives no start-up time. No change is made while the median is below the line. **Measured again on 2026-12-24 at `45a7def`,** the last commit of PR 7a, in the same way and after that PR's session tests: `1 m 28 s`, `1 m 27 s` and `1 m 26 s`, a median of 87 s. The line is crossed, so the follow-up is due. It comes before PR 8, the next one that adds many database tests; until then no test is dropped or weakened for speed. **Follow-up:** when a `/gate` record shows the integration suite at `1 m` or more, repeat the three-run median. If the median is 60 s or more, measure the container's start-up directly, in a step approved separately. Then decide between fewer `ResetIdentityAsync` calls (the first suspect, weakens nothing), fewer `ConcurrencyIterations`, parallel test collections (which break `DatabaseCollection`'s serialisation), or a higher line (which revises ADR 0007). | before PR 8 — due since PR 7a |
 | PR 7's "deploy on merge to `main`" has no recorded method: there is no Dockerfile, `docker-compose.yml` starts only SQL Server, and the tests use Testcontainers | PR 7's research — App Service publish profile, GitHub Actions, or a container |
 | The cryptography fix in #16 changed package references only. It recorded that Web's build output and `deps.json` contain neither the `System.Security.Cryptography.Pkcs` nor the `System.Security.Cryptography.Xml` DLL, so both are expected to come from the shared `Microsoft.AspNetCore.App` framework, which the package fix does not change. Which copy actually loads at run time, and whether the cryptography APIs run at all, was not observed. Establish which cryptography assemblies Web actually loads and, if the shared runtime supplies them, verify that the deployed runtime is patched for the advisories #16 addresses | PR 7c — before the first deploy |
-| The UI is still the Blazor template's: a full-width Bootstrap login form, the "About" link in the top bar, and an https-redirect warning on the http profile. PR 7 must meet a senior-frontend bar; its design phase opens PR 7b, as described under PR 7 above | PR 7b — design phase first |
+| Until PR 7b1 merges, the UI is the Blazor template's: a full-width Bootstrap login form, the "About" link in the top bar and English texts. PR 7b1 replaces them, as described under PR 7 above. It leaves one thing open: the https-redirect warning on the http profile | PR 7b1 — the pages; PR 7c — the warning, with HTTPS and the forwarded headers |
 | Nothing enforces endpoint policy coverage. The fallback policy is only an authentication floor (ADR 0008), so a mutating endpoint without `CanWrite` admits a signed-in `Viewer` and nothing catches the omission. An endpoint-metadata test should enumerate every `/api/*` endpoint and fail when a mutating endpoint lacks `CanWrite` or a read endpoint lacks `CanRead`, apart from the named exemptions | before PR 8 adds write endpoints |
 | No test proves that the REST login and the form login share one rate-limit bucket. Both name the same policy constant and partition key, so it holds by construction, but a page given its own policy with identical limits would pass every current test. Write it as a mixed case: one `POST /api/auth/login`, one form POST, then a third request that expects 429 | before PR 8, with the policy-coverage test and after the 60 s decision |
 | Hook tests are not run in CI. `node --test .claude/hooks/tests/*.test.js` runs only locally and through `gate.sh` (the `/gate` skill and the tester). `normalizePath` is pure string logic, so a step on the `ubuntu-latest` CI job can be added without a rewrite | not scheduled — recorded |
