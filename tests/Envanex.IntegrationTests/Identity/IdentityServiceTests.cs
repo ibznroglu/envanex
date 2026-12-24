@@ -3,7 +3,9 @@ using Envanex.Application.Authentication;
 using Envanex.Application.Authentication.Models;
 using Envanex.Domain.Common;
 using Envanex.Infrastructure;
+using Envanex.Infrastructure.Identity;
 using Envanex.IntegrationTests.Fixtures;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -23,6 +25,9 @@ public sealed class IdentityServiceTests : IAsyncLifetime
     private const string Email = "identity-service@envanex.test";
     private const string CorrectPassword = "CorrectHorse1Battery";
     private const string WrongPassword = "WrongHorse9Battery";
+
+    /// <summary><c>IdentityService.LogLockedOut</c>: the account locked out after the threshold.</summary>
+    private const int LockedOutEventId = 1002;
 
     // Deliberately a fixed instant in the past: Identity reads the system clock when it stamps a
     // lockout, so LockoutEnd is always ahead of this one and the step-5 log condition is stable.
@@ -201,6 +206,47 @@ public sealed class IdentityServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ValidateCredentialsAsync_FiveWrongPasswordsOnALockoutDisabledUser_ShouldNotLogLockedOut()
+    {
+        await DisableLockoutAsync();
+
+        for (var attempt = 1; attempt <= 5; attempt++)
+        {
+            (await ValidateAsync(Email, WrongPassword)).Error.ShouldBe(AuthErrors.InvalidCredentials);
+        }
+
+        // Control: Identity stamps LockoutEnd at the threshold whether or not lockout is enabled,
+        // so the log condition's LockoutEnd half holds and only its LockoutEnabled half can keep it
+        // quiet. Stamped on the system clock, which is ahead of the fake one.
+        var lockoutEnd = await IdentitySeeder.GetLockoutEndAsync(_provider, Email);
+        lockoutEnd.ShouldNotBeNull("Control: the fifth failure did not stamp LockoutEnd, so this case proves nothing.");
+        lockoutEnd.Value.ShouldBeGreaterThan(FakeNow);
+
+        CapturedLogs.ShouldNotContain(
+            record => record.EventId.Id == LockedOutEventId,
+            "EventId 1002 claimed a lockout that IsLockedOutAsync denies on a lockout-disabled user.");
+    }
+
+    [Fact]
+    public async Task ValidateCredentialsAsync_AfterFiveWrongPasswordsOnALockoutDisabledUser_ShouldAcceptTheRightPassword()
+    {
+        await DisableLockoutAsync();
+
+        for (var attempt = 1; attempt <= 5; attempt++)
+        {
+            (await ValidateAsync(Email, WrongPassword)).Error.ShouldBe(AuthErrors.InvalidCredentials);
+        }
+
+        (await IdentitySeeder.GetLockoutEndAsync(_provider, Email))
+            .ShouldNotBeNull("Control: the fifth failure did not stamp LockoutEnd, so this case proves nothing.");
+
+        var result = await ValidateAsync(Email, CorrectPassword);
+
+        result.IsSuccess.ShouldBeTrue($"The right password was refused after five failures: {result.Error.Code}");
+        result.Value.Id.ShouldBe(_userId);
+    }
+
+    [Fact]
     public async Task ValidateCredentialsAsync_NullEmail_ShouldThrowArgumentNullException()
     {
         using var scope = _provider.CreateScope();
@@ -216,6 +262,15 @@ public sealed class IdentityServiceTests : IAsyncLifetime
         var service = scope.ServiceProvider.GetRequiredService<IIdentityService>();
 
         await Should.ThrowAsync<ArgumentNullException>(() => service.ValidateCredentialsAsync(Email, null!));
+    }
+
+    private async Task DisableLockoutAsync()
+    {
+        using var scope = _provider.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<EnvanexUser>>();
+        var user = (await userManager.FindByIdAsync(_userId.ToString())).ShouldNotBeNull();
+
+        (await userManager.SetLockoutEnabledAsync(user, false)).Succeeded.ShouldBeTrue();
     }
 
     private async Task<Result<AuthenticatedUser>> ValidateAsync(string email, string password)
@@ -266,7 +321,7 @@ public sealed class IdentityServiceTests : IAsyncLifetime
         }
     }
 
-    private sealed record LogRecord(string Category, LogLevel Level, string Message);
+    private sealed record LogRecord(string Category, LogLevel Level, EventId EventId, string Message);
 
     private sealed class CapturingLoggerProvider : ILoggerProvider
     {
@@ -312,7 +367,7 @@ public sealed class IdentityServiceTests : IAsyncLifetime
             {
                 ArgumentNullException.ThrowIfNull(formatter);
 
-                _provider.Add(new LogRecord(_category, logLevel, formatter(state, exception)));
+                _provider.Add(new LogRecord(_category, logLevel, eventId, formatter(state, exception)));
             }
         }
     }

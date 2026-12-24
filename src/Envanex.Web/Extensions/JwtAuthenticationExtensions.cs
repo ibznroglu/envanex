@@ -3,6 +3,7 @@ using Envanex.Application.Authentication;
 using Envanex.Web.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
@@ -38,6 +39,15 @@ public static class JwtAuthenticationExtensions
         var cookieSecurePolicy = CookieSecurePolicyResolver.Resolve(
             configuration[CookieSecurePolicyResolver.SettingKey]);
 
+        // Bound once and guarded here, for the same reason. The instance the guard checked is the
+        // one IOptions<EnvanexSessionOptions> serves, so no second binding can disagree with it.
+        var sessionOptions = configuration.GetSection(EnvanexSessionOptions.SectionName).Get<EnvanexSessionOptions>()
+            ?? new EnvanexSessionOptions();
+        EnvanexSessionOptionsGuard.ThrowIfInvalid(sessionOptions);
+        services.AddSingleton(Options.Create(sessionOptions));
+        services.AddSingleton<SessionVerdictService>();
+        services.AddSingleton<SessionCookieValidator>();
+
         services.AddAuthentication(authentication =>
             {
                 // Every default names the selector, so nothing authenticates, challenges or forbids
@@ -67,6 +77,17 @@ public static class JwtAuthenticationExtensions
             {
                 cookie.LoginPath = "/login";
                 cookie.ReturnUrlParameter = CookieAuthenticationDefaults.ReturnUrlParameter;
+
+                // Sliding, from the instance the guard checked: every renewal sets ExpiresUtc to
+                // now + IdleTimeout, and every request at least RevalidationInterval after the last
+                // renewal is due and renews, so an unused cookie expires between IdleTimeout -
+                // RevalidationInterval and IdleTimeout after its last request. The absolute lifetime
+                // rides on the session's StartedAt instead.
+                //
+                // No TimeProvider is set here: the scheme's options take the one registered in the
+                // container, so the cookie's expiry and renewal read the same clock as the session
+                // check.
+                cookie.ExpireTimeSpan = sessionOptions.IdleTimeout;
                 cookie.SlidingExpiration = true;
 
                 cookie.Cookie.HttpOnly = true;

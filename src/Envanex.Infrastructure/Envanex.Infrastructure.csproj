@@ -13,16 +13,22 @@
     </PackageReference>
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
-    <!-- Security override only: no Infrastructure code uses Pkcs. The chain is EF Core SqlServer
-         10.0.11 -> Microsoft.Data.SqlClient 6.1.6 -> System.Security.Cryptography.Pkcs 9.0.11,
-         affected by GHSA-846f-f764-76mx and GHSA-2fmv-rv2c-59x7. It is a direct reference because
-         the central PackageVersion alone does not reach a transitive dependency. Remove it, together
-         with its PackageVersion, once EF Core SqlServer brings a patched Pkcs on its own. -->
-    <PackageReference Include="System.Security.Cryptography.Pkcs" />
+    <!-- Security override only. The chain is Microsoft.IdentityModel.Tokens 8.19.2 ->
+         Microsoft.Bcl.Cryptography 10.0.2, affected by GHSA-jhxf-6qff-p2jg; Tokens arrives
+         through Microsoft.Data.SqlClient and Microsoft.IdentityModel.JsonWebTokens. It is a direct
+         reference because the central PackageVersion alone does not reach a transitive dependency,
+         and it sits here because Envanex.Web, Envanex.Worker and Envanex.IntegrationTests all
+         reach this project. Remove it, together with its PackageVersion, once
+         Microsoft.IdentityModel.Tokens brings a patched Microsoft.Bcl.Cryptography on its own. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <!-- Signing lives here, so the JWT handler is referenced here and never by Application. -->
     <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" />
     <!-- services.Configure<JwtOptions>(section) and section.Get<JwtOptions>() are declared by
-         these two. Both already arrive transitively through EF Core, so the references are
+         these two. Both already arrive transitively, including through
+         Microsoft.AspNetCore.Identity.EntityFrameworkCore -> Microsoft.Extensions.Identity.Stores ->
+         Microsoft.Extensions.Identity.Core -> Microsoft.Extensions.Diagnostics, and
+         Microsoft.Extensions.Configuration.Binder also arrives through the direct
+         Microsoft.Extensions.Options.ConfigurationExtensions reference, so the references are
          belt and braces at the same version: no NU1605, and the build no longer depends on
          another package's dependency graph continuing to carry them. -->
     <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />

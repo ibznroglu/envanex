@@ -8,7 +8,8 @@ namespace Envanex.Web.Extensions;
 public static class IdentitySeedingExtensions
 {
     /// <summary>
-    /// Seeds the roles and, when <c>Demo:Enabled</c> is true, the read-only demo account.
+    /// Seeds the roles, then brings the read-only demo account to what <c>Demo:Enabled</c> asks for:
+    /// present when it is true, deleted when it is false. See <see cref="DemoAccountSeeder"/>.
     /// </summary>
     /// <exception cref="InvalidOperationException">
     /// Seeding failed. Thrown rather than logged so the host fails at boot: a host that comes up

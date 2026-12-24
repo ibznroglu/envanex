@@ -47,6 +47,12 @@ public sealed class SqlServerFixture : IAsyncLifetime
     /// </summary>
     private readonly Dictionary<string, CachedToken> _tokenCache = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// The shared session host, created on first use. Not locked, for the same reason as the token
+    /// cache: every class that reads it belongs to <see cref="DatabaseCollection"/>.
+    /// </summary>
+    private SessionTestHost? _sessionHost;
+
     public string ConnectionString => _container.GetConnectionString();
 
     public EnvanexWebApplicationFactory WebApplicationFactory { get; private set; } = null!;
@@ -225,8 +231,21 @@ public sealed class SqlServerFixture : IAsyncLifetime
         WebApplicationFactory = new EnvanexWebApplicationFactory(ConnectionString);
     }
 
+    /// <summary>
+    /// The shared session host, created and booted on first use. Classes that use it follow the
+    /// rules in <see cref="SessionTestHost"/>'s remarks.
+    /// </summary>
+    internal async Task<SessionTestHost> GetSessionHostAsync()
+        => _sessionHost ??= await SessionTestHost.StartAsync(ConnectionString);
+
     public async Task DisposeAsync()
     {
+        // Before the container: the host's requests and holds need the database to end.
+        if (_sessionHost is not null)
+        {
+            await _sessionHost.DisposeAsync();
+        }
+
         if (WebApplicationFactory is not null)
         {
             await WebApplicationFactory.DisposeAsync();

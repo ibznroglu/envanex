@@ -96,6 +96,31 @@ public sealed class RefreshTokenServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task IssueAsync_ForAUserThatNoLongerExists_ShouldReturnInvalidCredentialsAndTrackNothing()
+    {
+        await DeleteUserAsync();
+
+        using var scope = _provider.CreateScope();
+
+        // Resolved before the service so that the assertion reads the very context the service is
+        // handed: both are scoped, so the scope decides.
+        var context = scope.ServiceProvider.GetRequiredService<EnvanexIdentityDbContext>();
+        var service = scope.ServiceProvider.GetRequiredService<IRefreshTokenService>();
+
+        var result = await service.IssueAsync(_userId);
+
+        result.IsFailure.ShouldBeTrue("A refresh token was issued to a user that no longer exists.");
+        result.Error.ShouldBeSameAs(AuthErrors.InvalidCredentials);
+
+        // The failed insert must not stay Added: this context is the one UserManager shares in a
+        // request, and a later save would send it again.
+        context.ChangeTracker.Entries().ShouldBeEmpty("The failed issue left entities tracked in the request's context.");
+
+        await using var verification = _fixture.CreateIdentityDbContext();
+        (await verification.RefreshTokens.CountAsync(token => token.UserId == _userId)).ShouldBe(0);
+    }
+
+    [Fact]
     public async Task RotateAsync_ValidToken_ShouldReturnADifferentTokenString()
     {
         var issued = await IssueAsync();
@@ -222,6 +247,16 @@ public sealed class RefreshTokenServiceTests : IAsyncLifetime
 
         result.Succeeded.ShouldBeTrue(
             $"Failed to add the user to '{role}': {string.Join(", ", result.Errors.Select(error => error.Code))}");
+    }
+
+    private async Task DeleteUserAsync()
+    {
+        using var scope = _provider.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<EnvanexUser>>();
+
+        var user = (await userManager.FindByIdAsync(_userId.ToString())).ShouldNotBeNull();
+
+        (await userManager.DeleteAsync(user)).Succeeded.ShouldBeTrue("Control: the user must be deleted first.");
     }
 
     [Fact]

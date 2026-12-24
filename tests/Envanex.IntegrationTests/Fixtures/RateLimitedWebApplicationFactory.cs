@@ -47,5 +47,8 @@ public sealed class RateLimitedWebApplicationFactory : WebApplicationFactory<Pro
         // Pinned rather than left to appsettings.json. A developer who enabled the demo locally
         // must not change what the suite does.
         builder.UseSetting("Demo:Enabled", "false");
+
+        // The session times, pinned for the same reason.
+        SessionSettingPins.Apply(builder);
     }
 }

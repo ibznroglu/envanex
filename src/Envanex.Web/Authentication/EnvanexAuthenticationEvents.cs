@@ -8,12 +8,18 @@ using Microsoft.AspNetCore.Mvc;
 namespace Envanex.Web.Authentication;
 
 /// <summary>
-/// The authentication events whose job is to make every rejection carry a body.
+/// The authentication events: the cookie's per-request session check, and every rejection
+/// carrying a body.
 /// </summary>
 /// <remarks>
+/// The session check is <see cref="SessionCookieValidator"/>, raised as the cookie scheme's
+/// <c>OnValidatePrincipal</c> once per authentication pass whose auth cookie the handler reads as
+/// an unexpired ticket; an expired cookie never reaches it.
+/// <para>
 /// A bodiless 4xx is exactly what <c>UseStatusCodePagesWithReExecute("/not-found")</c> re-executes,
 /// and the re-executed request can then overwrite the original status with one of its own. Writing
 /// a body starts the response, and a started response is never re-executed.
+/// </para>
 /// </remarks>
 internal static class EnvanexAuthenticationEvents
 {
@@ -44,11 +50,13 @@ internal static class EnvanexAuthenticationEvents
     /// <remarks>
     /// <c>OnRedirectToLogin</c> keeps the framework's 302: that is the right answer on a page, and
     /// the scheme selector never lets the cookie scheme see an <c>/api/*</c> path, where it would
-    /// be the wrong one.
+    /// be the wrong one. A cookie the session check rejects therefore ends in that same 302 on a
+    /// page.
     /// </remarks>
     public static CookieAuthenticationEvents Cookie => new()
     {
         OnRedirectToAccessDenied = WriteCookieForbiddenAsync,
+        OnValidatePrincipal = ValidateCookiePrincipalAsync,
     };
 
     /// <summary>
@@ -69,6 +77,11 @@ internal static class EnvanexAuthenticationEvents
         OnChallenge = WriteBearerChallengeAsync,
         OnForbidden = WriteBearerForbiddenAsync,
     };
+
+    // Resolved per request rather than captured: the events are built in the scheme's options
+    // callback, which has no service provider to take the validator from.
+    private static Task ValidateCookiePrincipalAsync(CookieValidatePrincipalContext context)
+        => context.HttpContext.RequestServices.GetRequiredService<SessionCookieValidator>().ValidatePrincipalAsync(context);
 
     private static Task WriteCookieForbiddenAsync(RedirectContext<CookieAuthenticationOptions> context)
     {

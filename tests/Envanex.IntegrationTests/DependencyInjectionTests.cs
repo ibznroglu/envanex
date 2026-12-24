@@ -71,6 +71,7 @@ public sealed class DependencyInjectionTests
         sp.GetRequiredService<IUnitOfMeasureReadRepository>().ShouldNotBeNull();
         sp.GetRequiredService<IUnitOfWork>().ShouldNotBeNull();
         sp.GetRequiredService<IIdentityService>().ShouldNotBeNull();
+        sp.GetRequiredService<ISessionStateReader>().ShouldNotBeNull();
         sp.GetRequiredService<IRefreshTokenService>().ShouldNotBeNull();
         sp.GetRequiredService<IAccessTokenIssuer>().ShouldNotBeNull();
         sp.GetRequiredService<ICommandHandler<CreateProductCommand, Guid>>().ShouldNotBeNull();

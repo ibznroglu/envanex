@@ -60,7 +60,24 @@ internal sealed partial class RefreshTokenService : IRefreshTokenService
             AbsoluteWindow);
 
         _context.RefreshTokens.Add(root);
-        await _context.SaveChangesAsync(ct);
+
+        try
+        {
+            await _context.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException exception) when (IsMissingUser(exception))
+        {
+            // The user was deleted after the credential check passed, for example by a boot that
+            // disabled the demo while this process still served. The failed insert is left Added,
+            // and this context is the scoped one UserManager also uses, so it is dropped exactly as
+            // in RotateAsync.
+            _context.ChangeTracker.Clear();
+
+            LogIssueFoundNoUser(userId);
+
+            // The answer the credential check would have given a moment later.
+            return Result.Failure<IssuedRefreshToken>(AuthErrors.InvalidCredentials);
+        }
 
         // The plaintext leaves this method and is never written anywhere: the caller returns it to
         // the client, and the only durable trace of it is the hash just saved.
@@ -322,6 +339,14 @@ internal sealed partial class RefreshTokenService : IRefreshTokenService
         => exception is DbUpdateConcurrencyException
             || exception is DbUpdateException { InnerException: SqlException { Number: 2601 or 2627 } };
 
+    /// <summary>
+    /// A 547 on the insert of a root token: the table's one foreign key, to
+    /// <c>auth.AspNetUsers</c>, no longer resolves, so the user no longer exists. The table has no
+    /// check constraint, so nothing else raises 547 here.
+    /// </summary>
+    private static bool IsMissingUser(DbUpdateException exception)
+        => exception.InnerException is SqlException { Number: 547 };
+
     [LoggerMessage(
         EventId = 2001,
         Level = LogLevel.Warning,
@@ -339,4 +364,11 @@ internal sealed partial class RefreshTokenService : IRefreshTokenService
         Level = LogLevel.Error,
         Message = "Failed to revoke refresh token family {FamilyId} after {Attempts} attempts")]
     private partial void LogFamilyRevocationExhausted(Guid familyId, int attempts);
+
+    // The user id only, never the email address: the caller supplied that as a credential.
+    [LoggerMessage(
+        EventId = 2004,
+        Level = LogLevel.Information,
+        Message = "No refresh token issued: user {UserId} no longer exists")]
+    private partial void LogIssueFoundNoUser(Guid userId);
 }

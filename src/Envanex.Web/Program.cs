@@ -49,8 +49,8 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy(EnvanexPolicies.CanWrite, policy => policy.RequireRole(EnvanexRoles.Administrator));
 });
 
-// The Blazor side of authentication. The provider replaces the framework's plain
-// ServerAuthenticationStateProvider, which never re-reads the user once a circuit is open.
+// The Blazor side of authentication. The provider is the one write point for the circuit's and static
+// rendering's authentication state; both reach it by a cast, so it is registered under this type only.
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddScoped<AuthenticationStateProvider, RevalidatingIdentityAuthenticationStateProvider>();
 builder.Services.AddScoped<CookieSignInService>();
@@ -212,8 +212,8 @@ app.MapRazorComponents<App>()
         }
     });
 
-// Between Build() and Run(): the roles always, the demo account when Demo:Enabled is true. A
-// failure here throws, so a misconfigured host never starts serving.
+// Between Build() and Run(): the roles, then the demo account, there when Demo:Enabled is true and
+// deleted when it is false. A failure here throws, so a misconfigured host never starts serving.
 await app.SeedIdentityAsync();
 
 app.Run();
