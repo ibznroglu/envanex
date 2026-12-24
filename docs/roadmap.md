@@ -64,7 +64,7 @@ in the README. That branch is never merged.
 | 7b2 | `feat(web)` — product grid: first interactive component, per-call authorization, Radzen theme, browser and live circuit tests | |
 | 7b3 | `feat(db)` — Turkish seed catalogue, collation, indexes, datasource gaps | |
 | 7b4 | `feat(web)` — a page for every status, ProblemDetails for every API error | |
-| 7b5 | `feat(web)` — one-click demo, content security policy, README, empty shell projects | |
+| 7b5 | `feat(web)` — one-click demo and its notice, content security policy, README, empty shell projects | |
 | 7c | `feat(deploy)` — forwarded headers, limiter, key ring, **first deploy** | |
 
 Roadmap numbers and GitHub PR numbers are not the same. The status cell of a completed row
@@ -84,17 +84,19 @@ was decided on 2026-11-07.
 
 7b must meet a senior-frontend bar rather than the Blazor template's. It ships as five small pull
 requests, so that each one shows something and can be reviewed in a sitting. 7b1 brings the look:
-design tokens, a login card with its states, an app shell without the template's leftovers, a
-responsive layout down to mobile widths, and keyboard and screen-reader access to WCAG 2.2 AA. 7b2
-brings the first interactive page, the product grid, on a Radzen theme built from the same tokens,
-together with a browser test project that covers the sign-in flow and the live circuit tests named
-in the known-gaps table. 7b3 brings the data behind the grid, 7b4 the pages and API answers for
-errors, and 7b5 what a visitor meets first: the one-click demo, a content security policy and the
-README.
+design tokens, a login card, an app shell without the template's leftovers, a responsive layout down
+to mobile widths, and pages built for the keyboard and the screen reader, with WCAG 2.2 AA as the
+target. The card's remaining states come with the parts that cause them. 7b2 brings the first
+interactive page, the product grid, on a Radzen theme built from the same tokens, together with a
+browser test project. That project covers the sign-in flow, the live circuit tests named in the
+known-gaps table, and the checks of 7b1's pages that need a browser. 7b3 brings the data behind the
+grid, 7b4 the pages and API answers for errors, and 7b5 what a visitor meets first: the one-click
+demo with its notice, a content security policy and the README.
 
-7c carries the first deploy, and everything after 7c ships continuously. Known gaps that name PR 7
-without a slice close in 7b or 7c. A gap that names 7b closes in the part that brings its subject.
-7a closes only the rows that name it.
+7c carries the first deploy, with the hosting measurement that the visual decisions of 2026-11-07
+left to planning, and everything after 7c ships continuously. Known gaps that name PR 7 without a
+slice close in 7b or 7c. A gap that names 7b closes in the part that brings its subject. 7a closes
+only the rows that name it.
 
 ### Stock core
 
@@ -204,8 +206,8 @@ Tracked deliberately rather than hidden. Each one names where it closes: a PR, o
 | UnitOfMeasure lookup list is unbounded and unordered | PR 7, when seed data makes it visible |
 | No index supports datasource sorting on Name, UnitOfMeasureName, ListPriceAmount or IsActive, nor the composite ORDER BY <field>, Code the tiebreaker produces | PR 7, with realistic seed data |
 | Datasource cannot sort or filter on ListPriceCurrency or ReorderPoint; value converters block translation | PR 7 |
-| Datasource allowlist expects PascalCase selectors while JSON responses serialize camelCase; a real grid sending `code` would get 400 on every sort and filter | PR 7, before the grid is wired |
-| `DataSourceGuard` can throw on a sort entry with no selector (`sort=[{"desc":true}]`), producing 500 where the guard intends 400 | PR 7 |
+| Datasource allowlist expects PascalCase selectors while JSON responses serialize camelCase; a real grid sending `code` would get 400 on every sort and filter | PR 7b3, or PR 7b2 if its grid reads through this datasource |
+| `DataSourceGuard` can throw on a sort entry with no selector (`sort=[{"desc":true}]`), producing 500 where the guard intends 400 | PR 7b3, or PR 7b2 with the row above |
 | Grouped paging stability is untested; the group theory never combines with skip/take | PR 7 |
 | `DataSourceGuard` has no unit tests; its constructor invariant is unprotected | PR 7 |
 | `.gitattributes` declares `* text=auto eol=lf` and CLAUDE.md forbids committing CRLF. **Observed state:** the index is LF. At `98b90c5`, `git ls-files --eol` shows 408 files as `i/lf`; the other 30 are binary or contain no line ending (29 `i/none`, 1 `i/-text`). `git grep -l -I -P '\r'` finds no file there, nor at `f62c4e1`, `f6df221`, `2e8497a` or `4f0fa30`. **Remaining gap — enforcement:** `.github/workflows/ci.yml` runs restore, `dotnet format --no-restore --verify-no-changes`, build and test, and no step checks line endings directly. That shows only the absence of a dedicated check; whether the existing enforcement — `.gitattributes` normalization and the format step — stops a CRLF file is not established. The repository's records disagree on whether `dotnet format --verify-no-changes` rejects CRLF: PR 6a recorded that it passes on CRLF files, while `.gitattributes:1-3`, journal 0001 and the 2026-08-30 solution-scaffolding plan record that CRLF makes it fail, and `.editorconfig` sets `end_of_line = lf`. None of these historical claims has been re-verified. Pre-existing and repo-wide; not introduced by PR 6a | its own chore — settle whether the existing enforcement stops CRLF, and add a dedicated CI check if it does not |
@@ -223,7 +225,7 @@ Tracked deliberately rather than hidden. Each one names where it closes: a PR, o
 | The shared demo account could be locked out by anyone: five wrong passwords locked it for 15 minutes, across any number of client addresses. Its password is public, so lockout protects nothing on it (pending the password decision, OQ-1 of the PR 7a plan). Closed in PR 7a: lockout is off for the marked demo account, and a wrong password on a lockout-disabled account no longer logs EventId 1002 | PR 7a — closed |
 | Every host start needs a reachable, migrated identity database, because the roles are seeded at boot. There is no `EnableRetryOnFailure`, so a slow first connection (an auto-paused Azure SQL free-tier database) fails the whole host. The boot-time queries project every mapped column, so a future Identity migration must be applied before the build that expects it boots | PR 7c, with the first deploy |
 | The demo account's lifecycle is not safe against two hosts starting at once, whether they create the account, correct it or delete it. The loser fails its boot and the next boot converges; two enabled boots with different `Demo:Email` values can both succeed, and two marked accounts then exist until the next boot. An App Service overlapped restart or slot swap can briefly run two processes even on one instance. Accepted while production is a single instance | PR 7c, with the restart model |
-| The integration suite's duration against the 60 s decision line in ADR 0007. **Measured on 2026-10-23 at `56fd6d4`:** three runs of `dotnet test` at the repository root, in Debug, gave `1 m 2 s`, `55 s` and `52 s` on the `Envanex.IntegrationTests.dll` summary line: a median of 55 s, the same metric as the earlier records. The raw output is in the measurement turn of Claude Code session `3e1d4467-7a9c-42b7-b757-526d3617ea84`. **The condition this row set is only partly met:** the SQL Server container's start-up was not separated out. No timestamped Testcontainers log lines were observed in these three runs, so their output gives no start-up time. No change is made while the median is below the line. **Measured again on 2026-12-24 at `45a7def`,** the last commit of PR 7a, in the same way and after that PR's session tests: `1 m 28 s`, `1 m 27 s` and `1 m 26 s`, a median of 87 s. The line is crossed, so the follow-up is due. It comes before PR 8, the next one that adds many database tests; until then no test is dropped or weakened for speed. **Follow-up:** when a `/gate` record shows the integration suite at `1 m` or more, repeat the three-run median. If the median is 60 s or more, measure the container's start-up directly, in a step approved separately. Then decide between fewer `ResetIdentityAsync` calls (the first suspect, weakens nothing), fewer `ConcurrencyIterations`, parallel test collections (which break `DatabaseCollection`'s serialisation), or a higher line (which revises ADR 0007). | before PR 8 — due since PR 7a |
+| The integration suite's duration against the 60 s decision line in ADR 0007. **Measured on 2026-10-23 at `56fd6d4`:** three runs of `dotnet test` at the repository root, in Debug, gave `1 m 2 s`, `55 s` and `52 s` on the `Envanex.IntegrationTests.dll` summary line: a median of 55 s, the same metric as the earlier records. The raw output is in the measurement turn of Claude Code session `3e1d4467-7a9c-42b7-b757-526d3617ea84`. **The condition this row set is only partly met:** the SQL Server container's start-up was not separated out. No timestamped Testcontainers log lines were observed in these three runs, so their output gives no start-up time. No change is made while the median is below the line. **Measured again on 2026-12-24 at `45a7def`,** the last commit of PR 7a, in the same way and after that PR's session tests: `1 m 28 s`, `1 m 27 s` and `1 m 26 s`, a median of 87 s. The description of #20 quotes the three. The line is crossed, so the follow-up is due. It comes before PR 8, the next one that adds many database tests; until then no test is dropped or weakened for speed. **Follow-up:** when a `/gate` record shows the integration suite at `1 m` or more, repeat the three-run median. If the median is 60 s or more, measure the container's start-up directly, in a step approved separately. Then decide between fewer `ResetIdentityAsync` calls (the first suspect, weakens nothing), fewer `ConcurrencyIterations`, parallel test collections (which break `DatabaseCollection`'s serialisation), or a higher line (which revises ADR 0007). | before PR 8 — due since PR 7a |
 | PR 7's "deploy on merge to `main`" has no recorded method: there is no Dockerfile, `docker-compose.yml` starts only SQL Server, and the tests use Testcontainers | PR 7's research — App Service publish profile, GitHub Actions, or a container |
 | The cryptography fix in #16 changed package references only. It recorded that Web's build output and `deps.json` contain neither the `System.Security.Cryptography.Pkcs` nor the `System.Security.Cryptography.Xml` DLL, so both are expected to come from the shared `Microsoft.AspNetCore.App` framework, which the package fix does not change. Which copy actually loads at run time, and whether the cryptography APIs run at all, was not observed. Establish which cryptography assemblies Web actually loads and, if the shared runtime supplies them, verify that the deployed runtime is patched for the advisories #16 addresses | PR 7c — before the first deploy |
 | Until PR 7b1 merges, the UI is the Blazor template's: a full-width Bootstrap login form, the "About" link in the top bar and English texts. PR 7b1 replaces them, as described under PR 7 above. It leaves one thing open: the https-redirect warning on the http profile | PR 7b1 — the pages; PR 7c — the warning, with HTTPS and the forwarded headers |

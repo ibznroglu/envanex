@@ -16,17 +16,28 @@
   with direction B's values. Bootstrap is gone, and so are the Blazor template's layout and texts.
   The 403 body is not a page yet (Non-goals).
 - The pages are the login card, the signed-in shell with its landing page, sign-out, not found and
-  error. The reconnect dialog and the error bar follow the same tokens.
-- They work from 320 px upwards, without JavaScript, by keyboard and with a screen reader, to
-  WCAG 2.2 AA.
-- Who may sign in, how a session is checked and what each page may show stay exactly as they are.
+  error. The reconnect dialog and the error bar follow the same tokens, but nothing can open them
+  before 7b2, because no page starts a circuit yet.
+- The pages are built for 320 px upwards, for a keyboard and for a browser without JavaScript, and
+  their markup gives a screen reader its landmarks, one heading and the tied error message. The
+  target is WCAG 2.2 AA. The section What checks the pages says how much of that is shown here, and
+  by what.
+- Who may sign in or out, and how a session is checked, stay as they are. What the pages show
+  changes in three ways:
+  - `GET /login` sends a signed-in user to `/`. A user with no role then gets the 403 body, which
+    offers the way out.
+  - `/login`, `/sign-out`, `/not-found` and `/Error` show a card instead of the shell, so they no
+    longer show the signed-in email or a sign-in link.
+  - The shell signs out in one POST, without the sign-out page in between.
 
 ## Non-goals
 
 - Radzen's theme, script, fonts and components, and any interactive component: 7b2.
 - A browser test project: 7b2, with the sign-in flow and the live circuit tests.
 - The 403 body (`EnvanexAuthenticationEvents`), the 429 answer, a page for a failed antiforgery
-  check and `/status/{code}`: 7b4.
+  check and `/status/{code}`: 7b4. The not-found and error pages get their look here, because they
+  are the template's pages today. Which failure is answered by which page is 7b4's subject.
+- The login card's notice that a session has ended: 7b2 (Decision 8).
 - The one-click demo, its password and the demo notice on first arrival: 7b5.
 - Seed data: 7b3. The landing page says that the product list comes here.
 - The https-redirect warning on the http profile: 7c, with HTTPS and the forwarded headers.
@@ -39,21 +50,32 @@ No. No entity, mapping, migration, query or configuration key changes, and no pa
 ## ADR needed? (title, or "no")
 
 No. The pages stay statically rendered, as they are today. The decision that needs an ADR, how the
-first interactive page is rendered and authorized, belongs to 7b2.
+first interactive page is rendered and authorized, belongs to 7b2. Decisions 1 and 4 also answer
+R3's questions 30, 52, 53 and 54, and `CardLayout` answers half of its question 5. They concern the
+styles and layouts of one project, can be changed without touching another layer, and are recorded
+here, so none of them gets an ADR of its own.
 
 ## How 7b is split
 
 The 7a plan foresaw two plans inside 7b. It becomes five pull requests, each with its own short
-plan, so that each shows something and can be reviewed in one sitting. Nothing that the roadmap or
-the 7a plan gives to 7b is dropped.
+plan, so that each shows something and can be reviewed in one sitting. The table places what the
+roadmap, the visual note and the 7a plan give to 7b.
 
 | Part | What it brings | What it closes |
 |---|---|---|
-| 7b1 | Tokens, login card, shell, Turkish pages | The look's known gap |
-| 7b2 | The product grid: the first interactive component, the invoker that checks `CanRead` on every call, the Radzen theme built from the same tokens, a browser test project with the sign-in flow and the 7a plan's five named live circuit tests | The session blocker's live half, the demo disable's live case, the `NotAuthorized` template's gap |
+| 7b1 | Tokens, login card, shell, Turkish pages | The look's known gap, except the https-redirect warning (7c) |
+| 7b2 | The product grid, the first interactive component. Its invoker comes first, with the conditions that the 7a plan carries for it (section Conditions carried from review): `CanRead` on every call, a token and a deadline per operation, out-of-order `LoadData` results. The Radzen theme built from the same tokens, with the visual note's adaptations and its two checks of the grid, made on test data. The notice that a session has ended. A browser test project: the sign-in flow, the 7a plan's five named live circuit tests, and the browser checks listed under What checks the pages. Radzen's request count, an input to 7c's limiter | The session blocker's live half, the demo disable's live case, the `NotAuthorized` template's gap |
 | 7b3 | Turkish seed catalogue, collation, indexes, and the corrections that the known-gaps table asks of the datasource and the unit list | The datasource and unit-list gaps |
 | 7b4 | A page for every status, the 429 answer and a failed antiforgery check included; ProblemDetails for every API error | The access-denied gap |
-| 7b5 | One-click demo after the password decision (OQ-1), content security policy, README, the empty shell projects | The rest of the demo blocker, the README and shell-project gaps |
+| 7b5 | The one-click demo after the password decision (OQ-1), with its notice on first arrival and the password of an existing demo account; content security policy; README; the empty shell projects; one pass with a screen reader | The rest of the demo blocker, the README and shell-project gaps |
+
+Two things follow from the order:
+
+- 7b2 comes before 7b3 because its grid is expected not to read through the DevExtreme datasource
+  (R3 question 15, a leaning). 7b2's plan settles that. If it decides otherwise, the two gaps that
+  such a grid would meet move into 7b2: the casing of the selectors, and a sort entry without one.
+- The visual note's hosting measurement, with its signal for a usable shell, goes to 7c, which has
+  the real host.
 
 ## Decisions
 
@@ -79,40 +101,79 @@ the 7a plan gives to 7b is dropped.
    the header after it, the next Tab would land on the sign-out button.
 7. **The skip link opts out of enhanced navigation** (`data-enhance-nav="false"`), which would
    scroll to the target without moving the focus there.
-8. **Login card states.** An error is tied to both fields and named in the tab's title. A signed-in
-   user who opens `/login` goes to `/`; a POST is still a sign-in attempt, whoever sends it. After a
-   sign-out the card says so, through `?notice=signed-out`. Anyone can write an address, so the page
-   shows only a notice that it knows.
+8. **Login card states.** The visual note leaves them open. They are decided here, or given to a
+   part:
+   - Failed sign-in: the message is tied to both fields, named in the tab's title, and replaces a
+     notice.
+   - Already signed in: `GET /login` goes to `/`. For a user with no role that ends at the 403 body.
+     `GetLoginPage_WhileSignedIn_ShouldRedirectToHome`, whose user has no role, covers the first
+     step, and `CookieAuthPipelineTests` covers the second, with
+     `Cookie_AuthenticatedUserWithNoRole_ShouldReturn403WithABodyAndNotTheNotFoundPage`. A POST is
+     still a sign-in attempt, whoever sends it.
+   - Signed out: the card says so, through `?notice=signed-out`. Anyone can write an address, so the
+     page shows only a notice that it knows.
+   - Session ended: until 7b2 the card shows its first-load state. The redirect does not say why it
+     came, and a guess would greet first-time visitors with it.
+   - Request in flight: the browser's own indicator and no script. A double click sends two
+     attempts, as it does today.
+   - Failed antiforgery check and 429: 7b4. The demo's offer: 7b5.
 9. **The demo badge reads 7a's marker claim**, never the address. It informs and does not warn: it
-   has its own tokens, an information icon and no alert role (visual note, first constraint).
+   has its own tokens, an information icon and no alert role (visual note, first constraint). It is
+   the first component that uses a type of Envanex.Infrastructure, the constants of
+   `DemoAccountMarker`, and it touches neither EF Core nor a `DbContext`.
 10. **`favicon.png` keeps its name**, because 7a's session tests request it as a static file.
-11. **One difference from the drawings:** the sign-out icon's arrow leaves the door. The board drew
-    the arrow going in, which is the usual icon for signing in.
+11. **Three visual choices are not in the drawings.** They are for the human's look. The sign-out
+    icon's arrow leaves the door; the board drew it going in, which is the usual icon for signing
+    in. The signed-out notice uses the colours of the selected menu item, because the palette has
+    none for plain information. The shell's button says "Çıkış yap", as drawn, while the sign-out
+    page and the 403 body say "Oturumu kapat".
 12. **The integration suite's duration.** At the end of 7a its median was 87 s, over ADR 0007's 60 s
-    line. The roadmap row now says that its follow-up comes before PR 8. This part adds 37 cases; 22
+    line. The roadmap row now says that its follow-up comes before PR 8. This part adds 38 cases; 22
     of them start no host.
 13. **Requests per page.** A first visit makes nine requests where the template made seven:
     Bootstrap goes, `app.js` and the two fonts come. The app's one limiter counts them all, 100 a
-    minute for everybody (`src/Envanex.Web/Program.cs:101-109`). It is not touched here. Its limits and
-    exemptions are 7c's, and this number is one of their inputs.
+    minute for everybody (`src/Envanex.Web/Program.cs:101-109`). It is not touched here. Its limits
+    and exemptions are 7c's, and this number is one of their inputs.
 
 ## How the change arrives
 
-The change was written and tried outside this pipeline, on the source of `ff77d2a`, with SQLite in
-place of SQL Server. It arrives as one patch, which the main session applies, so no coder agent
-runs. `git write-tree` must then give the tree that the patch was made from. If a check fails after
-that, the step stops and the patch goes back to its author; nobody repairs it on the spot.
+The change was written and tried outside this pipeline, on the source of `ff77d2a`. The main session
+applies it in three steps, so no coder agent runs:
 
-The author reports these results from that trial. They are not evidence for the reviewers or the
-tester, who check the branch itself:
+1. `git rm -r -q -- src/Envanex.Web/wwwroot/lib` deletes Bootstrap's 44 files. The patch leaves them
+   out, so that it can be read.
+2. `git apply --index` applies everything else, from one patch file.
+3. The staged tree must then hold `0cbe14ddb27cfc7a0e3c2f3deccd9bcf36abd1c4` as `src/` and
+   `fb87b3efba606a67b43f885412bfec4cd277e67b` as `tests/`.
 
-- Of the integration tests, the `Blazor` folder, `AnonymousExemptionTests` and
-  `LoginRateLimiterTests` passed, and each new or extended test was seen to fail when the code it
-  protects was broken (19 changes, one at a time).
+If a check fails after that, the step stops and the patch goes back to its author. Nobody repairs it
+on the spot.
+
+The author reports these results from the trial, with SQLite and other stand-ins in place of what
+that environment lacks. They are not evidence for the reviewers or the tester, who check the branch
+itself:
+
+- The integration tests, without the `Persistence` folder and `RefreshTokenServiceTests`: 514 of 561
+  cases passed. The other 47 fail on `main` in the same environment too, so none of them fails
+  because of this change.
+- Each new or extended test was seen to fail when the code it protects was broken (25 changes, one
+  at a time).
 - In Chrome, axe-core found no WCAG 2.0 to 2.2 A or AA violation on the login card, its error, the
   shell, the open menu, sign-out, not found and error, at 1280 px and at 360 px. Nothing overflowed
   between 320 px and 1920 px, nor with the text at 200 %.
 - With JavaScript off, signing in, the menu and signing out worked.
+
+## What checks the pages
+
+| What | In this part | From 7b2 on |
+|---|---|---|
+| Language, titles, landmarks, one heading, its place after the header, the tied error, the skip link's markup, both sign-out forms, the tokens' contrast | The tests below | The same tests |
+| The menu: its button, Escape, a tap outside, and closing after a navigation | The human's look | Browser tests |
+| The keyboard: the skip link comes before the menu and the sign-out button | The human's look | Browser tests |
+| Where the focus goes: into the page after the skip link, to the heading after a navigation | The author's trial only | Browser tests |
+| 320 px, text at 200 %, JavaScript off, axe on every state, contrast and focus ring as rendered (visual note, acceptance checks) | The author's trial only | Browser tests |
+| The reconnect dialog and the error bar | Nothing: no page can open them | Browser tests |
+| A real screen reader | Nothing: nobody has tried one | The human, once, in 7b5 |
 
 ## Phase 1: tokens, login card, shell and pages
 
@@ -142,18 +203,21 @@ Under `src/Envanex.Web/`:
 - `Components/Pages/Login.razor` — modified; `Login.razor.css` — created
 - `Components/Pages/SignOut.razor` — modified: `CardLayout`, a way back, the notice in its redirect
 - `Components/Pages/NotFound.razor` — modified: Turkish; its message has the id `not-found-message`
-- `Components/Pages/Error.razor` — modified: Turkish; `Error.razor.css` — created
+- `Components/Pages/Error.razor` — modified: Turkish, without the template's Development block; its
+  message has the id `error-message`. `Error.razor.css` — created
 
 Under `tests/Envanex.IntegrationTests/`:
 
 - `Blazor/PageMarkupTests.cs`, `Blazor/StyleSheetTests.cs` — created
 - `Blazor/AuthenticatedShellTests.cs`, `Blazor/LoginPageTests.cs`, `Blazor/SignOutPageTests.cs` —
   extended
-- `Blazor/CookieAuthPipelineTests.cs`, `Api/AnonymousExemptionTests.cs` — the not-found page is
-  recognised by `id="not-found-message"` instead of the template's English sentence
+- `Blazor/CookieAuthPipelineTests.cs`, `Api/AnonymousExemptionTests.cs`,
+  `Sessions/CookieSessionRevalidationTests.cs` — the not-found page is recognised by
+  `id="not-found-message"`, and in the last of the three the error page by `id="error-message"`,
+  instead of the template's English sentences
 
-`docs/roadmap.md` changes with this plan, not with the code. Its row on the look is written so that it
-holds before and after the merge; the next part marks 7b1 done, as this one does for 7a.
+`docs/roadmap.md` changes with this plan, not with the code. Its row on the look is written so that
+it holds before and after the merge; the next part marks 7b1 done, as this one does for 7a.
 
 ### Signatures
 
@@ -166,6 +230,7 @@ holds before and after the merge; the next part marks 7b1 done, as this one does
 - `SignOut`: `public const string FormName = "sign-out"`
 - Unchanged: every route, every `[Authorize]`, `[AllowAnonymous]` and `[EnableRateLimiting]`
   attribute, the ids `nav-user-email` and `login-error`, `CookieSignInService` and `Program.cs`
+- New ids that tests rely on: `login-notice`, `not-found-message`, `error-message`
 
 ### Tests to add
 
@@ -175,20 +240,22 @@ holds before and after the merge; the next part marks 7b1 done, as this one does
   - `ShellSignOutButton_ShouldSignOutInOnePostAndLandOnALoginPageThatSaysSo`: posts the hidden
     fields of each of the two rendered forms
   - `GetHome_ShouldShowTheDemoBadgeOnlyToTheAccountThatCarriesTheMarker`
-  - `GetHome_ShouldOfferALinkThatSkipsTheMenu`
+  - `GetHome_ShouldOfferALinkThatSkipsTheMenu`: also that its target is `<main>` and takes the focus
+  - `GetHome_ShouldPutTheHeadingAfterTheSignOutButtons`: Decision 6
   - renamed: `GetHome_WhileSignedInAsAnAdministrator_ShouldRenderTheSignedInUsersEmailInTheHeader`
 - `LoginPageTests`
-  - `PostLoginForm_WithAnInvalidPassword_ShouldTieTheMessageToBothFieldsAndToTheTab`
+  - `PostLoginForm_WithAnInvalidPassword_ShouldTieTheMessageToBothFieldsAndToTheTab`: posted from
+    `/login?notice=signed-out`, so the message also has to replace the notice
   - `GetLoginPage_WhileSignedIn_ShouldRedirectToHome`
   - `PostLoginForm_WhileSignedIn_ShouldSignInAgain`
   - `GetLoginPage_ShouldShowANoticeOnlyWhenItKnowsIt`: known, none, unknown
 - `SignOutPageTests`
-  - extended: `PostSignOutForm_WhileSignedIn_ShouldClearTheAuthCookieAndRedirectToTheLoginPage`, which
-    also checks that the redirect names the notice
+  - extended: `PostSignOutForm_WhileSignedIn_ShouldClearTheAuthCookieAndRedirectToTheLoginPage`,
+    which also checks that the redirect names the notice
 - `StyleSheetTests`, which read the files and start no host
   - `Colours_ShouldBeWrittenOnlyAsTokens`
   - `Tokens_ThatAreUsed_ShouldAllBeDefined`
-  - `AppStyles_ShouldNameOnlyFilesThatExist`
+  - `Fonts_ShouldExistAndIncludeTheOneThatEveryPagePreloads`
   - `Tokens_ThatMeet_ShouldHaveEnoughContrast`: 19 pairs, 4.5:1 for text and 3:1 for borders
 
 No new host is created, so no developer-local configuration reaches these tests by a new way. Users
@@ -196,34 +263,62 @@ are created idempotently under addresses that only these tests use. The one acco
 demo marker is deleted by its own test, because every host that boots with the demo off deletes
 marked accounts.
 
-Not covered by a test in this part: the menu's opening and closing, where the focus really goes, and
-the look itself. They need a browser, which 7b2's test project brings. Until then the human looks at
-the pages (below).
-
 ### Validation
 
 - `dotnet build -warnaserror`
 - `dotnet format --verify-no-changes`
-- `dotnet test`: 155 (Domain.Tests), 169 (Application.Tests) and 659 (IntegrationTests: 622 before
-  this part, 37 new), each with Failed: 0 and Skipped: 0
-- `grep -rni --exclude-dir=bin --exclude-dir=obj -e bootstrap -e learn.microsoft.com src/Envanex.Web`
-  prints nothing (exit 1)
+- `dotnet test`: 155 (Domain.Tests), 169 (Application.Tests) and 660 (IntegrationTests: 622 before
+  this part, 38 new), each with Failed: 0 and Skipped: 0
+- This prints nothing and exits 1:
+  `grep -rni --exclude-dir=bin --exclude-dir=obj -e bootstrap -e learn.microsoft.com src/Envanex.Web`
 - `git ls-files src/Envanex.Web/wwwroot` prints six files
-- Human only: he runs the app and looks at the login card, a wrong password, the shell, sign-out by the
-  button and a page that does not exist, at full width and at phone width
+- Human only, after the code review. He starts the app with `Demo:Enabled=true` and a `Demo:Email`
+  that no older account holds, signs in as that demo account, and looks at:
+  - at full width: the login card, a wrong password, the shell with the demo badge, sign-out by the
+    button and its notice, an address that does not exist, and `/Error`
+  - at phone width, 360 px in the browser's device mode: the login card, the shell, and the menu. He
+    closes it with its button, with Escape, with a tap outside and by following its link
+  - with the keyboard, on `/`: Tab reaches the skip link before the menu and the sign-out button
 
 ## Pipeline and order
 
-1. This plan and the roadmap's split, committed; then the plan review.
-2. The patch, applied and validated; then the code commit.
+1. This plan and the roadmap's split, committed; then the plan review; then this revision, committed
+   with that review (Review response).
+2. Bootstrap deleted and the patch applied (How the change arrives), validated; then the code
+   commit.
 3. The code review of the whole branch, with its `Range:` from `git merge-base main HEAD`. There is
    one phase, so this is the phase's review and the PR-end review in one.
 4. The human looks at the pages, then runs `/security-review` and sets its verdict.
-5. The three review files, the plan review included, in one commit; then the tester, once; then
-   `/gate` and `/pr`.
+5. The code review and the security review, in one commit; then the tester, once; then `/gate` and
+   `/pr`.
 
 No journal entry in this part. 7b gets one entry, after its last part that adds something
 interactive, because that is where the new ideas are: render modes, circuits and the invoker.
+
+## Review response
+
+Answers `thoughts/shared/reviews/2026-12-24_feat-pr7b1-design-shell-plan-review.md`, NEEDS_REVISION
+on `85545c8`.
+
+| Required change | Answer |
+|---|---|
+| R1 | How the change arrives, steps 1 to 3 |
+| R2 | Files, Signatures and the patch. The first patch had missed both tests, and the author's trial had not run them; it now covers their folder too |
+| R3 | Decision 8, its last three items |
+| R4 | How 7b is split: the table and the two points under it. What checks the pages. The roadmap's text and its row on the selectors' casing |
+| R5 | Goal, What checks the pages, and the last item of Validation |
+| R6 | Goal, its last item; Decision 8, its second item |
+
+Of the observations, these are taken up: F4 (Decision 9), F5 and F6 (two comments in the patch), F9
+(the error beside a notice, the heading's place, the skip link's target, the preloaded font), F14
+and the datasource's order (roadmap), F15 (Decision 11), F16 (ADR), and the split of the error pages
+(Non-goals). Two are answered without a change. F12: the 25 broken versions of the trial are enough
+for static pages, so no mutation run is scheduled here. F17: Pipeline and order says when 7b's
+journal entry comes.
+
+No second plan review runs. What changed since the first is text, two constants in one test file,
+one id and a few assertions. The code review of the whole branch reads this plan beside the code,
+and it is asked whether R1 to R6 are met.
 
 ## Rollback notes
 
