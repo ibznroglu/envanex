@@ -12,13 +12,13 @@ namespace Envanex.Web.Authentication;
 /// </summary>
 /// <remarks>
 /// Every write takes one lock: a state set, from static rendering and, by reading of the framework
-/// source, from the circuit host on a circuit's start, reconnect and resume; and every verdict a run
-/// applies. A set that publishes an authenticated principal starts a run for it, anchored at the
-/// principal's <c>ValidatedAt</c>; the run checks the session when it falls due, signs the circuit
-/// out on any verdict but a <see cref="SessionVerdict.Valid"/> applied in time, and signs it out at
-/// its absolute lifetime without waiting for a check in flight. A wait or a check that throws signs it
-/// out too. A run writes only while the state it was started for is still the current one and the
-/// provider is not disposed, so a late result never overwrites a newer state.
+/// source, from the circuit host on a circuit's start, reconnect and resume; every verdict a run
+/// applies; and a run's sign-out when its wait or its check throws. A set that publishes an
+/// authenticated principal starts a run for it, anchored at the principal's <c>ValidatedAt</c>; the run
+/// checks the session when it falls due, signs the circuit out on any verdict but a
+/// <see cref="SessionVerdict.Valid"/> applied in time, and signs it out at its absolute lifetime
+/// without waiting for a check in flight. A run writes only while the state it was started for is still
+/// the current one and the provider is not disposed, so a late result never overwrites a newer state.
 /// <para>
 /// A lockout from failed sign-ins ends no session: the check does not read it.
 /// </para>

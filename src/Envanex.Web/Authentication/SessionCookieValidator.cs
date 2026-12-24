@@ -10,11 +10,13 @@ namespace Envanex.Web.Authentication;
 /// <c>ValidatedAt + RevalidationInterval</c>.
 /// </summary>
 /// <remarks>
-/// Every failure rejects the cookie, whatever its kind: a revocation, a store that fails, a store
-/// that does not answer before the deadline, and a valid verdict that arrives too late to apply. The
-/// only outcome that is not a verdict is the request's own cancellation, which propagates. A
-/// rejected request carries on anonymous, so the fallback policy answers a page with a redirect to
-/// the login page while the anonymous-open endpoints still serve.
+/// Every verdict but Valid rejects the cookie, whatever failure is behind it: a revocation, a store
+/// that fails, or a store that does not answer before the deadline; so does a Valid that arrives too
+/// late to apply. Two outcomes are not verdicts, and both are passed on as exceptions: the request's
+/// own cancellation, and a fault in the check itself, such as a log record that cannot be written.
+/// The second fails the request, and it does not reject the cookie. A rejected request carries on
+/// anonymous, so the fallback policy answers a page with a redirect to the login page while the
+/// anonymous-open endpoints still serve.
 /// <para>
 /// Lockout is deliberately not read: a lockout from failed sign-ins ends no session.
 /// </para>

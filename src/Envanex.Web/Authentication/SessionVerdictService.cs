@@ -12,10 +12,10 @@ namespace Envanex.Web.Authentication;
 /// inside its absolute lifetime.
 /// </summary>
 /// <remarks>
-/// Every outcome but the caller's own cancellation is a verdict, never an exception, and every
-/// failure is a verdict that ends the session: a store that fails or does not answer in time ends it
-/// as surely as a revocation does. Only a fault in the check itself, such as a log record that cannot
-/// be written, still leaves it as an exception, and no caller takes that for a valid session: the
+/// Whatever the store does becomes a verdict, and every verdict but a Valid ends the session: a store
+/// that fails or does not answer in time ends it as surely as a revocation does. Two things leave a
+/// check as an exception instead: the caller's own cancellation, and a fault in the check itself, such
+/// as a log record that cannot be written. No caller takes that fault for a valid session: the
 /// cookie's request fails, and the circuit is signed out. Lockout is deliberately not read: a lockout
 /// from failed sign-ins ends no session.
 /// <para>
@@ -84,8 +84,8 @@ internal sealed partial class SessionVerdictService
     /// </param>
     /// <param name="cancellationToken">The caller's token: the request's, or the circuit run's.</param>
     /// <exception cref="OperationCanceledException">
-    /// Only when <paramref name="cancellationToken"/> itself is cancelled. Every other outcome is a
-    /// verdict.
+    /// Only when <paramref name="cancellationToken"/> itself is cancelled. A fault in the check itself,
+    /// such as a log record that cannot be written, leaves as its own exception; all else is a verdict.
     /// </exception>
     public async Task<SessionCheck> CheckAsync(
         ClaimsPrincipal principal,
