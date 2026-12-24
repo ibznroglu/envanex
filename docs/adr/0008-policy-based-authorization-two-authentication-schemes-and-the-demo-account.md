@@ -1,5 +1,7 @@
 # 0008 — Policy-based authorization, two authentication schemes, and the read-only demo account
 
+> Amended by [ADR 0009](0009-session-revalidation-and-the-demo-account-lifecycle.md): the auth cookie is checked against the database again, a lockout ends no open session, and `Demo:Enabled=false` deletes the demo account.
+
 ## Context
 
 PR 6a, recorded in ADR 0007, introduced Identity, JWT access tokens, and
