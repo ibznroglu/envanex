@@ -54,7 +54,8 @@ outline or shadow.
 | Icons | 20 px, drawn with a line of 1.75 px that ends square |
 | Text | Sofia Sans, 16 px / 1.4, weight 500; titles 800 |
 | Codes in a list | Sofia Sans Condensed 700 |
-| The label's code and price, and titles outside the shell | Sofia Sans Extra Condensed 850 and 800 |
+| The label's code, the login page's sentence and the titles of the message pages | Sofia Sans Extra Condensed 850 |
+| The label's price | Sofia Sans Extra Condensed 800 |
 
 ## The product page, for PR 7b2
 
@@ -65,15 +66,17 @@ outline or shadow.
   selected product's shelf label, its fields and "Kodu kopyala". It is not a card.
 - Below that width a product opens as a page of its own, with the label on top.
 - On a phone each product is two lines. How RadzenDataGrid gets there is 7b2's decision.
+- A long code's barcode is a grey band: at 50 characters, 585 modules share less than half of the label's
+  width. 7b2 decides up to which length the label draws one.
 - "Etiketi yazdır" is in the drawing and in no plan. It stays out until the owner asks for it.
 
 ## What the look keeps away from
 
 The pages should look made for a warehouse, and not like a template that any project could wear. The open
 design skills that were compared on 2026-12-25 (Impeccable, Taste, Hallmark) list the usual signs of such
-a template: a cream or beige page, one soft shadow under every card, cards inside cards, a radius that
-everything shares, gradients, pills and status dots, small capitals above titles, an icon in a tile,
-Inter, Roboto and the other default faces, and motion that nobody asked for.
+a template: a cream or beige page, one soft shadow under every card, cards inside cards, the same round
+corners on boxes inside boxes, gradients, pills and status dots, small capitals above titles, an icon in a
+tile, Inter, Roboto and the other default faces, and motion that nobody asked for.
 
 A review of these pages measures them against that list as well. The author runs Impeccable's checker on
 the rendered pages for it. The tool is no part of this repository, its build or its agents.
