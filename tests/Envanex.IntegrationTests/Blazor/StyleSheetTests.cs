@@ -72,41 +72,57 @@ public sealed partial class StyleSheetTests
     }
 
     [Fact]
-    public void Fonts_ShouldExistAndBePreloadedByEveryPage()
+    public void Fonts_ShouldExistAndBePreloaded()
     {
         var urls = StyleUrl().Matches(AppStyles).Select(match => match.Groups["path"].Value).ToArray();
 
         urls.ShouldNotBeEmpty("Control: app.css loads its fonts by url().");
         urls.Where(url => !File.Exists(Path.Combine(WebDirectory, "wwwroot", url))).ShouldBeEmpty();
 
-        // A preload of any other address downloads a file that no page uses.
-        Preload().Matches(File.ReadAllText(Path.Combine(WebDirectory, "Components", "App.razor")))
+        // The text face by every page, the label face by the layouts that ask for it. A preload of any
+        // other address downloads a file that no page uses.
+        new[] { "App.razor", Path.Combine("Layout", "LabelFontPreload.razor") }
+            .SelectMany(file => Preload().Matches(ReadComponent(file)))
             .Select(match => match.Groups["path"].Value)
             .ShouldBe(urls, ignoreOrder: true);
     }
 
-    // WCAG 2.2, 1.4.3 for text and 1.4.11 for the parts of a control. The visual decisions of
-    // 2026-11-07 computed the contrast of the drawings; this computes it from the values that ship.
+    [Fact]
+    public void Layouts_ThatSetATitleInTheLabelFace_ShouldPreloadIt()
+    {
+        var layouts = Directory.GetFiles(Path.Combine(WebDirectory, "Components", "Layout"), "*.razor.css")
+            .Where(file => File.ReadAllText(file).Contains("var(--ev-font-label)", StringComparison.Ordinal))
+            .Select(file => Path.Combine("Layout", Path.GetFileNameWithoutExtension(file)))
+            .ToArray();
+
+        layouts.ShouldNotBeEmpty("Control: no layout uses the label face.");
+        layouts.Where(file => !ReadComponent(file).Contains("<LabelFontPreload />", StringComparison.Ordinal)).ShouldBeEmpty();
+    }
+
+    // The one colour that is written twice, because a meta element cannot read a token.
+    [Fact]
+    public void ThemeColour_ShouldBeTheBrandColour()
+    {
+        var theme = ThemeColour().Match(ReadComponent("App.razor"));
+
+        theme.Success.ShouldBeTrue("App.razor names no theme colour.");
+        AppStyles.ShouldContain($"--ev-brand: {theme.Groups["colour"].Value};");
+    }
+
+    // WCAG 2.2, 1.4.3 for text and 1.4.11 for the parts of a control, computed from the values that ship.
     [Theory]
     [InlineData("text", "page", 4.5)]
-    [InlineData("text", "surface", 4.5)]
-    [InlineData("text-title", "page", 4.5)]
+    [InlineData("text", "surface-muted", 4.5)]
     [InlineData("text-secondary", "page", 4.5)]
-    [InlineData("text-secondary", "surface", 4.5)]
     [InlineData("text-secondary", "surface-muted", 4.5)]
-    [InlineData("primary", "surface", 4.5)]
+    [InlineData("on-brand", "brand", 4.5)]
+    [InlineData("primary", "brand", 4.5)]
     [InlineData("primary", "page", 4.5)]
     [InlineData("on-primary", "primary", 4.5)]
     [InlineData("on-primary", "primary-hover", 4.5)]
-    [InlineData("on-primary", "primary-active", 4.5)]
-    [InlineData("primary-hover", "primary-tint", 4.5)]
-    [InlineData("success", "success-tint", 4.5)]
+    [InlineData("danger", "page", 4.5)]
     [InlineData("danger", "danger-tint", 4.5)]
-    [InlineData("warning", "warning-tint", 4.5)]
-    [InlineData("demo", "demo-tint", 4.5)]
-    [InlineData("border-strong", "surface", 3.0)]
-    [InlineData("danger-border", "danger-tint", 3.0)]
-    [InlineData("warning-border", "warning-tint", 3.0)]
+    [InlineData("border-strong", "page", 3.0)]
     public void Tokens_ThatMeet_ShouldHaveEnoughContrast(string foreground, string background, double minimum)
     {
         var (first, second) = (Luminance(foreground), Luminance(background));
@@ -114,6 +130,8 @@ public sealed partial class StyleSheetTests
         ((Math.Max(first, second) + 0.05) / (Math.Min(first, second) + 0.05))
             .ShouldBeGreaterThanOrEqualTo(minimum, $"--ev-{foreground} on --ev-{background} is too faint.");
     }
+
+    private static string ReadComponent(string file) => File.ReadAllText(Path.Combine(WebDirectory, "Components", file));
 
     /// <summary>The relative luminance of WCAG 2.x for a token that holds a six-digit colour.</summary>
     private static double Luminance(string token)
@@ -179,4 +197,7 @@ public sealed partial class StyleSheetTests
 
     [GeneratedRegex(@"<link rel=""preload"" href=""(?<path>[^""]+)"" as=""font""")]
     private static partial Regex Preload();
+
+    [GeneratedRegex(@"<meta name=""theme-color"" content=""(?<colour>[^""]+)""")]
+    private static partial Regex ThemeColour();
 }

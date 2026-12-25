@@ -3,7 +3,7 @@
 @using Envanex.Web.Controllers
 @using Envanex.Web.Extensions
 @using Microsoft.AspNetCore.RateLimiting
-@layout CardLayout
+@layout LoginLayout
 @attribute [AllowAnonymous]
 @* The same named policy as POST /api/auth/login, so the form cannot be used to go round it. The
    policy delegate in Program.cs limits POSTs only; rendering the form spends no permit. *@
@@ -20,25 +20,23 @@
 
 <PageHeading Title="Giriş yap" HasError="@(_errorMessage is not null)" />
 
-<p class="muted lead">Stok ve envanter yönetimi</p>
-
 @if (_errorMessage is not null)
 {
     <div class="notice notice-danger">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="9" />
-            <path d="M12 7.5v5" />
-            <path d="M12 16.5h.01" />
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" aria-hidden="true">
+            <circle cx="10" cy="10" r="7.6" />
+            <path d="M10 6.4v4" />
+            <path d="M10 13.5v.1" />
         </svg>
         <div id="login-error" role="alert">@_errorMessage</div>
     </div>
 }
 else if (Notice == SignedOutNotice)
 {
-    <div class="notice notice-info">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="9" />
-            <path d="M8 12.5l2.5 2.5L16 9.5" />
+    <div class="notice">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" aria-hidden="true">
+            <circle cx="10" cy="10" r="7.6" />
+            <path d="M7 10.4l2.1 2.1 3.9-4.6" />
         </svg>
         <div id="login-notice" role="status">Oturumunuz kapatıldı.</div>
     </div>

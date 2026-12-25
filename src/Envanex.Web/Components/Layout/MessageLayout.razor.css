@@ -1,0 +1,53 @@
+.message-page {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 2.5rem 3.5rem;
+    background: var(--ev-brand);
+    color: var(--ev-on-brand);
+}
+
+.message-page ::deep .brand {
+    align-self: flex-start;
+}
+
+.message {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1.5rem;
+    width: 100%;
+    max-width: 46rem;
+    margin-block: auto;
+    padding-block: 2rem;
+    font-size: 1.25rem;
+    overflow-wrap: anywhere;
+}
+
+.message ::deep .page-heading {
+    font-family: var(--ev-font-label);
+    /* The second bound is for large text on a small phone, where one word would not fit the line. */
+    font-size: min(clamp(3.25rem, 9vw, 7rem), 18vw);
+    font-weight: 850;
+    line-height: 0.9;
+    letter-spacing: -0.012em;
+}
+
+.message ::deep .muted {
+    color: inherit;
+}
+
+.message ::deep form {
+    flex-flow: row wrap;
+}
+
+@media (max-width: 47.99em) {
+    .message-page {
+        padding: 1.25rem;
+    }
+
+    .message {
+        font-size: 1.125rem;
+    }
+}

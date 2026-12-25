@@ -163,6 +163,25 @@ public sealed partial class LoginPageTests : IAsyncLifetime
         body.ShouldNotContain("aria-describedby");
     }
 
+    // The shelves are a picture made of text. Without the attribute a screen reader reads ten products,
+    // codes and prices included, before it reaches the form.
+    [Fact]
+    public async Task GetLoginPage_ShouldHideTheShelvesFromAScreenReader()
+    {
+        var body = await _client.GetStringAsync(CookieAuthHelper.LoginPath);
+
+        var shelves = Shelves().Match(body);
+        shelves.Success.ShouldBeTrue("The login page renders no shelves.");
+        shelves.Value.ShouldContain("aria-hidden=\"true\"");
+
+        // Everything that is hidden comes before the form, and nothing in it can take the focus.
+        var hidden = body[shelves.Index..body.IndexOf("<h1", StringComparison.Ordinal)];
+        hidden.ShouldContain("class=\"label-code");
+        hidden.ShouldNotContain("<a ");
+        hidden.ShouldNotContain("<button");
+        hidden.ShouldNotContain("<input");
+    }
+
     [Fact]
     public async Task PostLoginForm_WithNoAntiforgeryToken_ShouldReturn400()
     {
@@ -218,6 +237,9 @@ public sealed partial class LoginPageTests : IAsyncLifetime
 
     [GeneratedRegex("<div id=\"login-error\"[^>]*>(?<message>[^<]*)</div>")]
     private static partial Regex LoginError();
+
+    [GeneratedRegex("<div class=\"rails\"[^>]*>")]
+    private static partial Regex Shelves();
 
     [GeneratedRegex("<input[^>]*aria-describedby=\"login-error\"")]
     private static partial Regex DescribedByTheError();

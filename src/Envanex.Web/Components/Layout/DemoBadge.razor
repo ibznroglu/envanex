@@ -1,17 +1,17 @@
 @using Envanex.Infrastructure.Identity
 @* Shown for the account that carries the demo marker, whatever address it has. It informs: an
-   information icon, and neither an alert role nor the warning tokens. *@
+   information icon, and neither an alert role nor a colour of its own. *@
 
 <AuthorizeView>
     @if (context.User.HasClaim(DemoAccountMarker.ClaimType, DemoAccountMarker.ClaimValue))
     {
-        <span class="badge badge-demo">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="9" />
-                <path d="M12 11v5" />
-                <path d="M12 7.5h.01" />
+        <span class="demo-badge">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" aria-hidden="true">
+                <circle cx="10" cy="10" r="7.6" />
+                <path d="M10 9.6v4" />
+                <path d="M10 6.4v.1" />
             </svg>
-            <span>Demo<span class="badge-detail"> · salt okunur</span></span>
+            Demo hesabı, salt okunur
         </span>
     }
 </AuthorizeView>

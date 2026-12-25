@@ -1,0 +1,196 @@
+.entrance {
+    display: grid;
+    grid-template-columns: minmax(0, 1.38fr) minmax(29rem, 1fr);
+    min-height: 100vh;
+    min-height: 100dvh;
+}
+
+/* The shelves run to the edge of the panel, and the panel cuts them off. */
+.showcase {
+    --inset: 3.5rem;
+
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    padding: 2.5rem 0 0 var(--inset);
+    background: var(--ev-brand);
+    color: var(--ev-on-brand);
+}
+
+.showcase ::deep .brand {
+    align-self: flex-start;
+    height: 1.875rem;
+}
+
+.slogan {
+    margin-top: auto;
+    padding: 3rem 2rem 0 0;
+    font-family: var(--ev-font-label);
+    font-size: clamp(3.25rem, 6.6vw, 7rem);
+    font-weight: 850;
+    line-height: 0.9;
+    letter-spacing: -0.012em;
+}
+
+.slogan-detail {
+    max-width: 36rem;
+    margin-top: 1.25rem;
+    padding-right: 2rem;
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+.rails {
+    display: grid;
+    gap: 1.25rem;
+    margin: 3rem 0 -4.5rem calc(-1 * var(--inset));
+}
+
+.rail {
+    display: flex;
+    gap: 0.875rem;
+    padding: 0.75rem;
+    background: var(--ev-text);
+}
+
+.rail ::deep .label {
+    flex: none;
+    width: 17.5rem;
+}
+
+.entrance-body {
+    display: flex;
+    padding: 3rem;
+}
+
+.entrance-column {
+    display: flex;
+    flex-direction: column;
+    gap: 1.75rem;
+    width: 100%;
+    max-width: 26rem;
+    margin: auto;
+}
+
+.entrance-column ::deep .page-heading {
+    font-size: 2.5rem;
+    line-height: 1;
+    letter-spacing: -0.02em;
+}
+
+.source {
+    margin-top: 0.75rem;
+    font-size: 0.9375rem;
+}
+
+.source a {
+    color: var(--ev-text);
+    font-weight: 600;
+}
+
+/* A low window has room for one shelf. */
+@media (max-height: 50em) {
+    .rails {
+        margin-bottom: 0;
+    }
+
+    .rail + .rail {
+        display: none;
+    }
+}
+
+@media (max-width: 63.99em) {
+    .entrance {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto 1fr;
+    }
+
+    .showcase {
+        --inset: 2rem;
+
+        padding-top: 2rem;
+    }
+
+    .slogan {
+        margin-top: 0;
+        font-size: clamp(2.75rem, 11vw, 6rem);
+    }
+
+    .rails {
+        margin-top: 2rem;
+        margin-bottom: 0;
+    }
+
+    .rail + .rail {
+        display: none;
+    }
+
+    .entrance-body {
+        padding: 2.5rem 2rem;
+    }
+
+    /* On the line where the sentence above it starts. */
+    .entrance-column {
+        margin: 0;
+    }
+}
+
+@media (max-width: 47.99em) {
+    .showcase {
+        --inset: 1.25rem;
+
+        padding-top: 1.25rem;
+    }
+
+    .showcase ::deep .brand {
+        height: 1.375rem;
+    }
+
+    .slogan {
+        padding: 2rem 1.25rem 0 0;
+        font-size: clamp(2.5rem, 14vw, 4.5rem);
+    }
+
+    .slogan-detail {
+        margin-top: 0.75rem;
+        padding-right: 1.25rem;
+        font-size: 1.0625rem;
+    }
+
+    .rails {
+        margin-top: 1.5rem;
+    }
+
+    .rail {
+        gap: 0.625rem;
+        padding: 0.625rem;
+    }
+
+    .rail ::deep .label {
+        width: 14.5rem;
+    }
+
+    .entrance-body {
+        padding: 1.75rem 1.25rem 2rem;
+    }
+
+    .entrance-column {
+        gap: 1.5rem;
+    }
+
+    .entrance-column ::deep .page-heading {
+        font-size: 2rem;
+    }
+}
+
+/* A small phone keeps the form in its first screen. */
+@media (max-width: 47.99em) and (max-height: 45em) {
+    .rails {
+        display: none;
+    }
+
+    .slogan-detail {
+        padding-bottom: 1.5rem;
+    }
+}

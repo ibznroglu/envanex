@@ -1,6 +1,6 @@
 @page "/sign-out"
 @using Envanex.Web.Authentication
-@layout CardLayout
+@layout MessageLayout
 @* Signed in, whatever the role: a user who holds none must still be able to leave. *@
 @attribute [Authorize]
 @inject CookieSignInService SignInService

@@ -1,71 +1,96 @@
-/* Envanex's own styles for every page, in this order: the two font files, the design tokens, the base
-   elements and the building blocks. A building block is a look that any page may ask for by its class,
-   such as .button or .notice, even if only one page asks for it today. How a component lays itself out
-   stays in that component's .razor.css.
+/* Envanex's own styles for every page, in this order: the fonts, the design tokens, the base elements and
+   the building blocks. A building block is a look that any page may ask for by its class, such as
+   .button or .notice, even if only one page asks for it today. How a component lays itself out stays in
+   that component's .razor.css.
 
-   Values: thoughts/shared/notes/2026-11-07_pr7-visual-design-decisions.md, direction B. A colour is
-   written here once and used by its token's name everywhere else. */
+   Values: thoughts/shared/notes/2026-12-25_visual-identity.md. A colour is written here once and used
+   by its token's name everywhere else. Lengths are in rem and widths of the page in em, so a reader who
+   asks the browser for larger text gets the layout that fits it. */
 
-/* Unchanged from the npm package @fontsource-variable/roboto 5.3.1 (OFL-1.1, fonts/LICENSE.txt), where
-   they are roboto-latin-wght-normal and roboto-latin-ext-wght-normal. Named apart from the "Roboto" that
-   Radzen's Material theme declares, whose one file is 747 KB; these two are 72 KB together. */
+/* Unchanged from the npm packages @fontsource-variable/sofia-sans and sofia-sans-extra-condensed 5.3.1
+   (OFL-1.1, fonts/LICENSE.txt), where they end in -wght-normal. Each family has two files, because
+   Latin Extended holds ğ, Ğ, İ, ş and Ş, and Turkish text needs both. */
 @font-face {
-    font-family: "Roboto Variable";
-    src: url("fonts/roboto-latin.woff2") format("woff2");
-    font-weight: 100 900;
+    font-family: "Sofia Sans Variable";
+    src: url("fonts/sofia-sans-latin.woff2") format("woff2");
+    font-weight: 1 1000;
     font-display: swap;
     unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* Latin Extended: ğ, Ğ, İ, ş and Ş live here, so Turkish text needs both files. */
 @font-face {
-    font-family: "Roboto Variable";
-    src: url("fonts/roboto-latin-ext.woff2") format("woff2");
-    font-weight: 100 900;
+    font-family: "Sofia Sans Variable";
+    src: url("fonts/sofia-sans-latin-ext.woff2") format("woff2");
+    font-weight: 1 1000;
     font-display: swap;
     unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+    font-family: "Sofia Sans Extra Condensed Variable";
+    src: url("fonts/sofia-sans-extra-condensed-latin.woff2") format("woff2");
+    font-weight: 1 1000;
+    font-display: swap;
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+    font-family: "Sofia Sans Extra Condensed Variable";
+    src: url("fonts/sofia-sans-extra-condensed-latin-ext.woff2") format("woff2");
+    font-weight: 1 1000;
+    font-display: swap;
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* What the reader sees until the files above arrive: the system's own letters, scaled to the same width.
+   Otherwise the text moves when the fonts change, and a code in Arial takes two lines of its label. */
+@font-face {
+    font-family: "Sofia Sans Fallback";
+    src: local("Arial"), local("Liberation Sans"), local("Roboto");
+    size-adjust: 96%;
+    ascent-override: 93.75%;
+    descent-override: 31.25%;
+    line-gap-override: 0%;
+}
+
+@font-face {
+    font-family: "Sofia Sans Extra Condensed Fallback";
+    src: local("Arial Bold"), local("Liberation Sans Bold"), local("Roboto Bold");
+    font-weight: 700 900;
+    size-adjust: 69%;
+    ascent-override: 130%;
+    descent-override: 43%;
+    line-gap-override: 0%;
 }
 
 :root {
     color-scheme: light;
 
-    --ev-page: #f6f4f0;
-    --ev-surface: #ffffff;
-    --ev-surface-muted: #faf8f5;
-    --ev-border: #e9e5df;
-    --ev-border-strong: #8c847a;
+    --ev-page: #ffffff;
+    --ev-surface-muted: #eceff1;
+    --ev-border-strong: #737b82;
 
-    --ev-text: #2e2a26;
-    --ev-text-title: #1d1a17;
-    --ev-text-secondary: #5a534b;
+    --ev-text: #000000;
+    --ev-text-secondary: #565d63;
 
-    --ev-primary: #0e6b63;
-    --ev-primary-hover: #0b5751;
-    --ev-primary-active: #084540;
-    --ev-primary-tint: #e2f0ee;
+    /* The yellow of a shelf label. App.razor repeats it for the browser's own bar. */
+    --ev-brand: #ffd100;
+    --ev-on-brand: #000000;
+
+    --ev-primary: #000000;
+    --ev-primary-hover: #333333;
     --ev-on-primary: #ffffff;
 
-    --ev-success: #256a2a;
-    --ev-success-tint: #e7f3e8;
-    --ev-danger: #9c2219;
-    --ev-danger-tint: #fbe9e7;
-    --ev-danger-border: #c8372c;
-    --ev-warning: #7a4a00;
-    --ev-warning-tint: #fff2de;
-    --ev-warning-border: #b87300;
+    --ev-danger: #a80f1a;
+    --ev-danger-tint: #fdeaea;
 
-    /* The demo is information, not a warning. Its own tokens, so the two can part ways later. */
-    --ev-demo: #7a4a00;
-    --ev-demo-tint: #fff2de;
+    --ev-scrim: rgb(0 0 0 / 0.5);
 
-    --ev-radius: 10px;
-    --ev-radius-card: 16px;
-    --ev-radius-pill: 999px;
-    --ev-shadow-card: 0 1px 2px rgb(29 26 23 / 0.06), 0 8px 24px rgb(29 26 23 / 0.06);
-    --ev-scrim: rgb(29 26 23 / 0.45);
+    --ev-radius: 3px;
+    --ev-control-height: 3rem;
 
-    --ev-font: "Roboto Variable", system-ui, "Segoe UI", sans-serif;
-    --ev-control-height: 44px;
+    --ev-font: "Sofia Sans Variable", "Sofia Sans Fallback", sans-serif;
+    --ev-font-label: "Sofia Sans Extra Condensed Variable", "Sofia Sans Extra Condensed Fallback", sans-serif;
 }
 
 *,
@@ -78,7 +103,8 @@ html {
     background: var(--ev-page);
     color: var(--ev-text);
     font-family: var(--ev-font);
-    line-height: 1.5;
+    font-weight: 500;
+    line-height: 1.4;
     -webkit-text-size-adjust: 100%;
 }
 
@@ -92,19 +118,25 @@ p {
     margin: 0;
 }
 
+/* A last line of one word is pulled up to two. */
+p {
+    text-wrap: pretty;
+}
+
 h1,
 h2 {
-    color: var(--ev-text-title);
-    font-weight: 500;
-    line-height: 1.25;
+    font-weight: 800;
+    line-height: 1.1;
+    text-wrap: balance;
 }
 
 a {
-    color: var(--ev-primary);
+    color: inherit;
+    text-underline-offset: 0.2em;
 }
 
 a:hover {
-    color: var(--ev-primary-hover);
+    text-decoration-thickness: 2px;
 }
 
 button,
@@ -117,7 +149,7 @@ svg {
 }
 
 :focus-visible {
-    outline: 2px solid var(--ev-primary);
+    outline: 3px solid var(--ev-text);
     outline-offset: 2px;
 }
 
@@ -131,14 +163,16 @@ h1:focus-visible {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 0.5rem;
     min-height: var(--ev-control-height);
-    padding: 0 16px;
-    border: 1px solid var(--ev-primary);
+    padding: 0.5rem 1.25rem;
+    border: 2px solid var(--ev-primary);
     border-radius: var(--ev-radius);
     background: var(--ev-primary);
     color: var(--ev-on-primary);
-    font-weight: 500;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
     text-decoration: none;
     cursor: pointer;
 }
@@ -146,28 +180,17 @@ h1:focus-visible {
 .button:hover {
     border-color: var(--ev-primary-hover);
     background: var(--ev-primary-hover);
-    color: var(--ev-on-primary);
-}
-
-.button:active {
-    border-color: var(--ev-primary-active);
-    background: var(--ev-primary-active);
 }
 
 .button-outline {
-    background: var(--ev-surface);
+    background: transparent;
     color: var(--ev-primary);
 }
 
 .button-outline:hover {
-    border-color: var(--ev-primary-hover);
-    background: var(--ev-primary-tint);
-    color: var(--ev-primary-hover);
-}
-
-.button-outline:active {
-    border-color: var(--ev-primary-active);
-    background: var(--ev-primary-tint);
+    border-color: var(--ev-primary);
+    background: var(--ev-primary);
+    color: var(--ev-on-primary);
 }
 
 .icon-button {
@@ -180,7 +203,7 @@ h1:focus-visible {
     border: 0;
     border-radius: var(--ev-radius);
     background: transparent;
-    color: var(--ev-text);
+    color: inherit;
     cursor: pointer;
 }
 
@@ -191,72 +214,45 @@ h1:focus-visible {
 .field {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 0.375rem;
 }
 
 .field label {
-    font-size: 0.875rem;
-    font-weight: 500;
+    font-weight: 600;
 }
 
 .field input {
     width: 100%;
     height: var(--ev-control-height);
-    padding: 0 12px;
-    border: 1px solid var(--ev-border-strong);
+    padding: 0 0.875rem;
+    border: 1.5px solid var(--ev-border-strong);
     border-radius: var(--ev-radius);
-    background: var(--ev-surface);
+    background: var(--ev-page);
     color: var(--ev-text);
 }
 
-.field input:focus-visible {
-    border-color: var(--ev-primary);
+.field input:hover {
+    border-color: var(--ev-text);
 }
 
 .notice {
     display: flex;
     align-items: flex-start;
-    gap: 10px;
-    padding: 12px 16px;
-    border: 1px solid transparent;
+    gap: 0.625rem;
+    padding: 0.75rem 0.875rem;
     border-radius: var(--ev-radius);
-    font-size: 0.875rem;
-    line-height: 1.4;
+    background: var(--ev-surface-muted);
+    font-weight: 600;
+}
+
+.notice > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .notice-danger {
-    border-color: var(--ev-danger-border);
     background: var(--ev-danger-tint);
     color: var(--ev-danger);
-}
-
-.notice-info {
-    background: var(--ev-primary-tint);
-    color: var(--ev-primary-hover);
-}
-
-.badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 26px;
-    padding: 0 10px;
-    border-radius: var(--ev-radius-pill);
-    font-size: 0.8125rem;
-    font-weight: 500;
-    white-space: nowrap;
-}
-
-.badge-demo {
-    background: var(--ev-demo-tint);
-    color: var(--ev-demo);
-}
-
-.surface {
-    border: 1px solid var(--ev-border);
-    border-radius: var(--ev-radius-card);
-    background: var(--ev-surface);
-    box-shadow: var(--ev-shadow-card);
 }
 
 .muted {
@@ -266,16 +262,16 @@ h1:focus-visible {
 .stack {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 1.25rem;
 }
 
 /* The framework renders this one empty; the second rule gives it its text. */
 .blazor-error-boundary {
-    padding: 12px 16px;
-    border: 1px solid var(--ev-danger-border);
+    padding: 0.75rem 0.875rem;
     border-radius: var(--ev-radius);
     background: var(--ev-danger-tint);
     color: var(--ev-danger);
+    font-weight: 600;
 }
 
 .blazor-error-boundary::after {

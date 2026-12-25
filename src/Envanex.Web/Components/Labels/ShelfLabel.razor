@@ -1,0 +1,48 @@
+@*
+    A product as the label on its shelf: name, code, barcode and price, in the proportions of a printed one.
+    Its measures follow its own width, so the same label fits a shelf, a panel and a phone.
+*@
+
+<div class="label">
+    <div class="label-face">
+        <p class="label-name">@Name</p>
+        <p class="label-code @CodeSize">@Code</p>
+        <div class="label-foot">
+            @if (_barcode is not null)
+            {
+                <svg class="label-bars" viewBox="0 0 @_barcode.Width 1" preserveAspectRatio="none" fill="currentColor" aria-hidden="true">
+                    <path d="@_barcode.Path" />
+                </svg>
+            }
+            <p class="label-price"><span class="label-unit">@Unit fiyatı</span> @Price</p>
+        </div>
+    </div>
+</div>
+
+@code {
+    private Code128? _barcode;
+
+    [Parameter, EditorRequired]
+    public string Code { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Unit { get; set; } = string.Empty;
+
+    /// <summary>The list price as it is shown, with its currency.</summary>
+    [Parameter, EditorRequired]
+    public string Price { get; set; } = string.Empty;
+
+    // A code may have up to 50 characters. The two large sizes are for one line of 12 and of 14 ordinary
+    // letters. A longer code is set small, and one that is too wide for its line goes on in the next.
+    private string CodeSize => Code.Length switch
+    {
+        <= 12 => "label-code-large",
+        <= 14 => "label-code-medium",
+        _ => "label-code-small",
+    };
+
+    protected override void OnParametersSet() => _barcode = Code128.TryCreate(Code);
+}
