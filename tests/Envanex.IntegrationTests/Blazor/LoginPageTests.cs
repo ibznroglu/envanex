@@ -163,6 +163,26 @@ public sealed partial class LoginPageTests : IAsyncLifetime
         body.ShouldNotContain("aria-describedby");
     }
 
+    // The shelves are a picture made of text. Without the attribute a screen reader reads ten products,
+    // codes and prices included, before it reaches the form.
+    [Fact]
+    public async Task GetLoginPage_ShouldHideTheShelvesFromAScreenReader()
+    {
+        var body = await _client.GetStringAsync(CookieAuthHelper.LoginPath);
+
+        var shelves = Shelves().Match(body);
+        shelves.Success.ShouldBeTrue("The login page renders no shelves.");
+        shelves.Value.ShouldContain("aria-hidden=\"true\"");
+
+        // Every label of the page is in there, and nothing in there can take the focus.
+        var hidden = DivFrom(body, shelves.Index);
+        LabelCode().Count(hidden).ShouldBeGreaterThan(0, "Control: the shelves hold labels.");
+        LabelCode().Count(hidden).ShouldBe(LabelCode().Count(body), "A label stands outside the hidden shelves.");
+        hidden.ShouldNotContain("<a ");
+        hidden.ShouldNotContain("<button");
+        hidden.ShouldNotContain("<input");
+    }
+
     [Fact]
     public async Task PostLoginForm_WithNoAntiforgeryToken_ShouldReturn400()
     {
@@ -216,8 +236,35 @@ public sealed partial class LoginPageTests : IAsyncLifetime
         return WebUtility.HtmlDecode(match.Groups["message"].Value);
     }
 
+    /// <summary>The div that starts at <paramref name="start"/>, up to its own closing tag.</summary>
+    private static string DivFrom(string body, int start)
+    {
+        var depth = 0;
+
+        foreach (Match tag in DivTag().Matches(body, start))
+        {
+            depth += tag.Value == "</div>" ? -1 : 1;
+
+            if (depth == 0)
+            {
+                return body[start..(tag.Index + tag.Length)];
+            }
+        }
+
+        throw new InvalidOperationException("The div is never closed.");
+    }
+
     [GeneratedRegex("<div id=\"login-error\"[^>]*>(?<message>[^<]*)</div>")]
     private static partial Regex LoginError();
+
+    [GeneratedRegex("<div class=\"rails\"[^>]*>")]
+    private static partial Regex Shelves();
+
+    [GeneratedRegex("<div[ >]|</div>")]
+    private static partial Regex DivTag();
+
+    [GeneratedRegex("<p class=\"label-code ")]
+    private static partial Regex LabelCode();
 
     [GeneratedRegex("<input[^>]*aria-describedby=\"login-error\"")]
     private static partial Regex DescribedByTheError();

@@ -1,0 +1,54 @@
+@inherits LayoutComponentBase
+@using Envanex.Web.Components.Labels
+@* The way in. What the app is stands beside the form, or above it on a narrow screen. *@
+
+<LabelFontPreload />
+
+<main class="entrance">
+    <div class="showcase">
+        <BrandMark />
+        <p class="slogan">Depodaki her ürün,<br />tek listede.</p>
+        <p class="slogan-detail">Kodunu yazın; birimi, liste fiyatı ve kritik seviyesi karşınızda.</p>
+        @* A picture made of text: a screen reader would read ten products before it reaches the form. *@
+        <div class="rails" aria-hidden="true">
+            @foreach (var rail in Rails)
+            {
+                <div class="rail">
+                    @foreach (var product in rail)
+                    {
+                        <ShelfLabel Code="@product.Code" Name="@product.Name" Unit="@product.Unit" Price="@product.Price" />
+                    }
+                </div>
+            }
+        </div>
+    </div>
+    <div class="entrance-body">
+        <div class="entrance-column">
+            @Body
+            <p class="muted source">Envanex açık kaynaklı bir projedir. <a href="https://github.com/ibznroglu/envanex">Kaynak kodunu inceleyin</a></p>
+        </div>
+    </div>
+</main>
+
+@code {
+    private sealed record Product(string Code, string Name, string Unit, string Price);
+
+    // Examples, not data. Nobody has signed in yet, so the page shows nothing from the database.
+    private static readonly Product[][] Rails =
+    [
+        [
+            new("KBL-NYAF-25-SY", "NYAF kablo 2,5 mm², siyah", "metre", "19,40 TL"),
+            new("RLM-6308-ZZ", "Rulman 6308 ZZ", "adet", "236,00 TL"),
+            new("MTR-AC-15KW", "Asenkron motor 1,5 kW", "adet", "8.950,00 TL"),
+            new("CVT-M8X40-A2", "İmbus cıvata M8×40", "adet", "6,85 TL"),
+            new("PNO-FST-8", "Pnömatik rakor 8 mm", "adet", "3,15 $"),
+        ],
+        [
+            new("YAG-HD46-20", "Hidrolik yağ ISO 46, 20 litre", "bidon", "2.480,00 TL"),
+            new("ELD-NTR-L", "Nitril eldiven L", "kutu", "189,00 TL"),
+            new("RDK-SK32-10", "Redüktör SK 32, oran 1:10", "adet", "412,00 €"),
+            new("SNS-IND-M12", "Endüktif sensör M12", "adet", "18,40 €"),
+            new("VNA-KRS-34", "Küresel vana 3/4″", "adet", "214,00 TL"),
+        ],
+    ];
+}

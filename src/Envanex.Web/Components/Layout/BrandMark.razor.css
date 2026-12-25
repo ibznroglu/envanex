@@ -1,12 +1,5 @@
 .brand {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    color: var(--ev-primary);
-}
-
-.brand-name {
-    color: var(--ev-text-title);
-    font-size: 1.125rem;
-    font-weight: 700;
+    display: block;
+    width: auto;
+    height: 1.375rem;
 }

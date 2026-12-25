@@ -21,14 +21,13 @@
 
 
 #components-reconnect-modal {
-    background-color: var(--ev-surface);
+    background-color: var(--ev-page);
     color: var(--ev-text);
     width: 20rem;
     margin: 20vh auto;
     padding: 2rem;
-    border: 1px solid var(--ev-border);
-    border-radius: var(--ev-radius-card);
-    box-shadow: var(--ev-shadow-card);
+    border: 2px solid var(--ev-text);
+    border-radius: var(--ev-radius);
     opacity: 0;
     transition: display 0.5s allow-discrete, overlay 0.5s allow-discrete;
     animation: components-reconnect-modal-fadeOutOpacity 0.5s both;

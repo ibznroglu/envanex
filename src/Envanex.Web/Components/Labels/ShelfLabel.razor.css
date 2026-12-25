@@ -1,0 +1,82 @@
+/* Every length is a share of the label's own width (cqi), from a label drawn 100 wide and 50 high. */
+
+.label {
+    container-type: inline-size;
+}
+
+.label-face {
+    display: flex;
+    flex-direction: column;
+    min-height: 50cqi;
+    padding: 4.6cqi 5cqi 4.4cqi;
+    border-radius: 1cqi;
+    background: var(--ev-page);
+    color: var(--ev-text);
+}
+
+.label-name {
+    overflow: hidden;
+    font-size: 5.1cqi;
+    font-weight: 700;
+    line-height: 1.15;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.label-code {
+    margin-top: 1.2cqi;
+    font-family: var(--ev-font-label);
+    font-weight: 850;
+    line-height: 0.92;
+    letter-spacing: -0.012em;
+    overflow-wrap: anywhere;
+}
+
+.label-code-large {
+    font-size: 18cqi;
+}
+
+.label-code-medium {
+    font-size: 15.5cqi;
+}
+
+.label-code-small {
+    font-size: 8.4cqi;
+}
+
+.label-foot {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 4cqi;
+    margin-top: auto;
+    padding-top: 2cqi;
+}
+
+/* A long price takes its room from the barcode. */
+.label-bars {
+    flex: 0 1 45cqi;
+    min-width: 0;
+    height: 11.5cqi;
+}
+
+.label-price {
+    flex: none;
+    max-width: 100%;
+    margin-left: auto;
+    font-family: var(--ev-font-label);
+    font-size: 11cqi;
+    font-weight: 800;
+    line-height: 0.78;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+.label-unit {
+    display: block;
+    margin-bottom: 2cqi;
+    font-family: var(--ev-font);
+    font-size: 4.2cqi;
+    font-weight: 600;
+    line-height: 1;
+}
