@@ -1,0 +1,5 @@
+/* Sits closer to the title than the card's own gap. */
+.lead {
+    margin-top: -14px;
+    font-size: 0.875rem;
+}

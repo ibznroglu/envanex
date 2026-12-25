@@ -1,0 +1,17 @@
+@* A page's title, said once and shown twice: in the browser tab, and as the page's h1. Every page
+   starts with it. *@
+
+<PageTitle>@(HasError ? "Hata: " : "")@Title · Envanex</PageTitle>
+<h1 class="page-heading">@Title</h1>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Whether the page came back with an error. A screen reader reads the tab's title first, so the
+    /// title says so too.
+    /// </summary>
+    [Parameter]
+    public bool HasError { get; set; }
+}

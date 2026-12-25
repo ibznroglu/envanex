@@ -1,0 +1,21 @@
+.card-page {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 24px 16px;
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    width: 100%;
+    max-width: 340px;
+    padding: 28px 24px;
+}
+
+.card ::deep .page-heading {
+    font-size: 1.5rem;
+}

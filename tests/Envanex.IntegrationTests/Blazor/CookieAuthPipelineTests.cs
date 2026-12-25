@@ -15,7 +15,7 @@ namespace Envanex.IntegrationTests.Blazor;
 [Collection(DatabaseCollection.Name)]
 public sealed class CookieAuthPipelineTests
 {
-    private const string NotFoundPageMarker = "Sorry, the content you are looking for does not exist.";
+    private const string NotFoundPageMarker = "id=\"not-found-message\"";
 
     private readonly SqlServerFixture _fixture;
 

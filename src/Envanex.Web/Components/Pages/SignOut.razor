@@ -1,27 +1,32 @@
 @page "/sign-out"
 @using Envanex.Web.Authentication
+@layout CardLayout
 @* Signed in, whatever the role: a user who holds none must still be able to leave. *@
 @attribute [Authorize]
 @inject CookieSignInService SignInService
 @inject NavigationManager Navigation
 
 @*
-    A page rather than a form inside NavMenu: a named form handler in a layout component under static
-    server rendering is an unverified mechanism. A POST behind a confirm button rather than a GET,
-    so that a link or an image on another page cannot sign the user out.
+    The one sign-out of a browser session that a user asks for: the button in the shell posts
+    straight to this page's handler, and the page itself is for a user who arrives by its address, as
+    the 403 body asks a user without a role to do. A session that fails its check is ended elsewhere,
+    by SessionCookieValidator. A POST rather than a GET, so that a link or an image on another page
+    cannot sign the user out.
 *@
 
-<PageTitle>Oturumu kapat</PageTitle>
-
-<h1>Oturumu kapat</h1>
+<PageHeading Title="Oturumu kapat" />
 
 <p>Oturumu kapatmak istediğinizden emin misiniz?</p>
 
-<EditForm Model="_confirmation" FormName="sign-out" method="post" OnSubmit="SignOutAsync">
-    <button type="submit" class="btn btn-primary">Oturumu kapat</button>
+<EditForm Model="_confirmation" FormName="@FormName" method="post" OnSubmit="SignOutAsync" class="stack">
+    <button type="submit" class="button">Oturumu kapat</button>
+    <a class="button button-outline" href="">Vazgeç</a>
 </EditForm>
 
 @code {
+    /// <summary>The form's name; the shell's sign-out button posts it as _handler.</summary>
+    public const string FormName = "sign-out";
+
     // EditForm needs a model to render, and rendering is what emits the antiforgery field. The form
     // posts no fields of its own.
     private readonly object _confirmation = new();
@@ -36,6 +41,6 @@
 
         await SignInService.SignOutAsync(httpContext);
 
-        Navigation.NavigateTo("/login");
+        Navigation.NavigateTo($"/login?{Login.NoticeParameter}={Login.SignedOutNotice}");
     }
 }

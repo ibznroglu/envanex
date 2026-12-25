@@ -3,6 +3,7 @@
 @using Envanex.Web.Controllers
 @using Envanex.Web.Extensions
 @using Microsoft.AspNetCore.RateLimiting
+@layout CardLayout
 @attribute [AllowAnonymous]
 @* The same named policy as POST /api/auth/login, so the form cannot be used to go round it. The
    policy delegate in Program.cs limits POSTs only; rendering the form spends no permit. *@
@@ -11,34 +12,57 @@
 @inject NavigationManager Navigation
 
 @*
-    Statically server-rendered on purpose, and therefore plain markup and an EditForm with no Radzen
-    component: signing in writes Set-Cookie, which needs the HttpContext of a live request, and
-    Radzen components need an interactive circuit that has none. EditForm renders the antiforgery
-    field itself.
+    Statically server-rendered on purpose, and therefore plain markup with no Radzen component:
+    signing in writes Set-Cookie, which needs the HttpContext of a live request. It also keeps the
+    page small, because neither Radzen's theme nor its script is loaded here. EditForm renders the
+    antiforgery field itself.
 *@
 
-<PageTitle>Giriş</PageTitle>
+<PageHeading Title="Giriş yap" HasError="@(_errorMessage is not null)" />
 
-<h1>Giriş yap</h1>
+<p class="muted lead">Stok ve envanter yönetimi</p>
 
 @if (_errorMessage is not null)
 {
-    <div id="login-error" class="alert alert-danger" role="alert">@_errorMessage</div>
+    <div class="notice notice-danger">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7.5v5" />
+            <path d="M12 16.5h.01" />
+        </svg>
+        <div id="login-error" role="alert">@_errorMessage</div>
+    </div>
+}
+else if (Notice == SignedOutNotice)
+{
+    <div class="notice notice-info">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M8 12.5l2.5 2.5L16 9.5" />
+        </svg>
+        <div id="login-notice" role="status">Oturumunuz kapatıldı.</div>
+    </div>
 }
 
-<EditForm Model="Input" FormName="login" method="post" OnSubmit="SignInAsync">
-    <div class="mb-3">
-        <label for="login-email" class="form-label">E-posta</label>
-        <InputText id="login-email" type="email" class="form-control" autocomplete="username" @bind-Value="Input.Email" />
+<EditForm Model="Input" FormName="login" method="post" OnSubmit="SignInAsync" class="stack">
+    <div class="field">
+        <label for="login-email">E-posta</label>
+        <InputText id="login-email" type="email" autocomplete="username" aria-describedby="@ErrorId" @bind-Value="Input.Email" />
     </div>
-    <div class="mb-3">
-        <label for="login-password" class="form-label">Parola</label>
-        <InputText id="login-password" type="password" class="form-control" autocomplete="current-password" @bind-Value="Input.Password" />
+    <div class="field">
+        <label for="login-password">Parola</label>
+        <InputText id="login-password" type="password" autocomplete="current-password" aria-describedby="@ErrorId" @bind-Value="Input.Password" />
     </div>
-    <button type="submit" class="btn btn-primary">Giriş yap</button>
+    <button type="submit" class="button">Giriş yap</button>
 </EditForm>
 
 @code {
+    /// <summary>The query parameter that names a notice for this page to show.</summary>
+    public const string NoticeParameter = "notice";
+
+    /// <summary>The notice that the sign-out page asks for.</summary>
+    public const string SignedOutNotice = "signed-out";
+
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
 
@@ -47,9 +71,26 @@
     [SupplyParameterFromForm]
     private LoginInput Input { get; set; } = default!;
 
+    /// <summary>What the page before this one asks this page to say; anything unknown says nothing.</summary>
+    [SupplyParameterFromQuery(Name = NoticeParameter)]
+    private string? Notice { get; set; }
+
     private string? _errorMessage;
 
-    protected override void OnInitialized() => Input ??= new();
+    // Ties the message to the fields, so a screen reader repeats it when one of them takes the focus.
+    private string? ErrorId => _errorMessage is null ? null : "login-error";
+
+    protected override void OnInitialized()
+    {
+        Input ??= new();
+
+        // Someone who is signed in already has no use for the form. Only the GET: a post is a sign-in
+        // attempt, whoever sends it.
+        if (HttpContext is { User.Identity.IsAuthenticated: true } httpContext && HttpMethods.IsGet(httpContext.Request.Method))
+        {
+            Navigation.NavigateTo("/");
+        }
+    }
 
     private async Task SignInAsync()
     {

@@ -1,0 +1,24 @@
+.account {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.account-email {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sign-out {
+    border-color: var(--ev-border-strong);
+    background: var(--ev-surface);
+    color: var(--ev-text);
+}
+
+.sign-out:hover {
+    background: var(--ev-surface-muted);
+    color: var(--ev-text-title);
+}

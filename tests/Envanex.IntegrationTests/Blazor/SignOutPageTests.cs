@@ -46,6 +46,7 @@ public sealed class SignOutPageTests : IAsyncLifetime
 
         response.StatusCode.ShouldBe(HttpStatusCode.Found);
         CookieAuthHelper.GetRedirectPath(response).ShouldBe(CookieAuthHelper.LoginPath);
+        response.Headers.Location.ShouldNotBeNull().OriginalString.ShouldEndWith("?notice=signed-out");
 
         // Clearing a cookie is a Set-Cookie with an expiry in the past.
         CookieAuthHelper.GetAuthCookieHeaders(response)

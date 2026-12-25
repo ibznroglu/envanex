@@ -102,6 +102,68 @@ public sealed partial class LoginPageTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task PostLoginForm_WithAnInvalidPassword_ShouldTieTheMessageToBothFieldsAndToTheTab()
+    {
+        // From the address that a sign-out leaves behind, so the message also has to replace the notice.
+        const string afterSignOut = CookieAuthHelper.LoginPath + "?notice=signed-out";
+        var token = await CookieAuthHelper.ReadAntiforgeryTokenAsync(_client, afterSignOut);
+
+        using var response = await CookieAuthHelper.PostFormAsync(
+            _client,
+            afterSignOut,
+            CookieAuthHelper.LoginFormName,
+            token,
+            [new("Input.Email", TestEmail), new("Input.Password", WrongPassword)]);
+
+        var body = await response.Content.ReadAsStringAsync();
+
+        // A screen reader reads the tab's title when the page comes back, and the description when a
+        // field takes the focus. Without these the message is only there for whoever sees it.
+        DescribedByTheError().Count(body).ShouldBe(2);
+        body.ShouldContain("<title>Hata: ");
+        body.ShouldNotContain("id=\"login-notice\"");
+    }
+
+    [Fact]
+    public async Task GetLoginPage_WhileSignedIn_ShouldRedirectToHome()
+    {
+        using var client = await CookieAuthHelper.SignInAsync(_fixture.WebApplicationFactory, TestEmail, TestPassword);
+
+        using var response = await client.GetAsync(CookieAuthHelper.LoginPath);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Found);
+        CookieAuthHelper.GetRedirectPath(response).ShouldBe("/");
+    }
+
+    // Only the page is closed to someone who is signed in. A post is a sign-in attempt, whoever sends
+    // it. The token comes from the sign-out page, because the login page no longer hands one out here.
+    [Fact]
+    public async Task PostLoginForm_WhileSignedIn_ShouldSignInAgain()
+    {
+        using var client = await CookieAuthHelper.SignInAsync(_fixture.WebApplicationFactory, TestEmail, TestPassword);
+        var token = await CookieAuthHelper.ReadAntiforgeryTokenAsync(client, CookieAuthHelper.SignOutPath);
+
+        using var response = await CookieAuthHelper.PostLoginFormAsync(client, token, TestEmail, TestPassword);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Found);
+        CookieAuthHelper.GetAuthCookieHeaders(response).ShouldHaveSingleItem();
+    }
+
+    // The notice comes from the address, so anyone can write one: the page knows its own notices and
+    // shows nothing for any other value.
+    [Theory]
+    [InlineData("?notice=signed-out", true)]
+    [InlineData("", false)]
+    [InlineData("?notice=your-account-was-closed", false)]
+    public async Task GetLoginPage_ShouldShowANoticeOnlyWhenItKnowsIt(string query, bool shown)
+    {
+        var body = await _client.GetStringAsync(CookieAuthHelper.LoginPath + query);
+
+        body.Contains("id=\"login-notice\"", StringComparison.Ordinal).ShouldBe(shown);
+        body.ShouldNotContain("aria-describedby");
+    }
+
+    [Fact]
     public async Task PostLoginForm_WithNoAntiforgeryToken_ShouldReturn400()
     {
         // The GET is still made, so the antiforgery cookie is present: only the form field is
@@ -156,4 +218,7 @@ public sealed partial class LoginPageTests : IAsyncLifetime
 
     [GeneratedRegex("<div id=\"login-error\"[^>]*>(?<message>[^<]*)</div>")]
     private static partial Regex LoginError();
+
+    [GeneratedRegex("<input[^>]*aria-describedby=\"login-error\"")]
+    private static partial Regex DescribedByTheError();
 }
