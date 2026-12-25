@@ -4,6 +4,8 @@
 - **Status:** decided by the project owner. This note records the visual
   direction only. It approves neither the security implementation of the
   one-click demo sign-in, nor a hosting choice, nor any performance threshold.
+- **Superseded in part:** on 2026-12-25, by `2026-12-25_visual-identity.md`. Its
+  table "What it replaces" goes through this note part by part.
 - **Source:** the design canvas "Envanex tasarim yonleri" (a private claude.ai
   artifact, version 24) and its 14-page PDF export, reviewed by the owner and an
   independent reviewer. The canvas is for visual evaluation only: it is not
