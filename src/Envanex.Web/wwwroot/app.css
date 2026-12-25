@@ -9,15 +9,8 @@
 
 /* Unchanged from the npm packages @fontsource-variable/sofia-sans and sofia-sans-extra-condensed 5.3.1
    (OFL-1.1, fonts/LICENSE.txt), where they end in -wght-normal. Each family has two files, because
-   Latin Extended holds ğ, Ğ, İ, ş and Ş, and Turkish text needs both. */
-@font-face {
-    font-family: "Sofia Sans Variable";
-    src: url("fonts/sofia-sans-latin.woff2") format("woff2");
-    font-weight: 1 1000;
-    font-display: swap;
-    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
+   Latin Extended holds ğ, Ğ, İ, ş and Ş, and Turkish text needs both. It comes first, as in the packages:
+   both ranges name ı, only the Latin file has it, and a browser asks the face that comes last. */
 @font-face {
     font-family: "Sofia Sans Variable";
     src: url("fonts/sofia-sans-latin-ext.woff2") format("woff2");
@@ -27,8 +20,8 @@
 }
 
 @font-face {
-    font-family: "Sofia Sans Extra Condensed Variable";
-    src: url("fonts/sofia-sans-extra-condensed-latin.woff2") format("woff2");
+    font-family: "Sofia Sans Variable";
+    src: url("fonts/sofia-sans-latin.woff2") format("woff2");
     font-weight: 1 1000;
     font-display: swap;
     unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
@@ -42,8 +35,16 @@
     unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
-/* What the reader sees until the files above arrive: the system's own letters, scaled to the same width.
-   Otherwise the text moves when the fonts change, and a code in Arial takes two lines of its label. */
+@font-face {
+    font-family: "Sofia Sans Extra Condensed Variable";
+    src: url("fonts/sofia-sans-extra-condensed-latin.woff2") format("woff2");
+    font-weight: 1 1000;
+    font-display: swap;
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* What the reader sees until the files above arrive: the system's own letters, scaled so that Arial is
+   about as wide. Otherwise the text moves when the fonts change, and a code takes two lines of its label. */
 @font-face {
     font-family: "Sofia Sans Fallback";
     src: local("Arial"), local("Liberation Sans"), local("Roboto");
@@ -188,8 +189,6 @@ h1:focus-visible {
 }
 
 .button-outline:hover {
-    border-color: var(--ev-primary);
-    background: var(--ev-primary);
     color: var(--ev-on-primary);
 }
 
@@ -235,11 +234,13 @@ h1:focus-visible {
     border-color: var(--ev-text);
 }
 
+/* The border shows only where the reader's own colours replace the background (forced colours). */
 .notice {
     display: flex;
     align-items: flex-start;
     gap: 0.625rem;
     padding: 0.75rem 0.875rem;
+    border: 1px solid transparent;
     border-radius: var(--ev-radius);
     background: var(--ev-surface-muted);
     font-weight: 600;
@@ -268,6 +269,7 @@ h1:focus-visible {
 /* The framework renders this one empty; the second rule gives it its text. */
 .blazor-error-boundary {
     padding: 0.75rem 0.875rem;
+    border: 1px solid transparent;
     border-radius: var(--ev-radius);
     background: var(--ev-danger-tint);
     color: var(--ev-danger);

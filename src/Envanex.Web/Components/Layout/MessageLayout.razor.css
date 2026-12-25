@@ -27,8 +27,8 @@
 
 .message ::deep .page-heading {
     font-family: var(--ev-font-label);
-    /* The second bound is for large text on a small phone, where one word would not fit the line. */
-    font-size: min(clamp(3.25rem, 9vw, 7rem), 18vw);
+    /* The second bound is for a phone, where one long word would not fit the line. */
+    font-size: min(7rem, 18vw);
     font-weight: 850;
     line-height: 0.9;
     letter-spacing: -0.012em;
@@ -49,5 +49,21 @@
 
     .message {
         font-size: 1.125rem;
+    }
+}
+
+/* A phone held sideways: all of it fits the first screen. */
+@media (max-height: 30em) and (pointer: coarse) {
+    .message-page {
+        padding-block: 1.25rem;
+    }
+
+    .message {
+        gap: 1rem;
+        padding-block: 1rem;
+    }
+
+    .message ::deep .page-heading {
+        font-size: min(4rem, 18vw);
     }
 }

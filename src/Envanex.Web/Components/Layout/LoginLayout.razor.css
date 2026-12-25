@@ -112,9 +112,11 @@
         padding-top: 2rem;
     }
 
+    /* At 200 % zoom a wide window turns into this layout. The sentence has to be as large here as it is
+       there, or the zoom does not double it (WCAG 2.2, 1.4.4). */
     .slogan {
         margin-top: 0;
-        font-size: clamp(2.75rem, 11vw, 6rem);
+        font-size: clamp(2.5rem, 14vw, 7rem);
     }
 
     .rails {
@@ -149,7 +151,6 @@
 
     .slogan {
         padding: 2rem 1.25rem 0 0;
-        font-size: clamp(2.5rem, 14vw, 4.5rem);
     }
 
     .slogan-detail {
@@ -184,13 +185,36 @@
     }
 }
 
-/* A small phone keeps the form in its first screen. */
-@media (max-width: 47.99em) and (max-height: 45em) {
+/* A low window has room for the form, and not for the shelves. */
+@media (max-width: 63.99em) and (max-height: 45em) {
     .rails {
         display: none;
     }
 
     .slogan-detail {
         padding-bottom: 1.5rem;
+    }
+}
+
+/* A phone held sideways: side by side again, so that the form is in the first screen. A desktop window with
+   zoomed text can be as low, and keeps the larger sentence of the rules above. The pointer tells the two
+   apart. */
+@media (min-width: 35em) and (max-width: 63.99em) and (max-height: 30em) and (pointer: coarse) {
+    .entrance {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: auto;
+    }
+
+    .slogan {
+        font-size: clamp(2.25rem, 6.6vw, 7rem);
+    }
+
+    .entrance-body {
+        padding: 1.25rem;
+    }
+
+    .entrance-column {
+        gap: 1rem;
+        margin: auto;
     }
 }

@@ -46,7 +46,7 @@ public sealed partial class Code128Tests
         Widths(barcode).ShouldBe(widths);
     }
 
-    // Capitals of Turkish are allowed in a product's code, and Code 128 has none of them. Such a label shows
+    // Turkish capitals are allowed in a product's code, and code set B has none of them. Such a label shows
     // no barcode; a wrong one would send the reader to another product.
     [Theory]
     [InlineData("ÇELİK-10")]
@@ -55,17 +55,26 @@ public sealed partial class Code128Tests
     public void TryCreate_WithoutTheCharacters_ShouldDrawNothing(string text)
         => Code128.TryCreate(text).ShouldBeNull();
 
+    /// <summary>The widths of the drawing's bars and of the spaces between them, in turn.</summary>
     private static string Widths(Code128 barcode)
     {
+        var bars = Bar().Matches(barcode.Path);
+        string.Concat(bars.Select(bar => bar.Value)).ShouldBe(barcode.Path, "The path draws something that is not a bar.");
+
         var widths = new StringBuilder();
         var position = 0;
 
-        foreach (Match bar in Bar().Matches(barcode.Path))
+        foreach (Match bar in bars)
         {
             var start = int.Parse(bar.Groups["start"].ValueSpan, CultureInfo.InvariantCulture);
 
-            if (start > position)
+            if (bar.Index == 0)
             {
+                start.ShouldBe(0, "The first bar has to start at the left edge.");
+            }
+            else
+            {
+                start.ShouldBeGreaterThan(position, "Two bars that touch are one bar to a reader.");
                 widths.Append(start - position);
             }
 

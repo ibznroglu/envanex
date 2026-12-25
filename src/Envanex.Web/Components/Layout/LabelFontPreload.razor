@@ -1,7 +1,7 @@
-@* The label face, for the layouts whose titles are set in it. App.razor preloads the text face for every
-   page; a preload that a page does not use is a download for nothing. *@
+@* The label face, for the layouts that use it. App.razor preloads the text face for every page; a preload
+   that a page does not use is a download for nothing. That is why the face's second file is not here: it
+   holds ğ, Ğ, İ, ş and Ş, and a page that sets one of them in this face fetches it. *@
 
 <HeadContent>
     <link rel="preload" href="fonts/sofia-sans-extra-condensed-latin.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="fonts/sofia-sans-extra-condensed-latin-ext.woff2" as="font" type="font/woff2" crossorigin />
 </HeadContent>

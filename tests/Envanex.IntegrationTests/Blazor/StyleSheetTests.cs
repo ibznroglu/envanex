@@ -79,12 +79,16 @@ public sealed partial class StyleSheetTests
         urls.ShouldNotBeEmpty("Control: app.css loads its fonts by url().");
         urls.Where(url => !File.Exists(Path.Combine(WebDirectory, "wwwroot", url))).ShouldBeEmpty();
 
-        // The text face by every page, the label face by the layouts that ask for it. A preload of any
-        // other address downloads a file that no page uses.
+        // The label face's Latin Extended file waits for a page that sets one of its letters in that face. The
+        // others are preloaded: the text face by every page, the label face by the layouts that ask for it. A
+        // preload of any other address downloads a file that no page uses.
+        const string onDemand = "fonts/sofia-sans-extra-condensed-latin-ext.woff2";
+        urls.ShouldContain(onDemand);
+
         new[] { "App.razor", Path.Combine("Layout", "LabelFontPreload.razor") }
             .SelectMany(file => Preload().Matches(ReadComponent(file)))
             .Select(match => match.Groups["path"].Value)
-            .ShouldBe(urls, ignoreOrder: true);
+            .ShouldBe(urls.Where(url => url != onDemand), ignoreOrder: true);
     }
 
     [Fact]

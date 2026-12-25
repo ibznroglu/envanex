@@ -40,7 +40,21 @@ public sealed partial class ShelfLabelTests
 
         label.ShouldNotContain("<svg");
         label.ShouldContain("VİDA-8");
+        label.ShouldContain("Cıvata M8×40");
+        label.ShouldContain("adet fiyatı");
         label.ShouldContain("6,85 TL");
+    }
+
+    // The bars themselves are Code128Tests' business. Here they have to be drawn, and to fill their frame.
+    [Fact]
+    public async Task Label_ShouldDrawTheBarcodeOfItsCode()
+    {
+        var barcode = Code128.TryCreate("VIDA-8").ShouldNotBeNull();
+
+        var label = await RenderAsync("VIDA-8");
+
+        label.ShouldContain($"viewBox=\"0 0 {barcode.Width} 1\"");
+        label.ShouldContain($"d=\"{barcode.Path}\"");
     }
 
     private static async Task<string> RenderAsync(string code)
@@ -51,7 +65,7 @@ public sealed partial class ShelfLabelTests
         var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
         {
             [nameof(ShelfLabel.Code)] = code,
-            [nameof(ShelfLabel.Name)] = "Vida",
+            [nameof(ShelfLabel.Name)] = "Cıvata M8×40",
             [nameof(ShelfLabel.Unit)] = "adet",
             [nameof(ShelfLabel.Price)] = "6,85 TL",
         });
