@@ -36,20 +36,12 @@ else if (Product is not null)
             <PageHeading Title="@Product.Name" />
         </ProductFacts>
     </div>
-    @if (_isReadInTheCircuit)
-    {
-        @* The router looks for a heading when the page shows. This one comes with the product, after that. *@
-        <FocusOnNavigate RouteData="ThisPage" Selector="h1" />
-    }
 }
 
 @code {
-    private static readonly RouteData ThisPage = new(typeof(ProductDetail), new Dictionary<string, object?>());
-
     private readonly LatestCall _loading = new();
 
     private Guid? _shown;
-    private bool _isReadInTheCircuit;
     private string? _problem;
 
     [Parameter]
@@ -79,7 +71,6 @@ else if (Product is not null)
 
     private async Task LoadAsync()
     {
-        _isReadInTheCircuit = RendererInfo.IsInteractive;
         _problem = null;
         Product = null;
 

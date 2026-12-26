@@ -24,6 +24,7 @@ public sealed class UseCaseInvokerTests : IDisposable
     private const int DeniedEventId = 3301;
     private const int DeadlineExceededEventId = 3302;
     private const int DatabaseFaultEventId = 3303;
+    private const int BugInAnAbandonedCallEventId = 3304;
 
     private static readonly TimeSpan RealTimeBound = TimeSpan.FromSeconds(10);
 
@@ -222,6 +223,57 @@ public sealed class UseCaseInvokerTests : IDisposable
         _userNow.SignIn(EnvanexRoles.Viewer);
 
         (await Should.ThrowAsync<InvalidOperationException>(() => AskAsync())).ShouldBeSameAs(bug);
+        _logs.Records.ShouldBeEmpty("The caller has it.");
+    }
+
+    // Nobody waits for such a call any more, so without the log nobody would hear of the bug.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReadAsync_WhenACallThatWasGivenUpEndsInABug_ShouldLogIt(bool isGivenUpByItsCaller)
+    {
+        var bug = new InvalidOperationException("A bug.");
+        var late = new TaskCompletionSource<Result<string>>();
+        using var caller = new CancellationTokenSource();
+        _useCase.Run = _ => late.Task;
+        _userNow.SignIn(EnvanexRoles.Viewer);
+        var call = AskAsync(caller.Token);
+
+        if (isGivenUpByItsCaller)
+        {
+            await caller.CancelAsync();
+            await Should.ThrowAsync<OperationCanceledException>(() => call.WaitAsync(RealTimeBound));
+        }
+        else
+        {
+            _clock.Advance(UseCaseInvoker.Deadline);
+            (await call.WaitAsync(RealTimeBound)).Status.ShouldBe(UseCaseStatus.Unavailable);
+        }
+
+        _logs.WithEventId(BugInAnAbandonedCallEventId).ShouldBeEmpty("Control: the call has not ended yet.");
+        late.SetException(bug);
+
+        var record = await _logs.WaitForAsync(BugInAnAbandonedCallEventId);
+        record.Level.ShouldBe(LogLevel.Error);
+        record.Exception.ShouldBe(bug);
+    }
+
+    // The caller hears of its own cancellation, and not of a bug that comes at the same moment.
+    [Fact]
+    public async Task ReadAsync_WhenABugComesWithTheCallersCancellation_ShouldLogIt()
+    {
+        var bug = new InvalidOperationException("A bug.");
+        using var caller = new CancellationTokenSource();
+        _useCase.Run = _ =>
+        {
+            caller.Cancel();
+
+            return Task.FromException<Result<string>>(bug);
+        };
+        _userNow.SignIn(EnvanexRoles.Viewer);
+
+        await Should.ThrowAsync<OperationCanceledException>(() => AskAsync(caller.Token));
+        _logs.WithEventId(BugInAnAbandonedCallEventId).ShouldHaveSingleItem().Exception.ShouldBe(bug);
     }
 
     private static async Task<Result<string>> ListenAsync(CancellationToken token)

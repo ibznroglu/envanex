@@ -68,6 +68,7 @@ public sealed partial class ProductPagesTests : IAsyncLifetime
     [InlineData("/?sort=-name", "WIRE-3 PIPE-2 BOLT-1")]
     [InlineData("/?unit=MT&status=active", "PIPE-2")]
     [InlineData("/?status=gone&sort=weight&page=abc&colour=red", "BOLT-1 PIPE-2 WIRE-3")]
+    [InlineData("/?status=active&status=inactive", "BOLT-1 PIPE-2")]
     public async Task List_ShouldShowWhatItsAddressSays(string address, string codes)
     {
         await SeedThreeAsync();
@@ -86,6 +87,18 @@ public sealed partial class ProductPagesTests : IAsyncLifetime
         CheckedRadioText().Match(body).Groups["text"].Value.ShouldBe("Aktif");
         SelectedOption().Matches(body).Select(match => match.Groups["value"].Value).ShouldBe(["-price", "MT", "USD"]);
         SortedHeading().Matches(body).ShouldHaveSingleItem().Value.ShouldContain("descending");
+    }
+
+    // An address can outlive the last product of a unit. The list is empty then, and its filters have to say why.
+    [Fact]
+    public async Task List_NarrowedDownByWhatIsNoChoice_ShouldShowItInItsControlsAllTheSame()
+    {
+        await SeedManyAsync(1);
+
+        var body = await ReadAsync("/?unit=barrel&currency=EUR");
+
+        body.ShouldContain("Aradığınız gibi bir ürün yok.");
+        SelectedOption().Matches(body).Select(match => match.Groups["value"].Value).ShouldBe(["code", "BARREL", "EUR"]);
     }
 
     [Fact]

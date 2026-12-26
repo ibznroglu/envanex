@@ -177,6 +177,7 @@ public sealed class LiveCircuitTests : IAsyncLifetime
         line.Drop();
 
         await Expect(visit.Page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Yetkiniz yok");
+        await Expect(visit.Page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToBeFocusedAsync();
         await Expect(visit.Page.Locator("tbody tr")).ToHaveCountAsync(0);
         await Axe.ShouldFindNothingAsync(visit.Page);
         circuit.Connections.ShouldBe(2);
@@ -302,6 +303,7 @@ public sealed class LiveCircuitTests : IAsyncLifetime
     private static async Task ShouldShowThatTheSessionHasEndedAsync(IPage page)
     {
         await Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Oturumunuz sona erdi");
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToBeFocusedAsync();
         await Expect(page.Locator("tbody tr")).ToHaveCountAsync(0);
         await Expect(page.GetByRole(AriaRole.Link, new() { Name = "Giriş yap" })).ToHaveAttributeAsync("href", new Regex("notice=session-ended$"));
     }

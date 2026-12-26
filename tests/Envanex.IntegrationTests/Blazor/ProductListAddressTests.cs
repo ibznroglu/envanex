@@ -50,6 +50,7 @@ public sealed class ProductListAddressTests
     [InlineData("?search=%20%20")]
     [InlineData("?status=Active")]
     [InlineData("?unit=")]
+    [InlineData("?unit=LONGER-THAN-ANY-CODE-IS")]
     [InlineData("?currency=XYZ")]
     [InlineData("?sort=weight")]
     [InlineData("?sort=-")]
@@ -68,7 +69,13 @@ public sealed class ProductListAddressTests
         read.ToUri().ShouldBeEmpty();
     }
 
-    // The page's own parameters take the first as well, and the two must not read one address as two lists.
+    // The codes are kept in capitals, and the unit that the list goes by is the one that its filter shows.
+    [Fact]
+    public void Read_ShouldTakeAUnitInSmallLettersForTheUnit()
+        => ProductListAddress.FromUri(Root + "?unit=mt").ShouldBe(new ProductListAddress { Unit = "MT" });
+
+    // The page's own parameters take the first as well (ProductPagesTests), and the two must not read one address as
+    // two lists.
     [Fact]
     public void Read_WhenTheAddressSaysSomethingTwice_ShouldTakeTheFirst()
         => ProductListAddress.FromUri(Root + "?page=2&search=boru&page=3&search=vana").ToUri().ShouldBe("?search=boru&page=2");

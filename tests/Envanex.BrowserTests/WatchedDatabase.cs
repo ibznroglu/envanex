@@ -17,8 +17,13 @@ internal sealed class WatchedDatabase : DbCommandInterceptor
     /// <summary>Until the answer is disposed of, every question ends in an exception that nobody expects.</summary>
     public IDisposable HaveABug() => Until(_ => throw new InvalidOperationException("A bug, made by a test."));
 
-    /// <summary>Until the answer is disposed of, every question is answered later than a page takes to show.</summary>
-    public IDisposable AnswerLate() => Until(token => Task.Delay(TimeSpan.FromMilliseconds(400), token));
+    /// <summary>Until the answer is disposed of, no question is answered.</summary>
+    public IDisposable KeepEverybodyWaiting()
+    {
+        var goesOn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        return Until(goesOn.Task.WaitAsync, goesOn.SetResult);
+    }
 
     public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
         DbCommand command,
@@ -36,17 +41,21 @@ internal sealed class WatchedDatabase : DbCommandInterceptor
         return await base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
     }
 
-    private Spell Until(Func<CancellationToken, Task> happens)
+    private Spell Until(Func<CancellationToken, Task> happens, Action? atTheEnd = null)
     {
         _beforeTheAnswer = happens;
 
-        return new Spell(this);
+        return new Spell(this, atTheEnd);
     }
 
     private sealed class Unreachable : DbException;
 
-    private sealed class Spell(WatchedDatabase database) : IDisposable
+    private sealed class Spell(WatchedDatabase database, Action? atTheEnd) : IDisposable
     {
-        public void Dispose() => database._beforeTheAnswer = null;
+        public void Dispose()
+        {
+            database._beforeTheAnswer = null;
+            atTheEnd?.Invoke();
+        }
     }
 }

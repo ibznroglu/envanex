@@ -26,7 +26,8 @@ namespace Envanex.Web.UseCases;
 /// </para>
 /// <para>
 /// A database fault is an outcome, because it is expected now and then and the page has a sentence for
-/// it. Every other exception is a bug and is not caught.
+/// it. Every other exception is a bug, and the caller gets it. In a call that nobody waits for any more it
+/// goes into the log.
 /// </para>
 /// </remarks>
 public sealed partial class UseCaseInvoker
@@ -94,14 +95,12 @@ public sealed partial class UseCaseInvoker
         }
         catch (Exception exception)
         {
-            ObserveFault(call);
-
             // The caller's token before the deadline, and the deadline before the fault: a query that
             // is cancelled may report it as a database error.
-            cancellationToken.ThrowIfCancellationRequested();
-
-            if (deadline.IsCancellationRequested)
+            if (cancellationToken.IsCancellationRequested || deadline.IsCancellationRequested)
             {
+                LogABugIn(call, typeof(TQuery).Name);
+                cancellationToken.ThrowIfCancellationRequested();
                 LogDeadlineExceeded(typeof(TQuery).Name, Deadline);
 
                 return UseCaseOutcome<TResponse>.Unavailable;
@@ -133,11 +132,17 @@ public sealed partial class UseCaseInvoker
         return false;
     }
 
-    // A call that is no longer waited for may still fail. Nobody awaits it then, so its exception is
-    // looked at here.
-    private static void ObserveFault(Task call)
+    // Nobody waits for this call any more, so nobody would hear of a bug in it. What a query ends with
+    // because it was stopped is no bug: a cancellation, or a fault that the database reports.
+    private void LogABugIn(Task call, string query)
         => _ = call.ContinueWith(
-            static completed => _ = completed.Exception,
+            ended =>
+            {
+                if (ended.Exception?.InnerException is { } fault && !IsDatabaseFault(fault))
+                {
+                    LogBugInAnAbandonedCall(query, fault);
+                }
+            },
             CancellationToken.None,
             TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
             TaskScheduler.Default);
@@ -167,4 +172,10 @@ public sealed partial class UseCaseInvoker
         Level = LogLevel.Error,
         Message = "{Query} failed on the database")]
     private partial void LogDatabaseFault(string query, Exception exception);
+
+    [LoggerMessage(
+        EventId = 3304,
+        Level = LogLevel.Error,
+        Message = "{Query} ended in a bug after it had been given up")]
+    private partial void LogBugInAnAbandonedCall(string query, Exception exception);
 }

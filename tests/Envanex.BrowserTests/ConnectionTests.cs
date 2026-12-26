@@ -25,28 +25,83 @@ public sealed class ConnectionTests
     {
         await using var visit = await _fixture.OpenAsReaderAsync();
         var (page, list) = (visit.Page, new ProductListPage(visit.Page));
-        var stands = new TaskCompletionSource();
-        await page.RouteAsync("**/_blazor/negotiate*", async route =>
-        {
-            await stands.Task;
-            await route.ContinueAsync();
-        });
+        var connect = await HoldTheConnectionAsync(page);
+
+        // An extension of the browser may put a button of its own among the page's. It is in the first HTML only, so
+        // every control after it is one further down there.
+        await page.AddInitScriptAsync(
+            """
+            new MutationObserver((_, observer) => {
+                const filters = document.querySelector(".filters");
+
+                if (filters) {
+                    observer.disconnect();
+                    filters.before(document.createElement("button"));
+                }
+            }).observe(document, { childList: true, subtree: true });
+            """);
 
         await page.GotoAsync("/");
-
-        // As an extension of the browser may do it. Every control of the page is one further down the document then.
-        await page.EvaluateAsync("() => document.body.prepend(document.createElement('button'))");
-        await page.GetByRole(AriaRole.Radio, new() { Name = "Pasif" }).CheckAsync();
+        await Expect(page.Locator(".products-head > button")).ToHaveCountAsync(1);
+        await page.GetByRole(AriaRole.Radio, new() { Name = "Aktif" }).CheckAsync();
         await list.Search.PressSequentiallyAsync("KL");
         await Expect(page).ToHaveURLAsync("/");
-        stands.SetResult();
+        connect();
 
-        await Expect(page).ToHaveURLAsync("/?search=KL&status=inactive");
-        await Expect(list.Count).ToHaveTextAsync("1 ürün");
+        await Expect(page).ToHaveURLAsync("/?search=KL&status=active");
+        await Expect(page.Locator(".products-head > button")).ToHaveCountAsync(0);
         await Expect(list.Search).ToBeFocusedAsync();
         await list.Search.PressSequentiallyAsync("P-W4");
         await Expect(list.Search).ToHaveValueAsync("KLP-W4");
-        await Expect(page).ToHaveURLAsync("/?search=KLP-W4&status=inactive");
+        await Expect(page).ToHaveURLAsync("/?search=KLP-W4&status=active");
+        visit.ShouldHaveNoComplaints();
+    }
+
+    // The skip link gives the focus to main, which is no control of the page's.
+    [Fact]
+    public async Task SkipLink_UsedBeforeTheConnectionStands_ShouldStillHaveSkippedTheBar()
+    {
+        await using var visit = await _fixture.OpenAsReaderAsync();
+        var page = visit.Page;
+        var connect = await HoldTheConnectionAsync(page);
+
+        await page.GotoAsync("/");
+        await page.Keyboard.PressAsync("Tab");
+        await page.Keyboard.PressAsync("Enter");
+        await Expect(page.GetByRole(AriaRole.Main)).ToBeFocusedAsync();
+        connect();
+
+        await visit.WaitForTheCircuitAsync();
+        await Expect(page.GetByRole(AriaRole.Main)).ToBeFocusedAsync();
+        visit.ShouldHaveNoComplaints();
+    }
+
+    // The first HTML had no product to show. By the time its heading comes the reader is typing.
+    [Fact]
+    public async Task Product_ReadOnlyOnceTheConnectionStands_ShouldLeaveTheFocusToItsReader()
+    {
+        await using var visit = await _fixture.OpenAsReaderAsync("/?search=RLM-6204-2RS");
+        var (page, list) = (visit.Page, new ProductListPage(visit.Page));
+        var product = "/products/" + await list.IdAsync(1);
+        var connect = await HoldTheConnectionAsync(page);
+
+        using (_fixture.Site.Database.GoDown())
+        {
+            await page.GotoAsync(product);
+            await Expect(page.GetByText("Ürün şu an alınamıyor.")).ToBeVisibleAsync();
+        }
+
+        await list.Search.PressSequentiallyAsync("KL");
+
+        using (_fixture.Site.Database.KeepEverybodyWaiting())
+        {
+            connect();
+            await visit.WaitForTheCircuitAsync();
+        }
+
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Rulman 6204 2RS");
+        await Expect(list.Search).ToBeFocusedAsync();
+        await Expect(list.Search).ToHaveValueAsync("KL");
         visit.ShouldHaveNoComplaints();
     }
 
@@ -91,5 +146,18 @@ public sealed class ConnectionTests
         await notice.GetByRole(AriaRole.Link, new() { Name = "Sayfayı yenile" }).ClickAsync();
         await Expect(notice).ToBeHiddenAsync();
         await Expect(list.Range).ToHaveTextAsync("41–60 arası, 69 üründen");
+    }
+
+    /// <summary>Lets the next page wait for its connection until the answer is called.</summary>
+    private static async Task<Action> HoldTheConnectionAsync(IPage page)
+    {
+        var goesOn = new TaskCompletionSource();
+        await page.RouteAsync("**/_blazor/negotiate*", async route =>
+        {
+            await goesOn.Task;
+            await route.ContinueAsync();
+        });
+
+        return goesOn.SetResult;
     }
 }

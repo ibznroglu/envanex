@@ -108,4 +108,27 @@ public sealed class AccessibilityTests
         await Expect(list.Range).ToHaveTextAsync("41–60 arası, 69 üründen");
         visit.ShouldHaveNoComplaints();
     }
+
+    // The link leaves the place that it leads to in the address. Reloaded or gone back to, that address has a fragment
+    // before the link adds its own, and an address with two of them leads nowhere.
+    [Fact]
+    public async Task SkipLink_AtTheAddressThatItLeavesBehind_ShouldLeadThereAgain()
+    {
+        await using var visit = await _fixture.OpenAsReaderAsync("/?page=2#main-content");
+        var page = visit.Page;
+        var (link, main) = (page.GetByRole(AriaRole.Link, new() { Name = "İçeriğe geç" }), page.GetByRole(AriaRole.Main));
+
+        for (var use = 1; use <= 2; use++)
+        {
+            await Expect(link).ToHaveAttributeAsync("href", "./?page=2#main-content");
+
+            // Not by the Tab key: the browser starts at the place that the address names, which is past the link.
+            await link.FocusAsync();
+            await page.Keyboard.PressAsync("Enter");
+            await Expect(main).ToBeFocusedAsync();
+            await Expect(page).ToHaveURLAsync("/?page=2#main-content");
+        }
+
+        visit.ShouldHaveNoComplaints();
+    }
 }

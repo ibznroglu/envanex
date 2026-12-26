@@ -128,11 +128,14 @@
     font-weight: 500;
 }
 
-/* A row under the pointer is yellow where it is a link, as it is while a finger is on it. */
-.products-list ::deep tbody tr:has(.row-link:hover),
-.products-list ::deep tbody tr:has(.row-link:active) {
+/* A row is grey under the pointer, and yellow while it is pressed: a tap answers at once, however late the
+   product comes. */
+.products-list ::deep tbody tr:hover {
+    background: var(--ev-surface-muted);
+}
+
+.products-list ::deep tbody tr:active {
     background: var(--ev-brand);
-    color: var(--ev-on-brand);
 }
 
 @media (max-width: 47.99em) {
@@ -259,10 +262,6 @@
 
     .products-list ::deep tbody tr {
         cursor: pointer;
-    }
-
-    .products-list ::deep tbody tr:hover {
-        background: var(--ev-surface-muted);
     }
 
     .products-list ::deep tbody tr.rz-state-highlight {

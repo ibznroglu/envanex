@@ -37,7 +37,7 @@
 <div class="products">
     <div class="products-list">
         <div class="products-head">
-            <PageHeading Title="Ürünler" />
+            <PageHeading @key="_tries" Title="Ürünler" />
             <p class="products-count" role="status">@Summary</p>
             <ProductFilters Address="List.Address" Choices="Choices" Changed="List.Go" />
         </div>
@@ -45,7 +45,7 @@
         {
             <div class="products-message" role="alert">
                 <p>@_problem</p>
-                <button type="button" class="button button-outline" @onclick="LoadMissingAsync">Yeniden dene</button>
+                <button type="button" class="button button-outline" @onclick="TryAgainAsync">Yeniden dene</button>
             </div>
         }
         else if (Products is { TotalCount: 0 })
@@ -67,13 +67,13 @@
             <AddressedDataGrid TItem="ProductListDto" class="products-grid" Data="Products?.Items" Count="Products?.TotalCount ?? 0"
                                PageNumber="_address.Page" PageSize="ProductListAddress.PageSize" LoadData="LeaveToTheAddress" Page="GoToPage" Sort="GoToOrder" IsLoading="_loading.IsRunning"
                                AllowPaging="true" AllowSorting="true" PageNumbersCount="5" PagerHorizontalAlign="HorizontalAlign.Justify" ShowPagingSummary="true"
-                               SelectionMode="DataGridSelectionMode.Single" Value="_selection" ValueChanged="Select" RowRender="MarkInactive">
+                               SelectionMode="DataGridSelectionMode.Single" @bind-Value="_selection" RowRender="MarkInactive">
                 <PagingSummaryTemplate>@Range</PagingSummaryTemplate>
                 <LoadingTemplate></LoadingTemplate>
                 <Columns>
                     <RadzenDataGridColumn TItem="ProductListDto" Property="@nameof(ProductListDto.Code)" Title="Kod" SortOrder="OrderOf(ProductSortField.Code)" SortOrderSequence="Directions" CssClass="cell-code" HeaderCssClass="cell-code">
                         <Template Context="product">
-                            <a class="row-link" href="products/@product.Id" @ref="_links[product.Id]" @onclick:stopPropagation>@product.Code</a>
+                            <a class="row-link" href="products/@product.Id" data-last-opened="@(product.Id == _lastOpened)" @onclick:stopPropagation>@product.Code</a>
                             <span class="row-code">@product.Code</span>
                         </Template>
                     </RadzenDataGridColumn>
@@ -115,13 +115,17 @@
 
     private readonly LatestCall _loading = new();
     private readonly LatestCall _loadingChoices = new();
-    private readonly Dictionary<Guid, ElementReference> _links = [];
 
     private ProductListAddress _address = new();
     private bool _hasAddress;
+
+    // The page that the rows are from. The address names the next one while its rows are on their way.
+    private int _shownPage;
+
     private IList<ProductListDto> _selection = [];
     private string? _problem;
-    private Guid? _returnsTo;
+    private int _tries;
+    private Guid? _lastOpened;
 
     [SupplyParameterFromQuery(Name = ProductListAddress.SearchParameter)]
     private string? Search { get; set; }
@@ -163,7 +167,7 @@
                 return null;
             }
 
-            var before = (_address.Page - 1) * ProductListAddress.PageSize;
+            var before = (_shownPage - 1) * ProductListAddress.PageSize;
 
             return $"{ProductText.Count(before + 1)}–{ProductText.Count(before + page.Items.Count)} arası, {ProductText.Count(page.TotalCount)} üründen";
         }
@@ -203,23 +207,21 @@
         await LoadMissingAsync();
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        // Back from a product: its row takes the focus, and the browser scrolls to it. On a wide window the
-        // row has no link to focus, and there it is the selected one.
-        if (_returnsTo is { } product && _links.TryGetValue(product, out var link))
-        {
-            _returnsTo = null;
-            await link.FocusAsync();
-        }
-    }
-
     private static void MarkInactive(RowRenderEventArgs<ProductListDto> row)
     {
         if (row.Data is { IsActive: false })
         {
             row.Attributes["class"] = "row-off";
         }
+    }
+
+    // The button goes away with its message, and the focus would go with it. A new heading takes the focus
+    // (app.js), so another try brings another heading.
+    private Task TryAgainAsync()
+    {
+        _tries++;
+
+        return LoadMissingAsync();
     }
 
     private Task LoadMissingAsync() => Task.WhenAll(
@@ -266,13 +268,15 @@
     private void Show(ProductPageDto page)
     {
         Products = page;
-        _links.Clear();
+        _shownPage = _address.Page;
 
         // The panel beside the list always has a product in it, as long as the list has one: the product
-        // that the user comes back from, or else the first.
-        var start = page.Items.FirstOrDefault(product => product.Id == List.LastOpened) ?? page.Items.FirstOrDefault();
+        // that the user comes back from, or else the first. On a narrow window there is no panel, and the row
+        // of the former takes the focus (app.js).
+        var opened = page.Items.FirstOrDefault(product => product.Id == List.LastOpened);
+        var start = opened ?? page.Items.FirstOrDefault();
         _selection = start is null ? [] : [start];
-        _returnsTo = start?.Id == List.LastOpened ? List.LastOpened : null;
+        _lastOpened = opened?.Id;
         List.LastOpened = null;
     }
 
@@ -280,17 +284,8 @@
     {
         var outcome = await _loadingChoices.RunAsync(token => UseCases.ReadAsync<GetProductListFiltersQuery, ProductListFiltersDto>(new GetProductListFiltersQuery(), token));
 
-        // Without them the filters offer "all" only, and the list still works.
+        // Without them the filters offer "all" and what the address asks for, and the list still works.
         Choices = outcome?.Value;
-    }
-
-    private void Select(IList<ProductListDto> selection)
-    {
-        // The grid lets a click on the selected row clear it. The panel would be empty then.
-        if (selection.Count > 0)
-        {
-            _selection = selection;
-        }
     }
 
     private SortOrder? OrderOf(ProductSortField field)

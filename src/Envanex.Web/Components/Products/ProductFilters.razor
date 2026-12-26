@@ -6,12 +6,15 @@
 
     A choice is reported as a change of the address, and not as an address: what the user has asked for
     since this was rendered, in the search field for example, stays asked for.
+
+    Each control has the name that its choice has in the address. By that name app.js knows it again when the
+    circuit takes the page over.
 *@
 
 <div class="filters">
     <label class="choice choice-sort">
         <span class="visually-hidden">Sıralama</span>
-        <select @bind:get="Address.SortValue" @bind:set="SortAsync">
+        <select name="@ProductListAddress.SortParameter" @bind:get="Address.SortValue" @bind:set="SortAsync">
             @foreach (var (sort, text) in Orders)
             {
                 <option value="@sort.SortValue">@text</option>
@@ -21,19 +24,19 @@
     </label>
     <fieldset class="segment">
         <legend class="visually-hidden">Durum</legend>
-        @foreach (var (value, text) in Statuses)
+        @foreach (var (isActive, value, text) in Statuses)
         {
             <label class="segment-item">
-                <input type="radio" name="product-status" checked="@(Address.IsActive == value)" @onchange="() => ChooseAsync(now => now with { IsActive = value })" />
+                <input type="radio" name="@ProductListAddress.StatusParameter" value="@value" checked="@(Address.IsActive == isActive)" @onchange="() => ChooseAsync(now => now with { IsActive = isActive })" />
                 <span>@text</span>
             </label>
         }
     </fieldset>
     <label class="choice">
         <span class="visually-hidden">Birim</span>
-        <select @bind:get="@(Address.Unit ?? string.Empty)" @bind:set="value => ChooseAsync(now => now with { Unit = Chosen(value) })">
+        <select name="@ProductListAddress.UnitParameter" @bind:get="@(Address.Unit ?? string.Empty)" @bind:set="value => ChooseAsync(now => now with { Unit = Chosen(value) })">
             <option value="">Bütün birimler</option>
-            @foreach (var unit in Choices?.Units ?? [])
+            @foreach (var unit in Units)
             {
                 <option value="@unit.Code">@unit.Name</option>
             }
@@ -42,9 +45,9 @@
     </label>
     <label class="choice">
         <span class="visually-hidden">Para birimi</span>
-        <select @bind:get="@(Address.Currency ?? string.Empty)" @bind:set="value => ChooseAsync(now => now with { Currency = Chosen(value) })">
+        <select name="@ProductListAddress.CurrencyParameter" @bind:get="@(Address.Currency ?? string.Empty)" @bind:set="value => ChooseAsync(now => now with { Currency = Chosen(value) })">
             <option value="">Bütün paralar</option>
-            @foreach (var currency in Choices?.CurrencyCodes ?? [])
+            @foreach (var currency in Currencies)
             {
                 <option value="@currency">@ProductText.CurrencyName(currency)</option>
             }
@@ -54,7 +57,12 @@
 </div>
 
 @code {
-    private static readonly (bool? IsActive, string Text)[] Statuses = [(null, "Tümü"), (true, "Aktif"), (false, "Pasif")];
+    private static readonly (bool? IsActive, string Value, string Text)[] Statuses =
+    [
+        (null, "", "Tümü"),
+        (true, ProductListAddress.ActiveStatus, "Aktif"),
+        (false, ProductListAddress.InactiveStatus, "Pasif"),
+    ];
 
     private static readonly (ProductListAddress Order, string Text)[] Orders =
     [
@@ -74,12 +82,34 @@
     [Parameter, EditorRequired]
     public ProductListAddress Address { get; set; } = default!;
 
-    /// <summary>What there is to choose from; null while it is not known, and then only "all" is offered.</summary>
+    /// <summary>What there is to choose from; null while it is not known.</summary>
     [Parameter, EditorRequired]
     public ProductListFiltersDto? Choices { get; set; }
 
     [Parameter, EditorRequired]
     public EventCallback<Func<ProductListAddress, ProductListAddress>> Changed { get; set; }
+
+    // The address can ask for a unit or a currency that is no choice: no product has it any more, or the choices
+    // could not be read. The list is narrowed down by it all the same, so the control has to say so.
+    private IEnumerable<ProductUnitDto> Units
+    {
+        get
+        {
+            var units = Choices?.Units ?? [];
+
+            return Address.Unit is { } asked && units.All(unit => unit.Code != asked) ? [.. units, new(asked, asked)] : units;
+        }
+    }
+
+    private IEnumerable<string> Currencies
+    {
+        get
+        {
+            var currencies = Choices?.CurrencyCodes ?? [];
+
+            return Address.Currency is { } asked && !currencies.Contains(asked) ? [.. currencies, asked] : currencies;
+        }
+    }
 
     private static ProductListAddress By(ProductSortField field, bool descending = false)
         => new() { Sort = field, Descending = descending };

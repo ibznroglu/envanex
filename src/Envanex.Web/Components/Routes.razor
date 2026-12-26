@@ -14,24 +14,11 @@
                 <NoAccess IsSignedIn="context.User.Identity?.IsAuthenticated == true" />
             </NotAuthorized>
         </AuthorizeRouteView>
-        @if (!RendererInfo.IsInteractive || HasLeftTheFirstPage(routeData))
+        @* It would also move the focus on a circuit's first page, where the reader may be typing by then. In the
+           circuit app.js does this. *@
+        @if (!RendererInfo.IsInteractive)
         {
             <FocusOnNavigate RouteData="routeData" Selector="h1" />
         }
     </Found>
 </Router>
-
-@code {
-    private Type? _firstPage;
-    private bool _hasLeftIt;
-
-    // The browser has opened a circuit's first page, not a step inside the circuit. By the time the circuit stands,
-    // its reader may be typing in it, and the focus is theirs (app.js carries it over).
-    private bool HasLeftTheFirstPage(RouteData routeData)
-    {
-        _firstPage ??= routeData.PageType;
-        _hasLeftIt |= routeData.PageType != _firstPage;
-
-        return _hasLeftIt;
-    }
-}

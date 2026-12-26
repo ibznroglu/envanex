@@ -60,6 +60,45 @@ public sealed class ProductListTests
         }
     }
 
+    // The panel shows the selected product, so the grid has to go on marking its row.
+    [Fact]
+    public async Task SelectedRow_ChosenOnceMore_ShouldStaySelected()
+    {
+        await using var visit = await _fixture.OpenAsReaderAsync();
+        var (page, list) = (visit.Page, new ProductListPage(visit.Page));
+        var code = await list.Code(2).InnerTextAsync();
+        await list.Row(2).ClickAsync();
+        await Expect(list.PanelCode).ToHaveTextAsync(code);
+
+        await list.Row(2).ClickAsync();
+        await page.Keyboard.PressAsync("Enter");
+
+        // The grid answers one thing after the other. When its mark has moved on, it has heard of both.
+        await page.Keyboard.PressAsync("ArrowDown");
+        await Expect(list.Row(3)).ToHaveClassAsync(new Regex("rz-state-focused"));
+        await Expect(list.Row(2)).ToHaveAttributeAsync("aria-selected", "true");
+        await Expect(list.PanelCode).ToHaveTextAsync(code);
+        visit.ShouldHaveNoComplaints();
+    }
+
+    // The pager says at once what was asked for. The range stands beside the rows, and belongs to them.
+    [Fact]
+    public async Task Range_WhileTheNextPageIsOnItsWay_ShouldBeThatOfTheRowsThatAreThere()
+    {
+        await using var visit = await _fixture.OpenAsReaderAsync();
+        var list = new ProductListPage(visit.Page);
+
+        using (_fixture.Site.Database.KeepEverybodyWaiting())
+        {
+            await list.PageButton(2).ClickAsync();
+            await Expect(list.PageButton(2)).ToHaveAttributeAsync("aria-current", "page");
+            await Expect(list.Range).ToHaveTextAsync("1–20 arası, 69 üründen");
+        }
+
+        await Expect(list.Range).ToHaveTextAsync("21–40 arası, 69 üründen");
+        visit.ShouldHaveNoComplaints();
+    }
+
     // The site's limiter counts requests, and 7c sets its numbers by this one (roadmap, known gaps).
     [Fact]
     public async Task FirstVisit_ShouldMakeSixteenRequestsAtMost()
@@ -238,8 +277,10 @@ public sealed class ProductListTests
             await Axe.ShouldFindNothingAsync(page);
         }
 
+        // The button goes away with the message, and the focus must not go with it.
         await page.GetByRole(AriaRole.Button, new() { Name = "Yeniden dene" }).ClickAsync();
         await Expect(list.Range).ToHaveTextAsync("41–60 arası, 69 üründen");
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToBeFocusedAsync();
         visit.ShouldHaveNoComplaints();
     }
 
@@ -270,16 +311,19 @@ public sealed class ProductListTests
     {
         await using var visit = await _fixture.OpenAsReaderAsync("/?search=RLM-6204-2RS", width: 390, height: 844);
         var page = visit.Page;
+        var heading = page.GetByRole(AriaRole.Heading, new() { Level = 1 });
 
         using (_fixture.Site.Database.GoDown())
         {
             await page.GetByRole(AriaRole.Link, new() { Name = "RLM-6204-2RS" }).ClickAsync();
             await Expect(page.GetByRole(AriaRole.Alert).GetByText("Ürün şu an alınamıyor.")).ToBeVisibleAsync();
+            await Expect(heading).ToBeFocusedAsync();
             await Axe.ShouldFindNothingAsync(page);
         }
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Yeniden dene" }).ClickAsync();
-        await Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Rulman 6204 2RS");
+        await Expect(heading).ToHaveTextAsync("Rulman 6204 2RS");
+        await Expect(heading).ToBeFocusedAsync();
         visit.ShouldHaveNoComplaints();
     }
 
@@ -294,12 +338,13 @@ public sealed class ProductListTests
 
         // Whoever does not see the new page is told of it: the focus goes to its heading, which comes with the
         // product and so after the page.
-        using (_fixture.Site.Database.AnswerLate())
+        using (_fixture.Site.Database.KeepEverybodyWaiting())
         {
             await row.ClickAsync();
-            await Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync(name);
+            await Expect(page).ToHaveURLAsync(new Regex("/products/"));
         }
 
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync(name);
         await Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToBeFocusedAsync();
         await Expect(page).ToHaveTitleAsync($"{name} · Envanex");
 
@@ -308,6 +353,36 @@ public sealed class ProductListTests
         await Expect(row).ToHaveTextAsync(code);
         await Expect(row).ToBeFocusedAsync();
         await Expect(row).ToBeInViewportAsync();
+        visit.ShouldHaveNoComplaints();
+    }
+
+    // A product can be late, and so can the list on the way back. By then the reader may be somewhere else, on the way
+    // back or in the search, and stays there.
+    [Fact]
+    public async Task Focus_ThatItsReaderHasMoved_ShouldNotFollowAPageThatIsLate()
+    {
+        await using var visit = await _fixture.OpenAsReaderAsync("/?search=RLM", width: 820, height: 1180);
+        var (page, list) = (visit.Page, new ProductListPage(visit.Page));
+        var back = page.GetByRole(AriaRole.Link, new() { Name = "Ürünler" });
+
+        using (_fixture.Site.Database.KeepEverybodyWaiting())
+        {
+            await list.Row(2).GetByRole(AriaRole.Link).ClickAsync();
+            await back.FocusAsync();
+        }
+
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToBeVisibleAsync();
+        await Expect(back).ToBeFocusedAsync();
+
+        using (_fixture.Site.Database.KeepEverybodyWaiting())
+        {
+            await page.Keyboard.PressAsync("Enter");
+            await Expect(list.Search).ToBeVisibleAsync();
+            await list.Search.FocusAsync();
+        }
+
+        await Expect(list.Rows).ToHaveCountAsync(3);
+        await Expect(list.Search).ToBeFocusedAsync();
         visit.ShouldHaveNoComplaints();
     }
 

@@ -11,8 +11,8 @@
     first part that adds a second page brings the menu. A page that was reached from another one names the
     way back in the bar (BackSection).
 
-    The page's h1 comes after the bar in the markup. FocusOnNavigate puts the focus on the h1, so the next
-    Tab has to land in the page and not on the sign-out button.
+    The page's h1 comes after the bar in the markup. When a page comes, its h1 takes the focus (PageHeading),
+    so the next Tab has to land in the page and not on the sign-out button.
 *@
 
 @* The target is the window that the page is in anyway. Blazor follows every link without one by itself, and to a
@@ -59,6 +59,7 @@
     public const string BackSection = "bar-back";
 
     // <base href="/"> makes a bare "#main-content" mean "/#main-content", so the link names the page
-    // it is on. The "./" keeps the address that the request came with a path, whatever it holds.
-    private string MainContentUrl => $"./{Navigation.ToBaseRelativePath(Navigation.Uri)}#main-content";
+    // it is on. The "./" keeps the address that the request came with a path, whatever it holds. The address
+    // can end in a fragment, this link's own once it has been used, and a second one would lead nowhere.
+    private string MainContentUrl => $"./{Navigation.ToBaseRelativePath(Navigation.Uri).Split('#')[0]}#main-content";
 }

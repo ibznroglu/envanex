@@ -13,9 +13,9 @@ function carryOverFromTheFirstHtml() {
         return;
     }
 
-    // The site's own. What an extension of the browser or a virus scanner adds to a page stands outside the shell.
-    const controls = ".skip-link, .shell :is(a[href], button, input, select, [tabindex='0'])";
-    const first = [...document.querySelectorAll(controls)];
+    // Whatever can have the focus. The skip link gives it to main, which is no control.
+    const stops = "a[href], button, input, select, [tabindex]";
+    const first = byName(document.querySelectorAll(stops));
     const changed = new Set();
     let focused = document.activeElement;
 
@@ -38,12 +38,12 @@ function carryOverFromTheFirstHtml() {
 
         observer.disconnect();
         untilThen.abort();
-        const second = document.querySelectorAll(controls);
+        const second = byName(document.querySelectorAll(stops));
 
-        first.forEach((then, index) => {
-            const now = second[index];
+        first.forEach((then, name) => {
+            const now = second.get(name);
 
-            if (now?.tagName !== then.tagName) {
+            if (!now) {
                 return;
             }
 
@@ -60,7 +60,30 @@ function carryOverFromTheFirstHtml() {
                 }
             }
         });
+
+        followThePages();
     }).observe(document.body, { childList: true, subtree: true });
+}
+
+// Every stop under a name that the first HTML and the circuit share: what it is, and its number among its like. A
+// number among all of them would not do. An extension of the browser may have put a button of its own between two of
+// the site's, and "Aktif" would be taken for "Pasif".
+function byName(stops) {
+    const named = new Map();
+
+    for (const stop of stops) {
+        const value = stop.type === "radio" ? stop.value : "";
+        const like = [stop.tagName, stop.type, stop.name || stop.className, value, stop.getAttribute("href")].join(" ");
+        let number = 1;
+
+        while (named.has(`${like} ${number}`)) {
+            number++;
+        }
+
+        named.set(`${like} ${number}`, stop);
+    }
+
+    return named;
 }
 
 function repeat(then, now) {
@@ -74,6 +97,48 @@ function repeat(then, now) {
 
     now.value = then.value;
     now.dispatchEvent(new Event(then.tagName === "SELECT" ? "change" : "input", { bubbles: true }));
+}
+
+// From the circuit's first page on, the focus follows the pages. When one comes, or something in its place, its heading
+// takes the focus, and on the way back from a product that product's row does. Either can be late, because its data is.
+// Then it leaves the focus to a reader who has put it somewhere since, and only the browser knows about that.
+function followThePages() {
+    let heading = document.querySelector(".page-heading");
+    let row = null;
+    let next = [];
+    let last = null;
+
+    new MutationObserver(() => {
+        const headingNow = document.querySelector(".page-heading");
+        const rowNow = document.querySelector("[data-last-opened]");
+
+        if (headingNow !== heading) {
+            // Where the last page leaves the focus: nowhere, or on a control that stays, such as the logo.
+            last = heading ? document.activeElement : last;
+            heading = headingNow;
+            next = [heading];
+        }
+
+        if (rowNow !== row) {
+            row = rowNow;
+            next.push(row);
+        }
+
+        // Nothing outside an open dialog can have the focus. The observer hears of it when the dialog closes.
+        if (document.querySelector("dialog[open]")) {
+            return;
+        }
+
+        for (const element of next.filter(Boolean)) {
+            if (document.activeElement === document.body || document.activeElement === last) {
+                // The browser scrolls to a row. On a wide window its link is hidden, and the heading keeps the focus.
+                element.focus({ preventScroll: element === heading });
+                last = document.activeElement;
+            }
+        }
+
+        next = [];
+    }).observe(document.body, { childList: true, subtree: true, attributeFilter: ["open"] });
 }
 
 // "Kodu kopyala": a button with data-copy puts its value on the clipboard and says so for a moment.

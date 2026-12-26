@@ -1,5 +1,6 @@
 using System.Globalization;
 using Envanex.Application.Products.Queries;
+using Envanex.Domain.Aggregates.UnitOfMeasures;
 using Microsoft.AspNetCore.Http.Extensions;
 using Microsoft.AspNetCore.WebUtilities;
 
@@ -48,7 +49,7 @@ public sealed record ProductListAddress
     /// <summary>Only active products, only inactive ones, or null for both.</summary>
     public bool? IsActive { get; init; }
 
-    /// <summary>A unit's code, or null for every unit.</summary>
+    /// <summary>A unit's code, in capitals as every code is kept, or null for every unit.</summary>
     public string? Unit { get; init; }
 
     /// <summary>A currency's code, or null for every currency.</summary>
@@ -84,7 +85,7 @@ public sealed record ProductListAddress
                 InactiveStatus => false,
                 _ => null,
             },
-            Unit = Text(unit),
+            Unit = Text(unit) is { Length: <= UnitOfMeasure.CodeMaxLength } code ? code.ToUpperInvariant() : null,
             Currency = Domain.ValueObjects.Currency.Of(currency ?? string.Empty) is { IsSuccess: true } known ? known.Value.Code : null,
             Sort = field,
             Descending = descending,

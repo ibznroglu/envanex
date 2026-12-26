@@ -176,6 +176,12 @@ public sealed class BrowserFixture : IAsyncLifetime
             ViewportSize = new() { Width = width, Height = height },
         });
 
+    // The site is all that the browser finds. What a virus scanner or the browser itself would ask for elsewhere fails
+    // at once, so the tests take the same time on any network, and without one.
     private Task<IBrowser> LaunchAsync(params string[] arguments)
-        => _playwright.Chromium.LaunchAsync(new() { Args = arguments, Channel = OperatingSystem.IsWindows() ? "msedge" : "chrome" });
+        => _playwright.Chromium.LaunchAsync(new()
+        {
+            Args = ["--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1", .. arguments],
+            Channel = OperatingSystem.IsWindows() ? "msedge" : "chrome",
+        });
 }
