@@ -159,51 +159,50 @@ public sealed class RefreshTokenConcurrencyTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task RotateAsync_TwoConcurrentRotationsOfAnAlreadyRotatedToken_ShouldBothReturnRefreshTokenReused()
+    public async Task RotateAsync_TwoConcurrentRotationsOfAnAlreadyRotatedToken_ShouldRefuseBothAndRevokeTheFamilyForReuse()
     {
-        var codes = new Dictionary<string, int>(StringComparer.Ordinal);
+        var overlaps = 0;
 
         for (var iteration = 0; iteration < ConcurrencyIterations; iteration++)
         {
             var issued = await IssueAsync();
+            var familyId = await GetFamilyIdAsync(issued.Token);
 
             var setup = await RotateInOwnScopeAsync(issued.Token);
             setup.IsSuccess.ShouldBeTrue($"Iteration {iteration}: the setup rotation failed.");
 
-            // Three concurrent refreshes of one token put two of them here. Both racers read an
-            // already-rotated parent, so both reach the reuse branch, load the same live rows and
-            // try to stamp them; the second save matches zero rows. Without the bounded retry
-            // around that revocation, a DbUpdateConcurrencyException leaves a method whose whole
-            // contract is Result — a 500 where the design promises a 401, after "reuse detected"
-            // has already been logged.
+            // Three concurrent refreshes of one token put two of them here. If both read the parent
+            // before either has revoked the family, both load the same live rows and try to stamp
+            // them; the second save matches zero rows. Without the bounded retry around that
+            // revocation, a DbUpdateConcurrencyException leaves a method whose whole contract is
+            // Result — a 500 where the design promises a 401, after "reuse detected" has already
+            // been logged.
             var results = Array.Empty<Result<RotatedRefreshToken>>();
 
             await Should.NotThrowAsync(async () => results = await RaceTwoRotationsAsync(issued.Token));
 
-            results.Length.ShouldBe(2, $"Iteration {iteration}: the race did not return two results.");
-
-            foreach (var result in results)
+            if (ShouldRefuseBoth(results, AuthErrors.RefreshTokenReused, iteration))
             {
-                result.IsFailure.ShouldBeTrue($"Iteration {iteration} returned: {Describe(results)}");
-                result.Error.Code.ShouldBe(
-                    AuthErrors.RefreshTokenReused.Code,
-                    $"Iteration {iteration} returned: {Describe(results)}");
-
-                Count(codes, result.Error.Code);
+                overlaps++;
             }
+
+            // The parent and the setup's child, and no third row: neither racer was issued a token.
+            var rows = await LoadFamilyAsync(familyId);
+            rows.Select(row => row.RevokedReason).ShouldBe(["Reuse", "Reuse"], customMessage: $"Iteration {iteration}");
         }
 
-        _output.WriteLine($"Replay race codes over {ConcurrencyIterations} iterations: {Describe(codes)}");
+        _output.WriteLine($"Replay race: {overlaps} of {ConcurrencyIterations} iterations overlapped.");
     }
 
     [Fact]
-    public async Task RotateAsync_TwoConcurrentRotationsOfATokenPastItsIdleWindow_ShouldBothReturnRefreshTokenExpired()
+    public async Task RotateAsync_TwoConcurrentRotationsOfATokenPastItsIdleWindow_ShouldRefuseBothAndRevokeTheFamilyAsExpired()
     {
-        var codes = new Dictionary<string, int>(StringComparer.Ordinal);
+        var overlaps = 0;
 
         for (var iteration = 0; iteration < ConcurrencyIterations; iteration++)
         {
             var issued = await IssueAsync();
+            var familyId = await GetFamilyIdAsync(issued.Token);
 
             // One client with two tabs, both refreshing the same stored token after the idle
             // window closed. The clock moves on the test thread only, never inside a racer.
@@ -213,20 +212,16 @@ public sealed class RefreshTokenConcurrencyTests : IAsyncLifetime
 
             await Should.NotThrowAsync(async () => results = await RaceTwoRotationsAsync(issued.Token));
 
-            results.Length.ShouldBe(2, $"Iteration {iteration}: the race did not return two results.");
-
-            foreach (var result in results)
+            if (ShouldRefuseBoth(results, AuthErrors.RefreshTokenExpired, iteration))
             {
-                result.IsFailure.ShouldBeTrue($"Iteration {iteration} returned: {Describe(results)}");
-                result.Error.Code.ShouldBe(
-                    AuthErrors.RefreshTokenExpired.Code,
-                    $"Iteration {iteration} returned: {Describe(results)}");
-
-                Count(codes, result.Error.Code);
+                overlaps++;
             }
+
+            var rows = await LoadFamilyAsync(familyId);
+            rows.Select(row => row.RevokedReason).ShouldBe(["Expired"], customMessage: $"Iteration {iteration}");
         }
 
-        _output.WriteLine($"Expiry race codes over {ConcurrencyIterations} iterations: {Describe(codes)}");
+        _output.WriteLine($"Expiry race: {overlaps} of {ConcurrencyIterations} iterations overlapped.");
     }
 
     [Fact]
@@ -284,11 +279,23 @@ public sealed class RefreshTokenConcurrencyTests : IAsyncLifetime
         return await Task.WhenAll(first, second);
     }
 
-    private static void Count(Dictionary<string, int> codes, string code)
-        => codes[code] = codes.TryGetValue(code, out var seen) ? seen + 1 : 1;
+    /// <summary>
+    /// Neither racer gets a token, and whoever read the parent first is told <paramref name="reason"/>.
+    /// The other one is told the same only if it read the parent before the first one's revocation
+    /// was committed. After that it finds a revoked token, which is <c>Auth.InvalidRefreshToken</c>.
+    /// </summary>
+    /// <returns>Whether both were told the reason, so whether the two overlapped.</returns>
+    private static bool ShouldRefuseBoth(Result<RotatedRefreshToken>[] results, Error reason, int iteration)
+    {
+        var outcome = $"Iteration {iteration} returned: {Describe(results)}";
 
-    private static string Describe(Dictionary<string, int> codes)
-        => string.Join(", ", codes.Select(entry => $"{entry.Key}={entry.Value}"));
+        results.Length.ShouldBe(2, outcome);
+        results.ShouldAllBe(result => result.IsFailure, outcome);
+        results.ShouldAllBe(result => result.Error == reason || result.Error == AuthErrors.InvalidRefreshToken, outcome);
+        results.ShouldContain(result => result.Error == reason, outcome);
+
+        return results.All(result => result.Error == reason);
+    }
 
     private static string Describe(IEnumerable<Result<RotatedRefreshToken>> results)
         => string.Join(
