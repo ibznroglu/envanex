@@ -41,14 +41,14 @@ outline or shadow.
 
 | Role | Value |
 |---|---|
-| Yellow: the bar, the login page's side, the message pages, a selected row | #FFD100 |
+| Yellow: the bar, the login page's side, the message pages, a selected row, a row while it is pressed | #FFD100 |
 | Page | #FFFFFF |
 | Grey: the panel beside the list, a row under the pointer, a plain notice | #ECEFF1 |
 | Lines / input border | #D3D8DC / #737B82 |
 | Text and buttons / secondary text | #000000 / #565D63 |
 | Button under the pointer | #333333 |
 | Danger, and the word "Pasif" | #A80F1A, on #FDEAEA in a notice |
-| Focus ring | 3 px black, 2 px away from the control |
+| Focus ring | 3 px black, 2 px away from the control. In the list it lies inside the edges of a row and of a heading, and right at the edge of the whole grid |
 | Radius | 3 px, and 1 % of its width on a shelf label |
 | Shadow, gradient, transparency | none, except the dialog's backdrop |
 | Icons | 20 px, drawn with a line of 1.75 px that ends square |
@@ -61,7 +61,9 @@ outline or shadow.
 
 - The bar carries the logo, the search field, the demo's words, the email and the sign-out button.
 - The table has the code, the name, the list price with its currency, the unit and the reorder point. The
-  selected row is yellow. Only an inactive product is marked, by the word "Pasif".
+  selected row is yellow. Only an inactive product is marked, by the word "Pasif" and by a row in the grey of
+  secondary text.
+- The heading that sorts carries the logo's solid triangle, ▲ or ▼. It is no icon.
 - From about 1200 px a grey column stands on the right, up to the edge of the window. It holds the
   selected product's shelf label, its fields and "Kodu kopyala". It is not a card.
 - Below that width a product opens as a page of its own, with the label on top.

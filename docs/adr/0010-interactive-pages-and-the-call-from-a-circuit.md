@@ -52,7 +52,8 @@ service provider, and a test reads that from the assembly. The invoker
 
 A database fault and a passed deadline end as "unavailable", because they are
 expected now and then and a page has a sentence for them. Every other exception
-is a bug. It is not caught, and it ends the circuit where everybody sees it.
+is a bug. It goes to the caller and ends the circuit, where everybody sees it. In
+a call that nobody waits for any more, it goes into the log.
 
 `ReadAsync` checks `CanRead`, and the policy is no parameter of it. A write path
 will check `CanWrite` in a method of its own, with the first page that writes.
@@ -104,8 +105,10 @@ over to the circuit too: the focus, a typed search and a chosen filter.
   tier carries is measured in PR 7c.
 - One authorization check and one dependency scope per call. The check reads
   claims and asks no database.
-- A call that is given up after its deadline runs on until its query ends, in a
-  scope of its own. Nobody waits for it, and its fault is not reported.
+- A call that is given up, at its deadline or because its component has gone or
+  asks something newer, runs on until its query ends, in a scope of its own. A bug
+  in it is logged. A fault of the database is not, because a query that was
+  stopped may end with one.
 - A page that is added later has three things to do: name a policy, ask through
   the invoker, and keep its state in its address if it is a list. Two of them are
   tested for all pages at once.

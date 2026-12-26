@@ -94,8 +94,11 @@ Four things differ from what is written elsewhere. This part's documents say so 
    The policy is no parameter, so a query cannot run under a weaker one by mistake. It has five answers:
    succeeded, failed, signed out, forbidden, unavailable. A database fault and a passed deadline are
    "unavailable", because they are expected now and then and the page has a sentence for them. Any other
-   exception is a bug and is not caught: the circuit ends and 7b1's error bar shows. The page has no
+   exception is a bug and goes to the caller: the circuit ends and 7b1's error bar shows. The page has no
    `ErrorBoundary`, which would hide it.
+   A call that was given up, at its deadline or by its caller, has no caller any more. It runs on to its end, and
+   a bug in it goes into the log. What a query ends with because it was stopped does not: a cancellation, or a
+   fault that the database reports.
    A write path comes with the first page that writes.
 3. **The address is the list's state:** `search`, `status`, `unit`, `currency`, `sort` and `page`. A click
    changes the address, and the list reads what the address asks for. So a list can be reloaded, sent to
@@ -128,6 +131,15 @@ Four things differ from what is written elsewhere. This part's documents say so 
    - A phone has no headings to sort by, so it gets a list of orders beside the title.
    - Below 1200 px a row is a link to the product's page. Coming back puts the focus on that row.
    - Below 1200 px the demo's words and the email stand at the foot of the page.
+
+   In four places the identity note said too little about the list, or the page went its own way. The note has them
+   now:
+   - A row is grey under the pointer, as the note says, at every width. While it is pressed it is yellow, which is
+     the drawing's answer to a finger.
+   - The focus ring of a row and of a heading lies inside its edges. Outside them it would be drawn over the rows
+     next to it, and on a phone over the edge of the window. The ring round the whole grid touches it.
+   - The row of an inactive product has the grey of secondary text beside the word "Pasif", as in the drawing.
+   - The heading that sorts carries the logo's solid triangle, as in the drawing, and no icon drawn with a line.
 9. **The end of a session.** In the circuit, the router puts `NoAccess` in the page's place: "Oturumunuz
    sona erdi" with a link to sign in, or "Yetkiniz yok" for a user whose state has no role. On a full load,
    the redirect to `/login` carries `notice=session-ended` when the request brought the session cookie. A
@@ -139,17 +151,19 @@ Four things differ from what is written elsewhere. This part's documents say so 
     When the circuit stands, Blazor puts elements of its own in the place of the first HTML. In the author's
     trial, on a line of 200 ms there and back, that was 1.7 s after the page showed, and a code that was typed by
     then was gone. So `app.js` carries over what a reader has done: the focus, the text in the search field and a
-    chosen filter. It looks at the site's own controls only, because an extension of the browser may add some.
-    For the same reason the circuit leaves the focus alone on its first page: `FocusOnNavigate` begins with the
-    second one. A product that is read in the circuit brings its heading after its page has shown, so that page
-    gives it the focus itself.
+    chosen filter. It knows a control again by what it is, its kind and its name or address, and not by its place,
+    because an extension of the browser may have put a button of its own between two of them.
+    From the circuit's first page on, the focus follows the pages: to the heading of a new page or of what comes
+    in a page's place, and on the way back from a product to its row. `app.js` sees to it, because only the browser
+    knows where the reader is. A page whose data is late leaves the focus to a reader who has gone on in the
+    meantime. The static pages keep `FocusOnNavigate`, which would also move the focus on a circuit's first page.
 11. **The four static pages lead on by a full load** (`data-enhance-nav="false"`). Blazor would patch the next
     page into this one, and a script that arrives in a patch does not run: Radzen's would be missing, and the
     circuit would end.
-12. **Four things in `wwwroot/app.js`,** each because the server cannot do it: the takeover of Decision 10;
-    copying a code, which a browser allows only while it handles the click; and two repairs for the keyboard.
-    Radzen's grid holds back the first Tab after an arrow key, and the browser does not scroll along with a row
-    that the arrow keys mark.
+12. **Five things in `wwwroot/app.js`,** each because the server cannot do it: the takeover and the focus of
+    Decision 10; copying a code, which a browser allows only while it handles the click; and two repairs for the
+    keyboard. Radzen's grid holds back the first Tab after an arrow key, and the browser does not scroll along
+    with a row that the arrow keys mark.
 13. **Sofia Sans Condensed for the codes,** as the identity note says: two files, 41 KB and 19 KB, unchanged
     from the npm package `@fontsource-variable/sofia-sans-condensed` 5.3.1 (OFL-1.1; tarball SHA-1
     `c762e6c008d1225437432b60a6ae5eedfb995a3b`). The first HTML preloads what a page uses. The circuit
@@ -160,7 +174,8 @@ Four things differ from what is written elsewhere. This part's documents say so 
     Edge on Windows and Chrome on GitHub's Ubuntu image, so no browser is downloaded and `ci.yml` does not
     change. The project starts its own SQL Server container and shares three fixture files with the
     integration tests by link. `dotnet test` runs it with the others. Without Edge or Chrome it fails and says
-    which one is missing. `Deque.AxeCore.Commons` 4.14.0 (MPL-2.0) brings axe-core for the accessibility tests.
+    which one is missing. The browser finds no host but the test's own, so a run does not depend on the network.
+    `Deque.AxeCore.Commons` 4.14.0 (MPL-2.0) brings axe-core for the accessibility tests.
     Its one dependency, Newtonsoft.Json, comes with the test SDK already. Neither package reaches the app.
 15. **What the last review left open** (O1 to O8 of
     `2026-12-25_feat-pr7b1b-visual-identity-code-review-branch-r2.md`):
@@ -202,20 +217,20 @@ account.
 
 The change was written and tried outside this pipeline, on the source of `493f2c4`. The main session applies it
 from patch files, so no coder agent runs: first the documents, for the plan review, then their second version and
-the code. If a check fails after that, the step stops and the patch goes back to its author. Nobody repairs it on
-the spot. That happened once, see below. The tree that is committed holds
-`aea6564ee52efe74c79046d7efcc0fbbf97eee33` as `src/` and `724c8882f8f4e8170da73e2b3d9f8d024aa6ab26` as `tests/`.
+the code, then the answers to the code review. If a check fails after that, the step stops and the patch goes back
+to its author. Nobody repairs it on the spot. That happened once, see below. Before each commit the main session
+compares `src/` and `tests/` with the author's.
 
 The author reports these results from the trial, with SQLite and other stand-ins in place of what that
 environment lacks. They are not evidence for the reviewers or the tester, who check the branch itself:
 
 - The integration tests and the new Application tests, without most of the `Persistence` folder and
-  `RefreshTokenServiceTests`: 677 of 725 cases passed. The other 48 fail on `main` in the same environment
+  `RefreshTokenServiceTests`: 685 of 732 cases passed. The other 47 fail on `main` in the same environment
   too, so none of them fails because of this change.
-- All 66 browser tests passed, eight runs in a row, four of them with the processor overloaded.
-- 54 places in the code were broken, one at a time. Each time the test that should notice did.
+- All 72 browser tests passed, eight runs in a row, four of them with the processor overloaded.
+- 71 places in the code were broken, one at a time. Each time the test that should notice did.
 - On a line of 600 ms there and back, nine quick sequences of typing, filters, headings and the back button
-  all ended where they should. On a line of 200 ms, seven ways to use the page before its connection stands went
+  all ended where they should. On a line of 200 ms, nine ways to use the page before its connection stands went
   on in the circuit.
 - The new queries were translated by EF Core's own SQL Server provider, to read their SQL. They did not run
   on a SQL Server.
@@ -228,14 +243,20 @@ Kaspersky puts into every page there. What came of it, and of the runs after it:
 
 - The browser tests count and judge only what is the site's. The author has repeated them with such a script in
   every page, once with its server there and once without.
-- A button that some other software puts before the page's own would have led the takeover astray: a choice of
-  "Pasif" became "Aktif" (Decision 10). `Page_UsedBeforeItsConnectionStands_ShouldGoOnWithWhatItsReaderDid` has
-  such a button now.
+- A button that some other software puts before or among the page's own would have led the takeover astray: a
+  choice of "Pasif" became "Aktif" (Decision 10).
+  `Page_UsedBeforeItsConnectionStands_ShouldGoOnWithWhatItsReaderDid` has such a button among them now.
 - Looking for more of the kind, the author found that a product whose data comes late did not get the focus on
   its heading (Decision 10). `Phone_ComingBackFromAProduct_ShouldFindItsRowAgain` has a slow database now.
 - `LiveCircuit_OnStartReconnectAndResume_ShouldSetTheStateThroughTheRevalidatingProvider` failed in one of the
   author's runs. The hub answers a pause before it has kept the circuit's state, and a page that asks for it in
   that time gets none. That is Blazor's own order (`ComponentHub.PauseCircuit`); the test waits for the state now.
+
+The second run, on `5fa9f5f`, passed all 1212. Its browser tests took 5 min 41 s, and those of the first run
+2 min 24 s. The cause is not known. One thing that can do it: Kaspersky's script comes from another host, and a page
+may have to wait until that host's name is found. In the author's trial with such a script and a name server that
+takes 3 s to answer, each page took 6 s longer. The tests' browser does not ask any name server now (Decision 14),
+and in the same trial the script cost nothing.
 
 ## What checks the pages
 
@@ -244,18 +265,19 @@ Kaspersky puts into every page there. What came of it, and of the runs after it:
 | The query's orders, filters, search and pages; the seeder | `ProductPageTests`, `SampleCatalogueSeederTests`, on SQL Server |
 | The invoker, overlapping calls, the address and the steps through it, the numbers' format, the rules for components | Tests that need no browser |
 | The first HTML: rows, controls, pager, panel, 404, what a static page leaves out | `ProductPagesTests`, `PageMarkupTests` |
-| Clicks, the back button, the arrow keys, a database that is down, the clipboard, the first visit's requests | `ProductListTests` |
+| Clicks, the selected row, the back button, the arrow keys, a page that is slow to come, a database that is down, the clipboard, the first visit's requests | `ProductListTests` |
 | Signing in and out, going back after it, the way from a static page into the circuit | `SignInTests` |
 | JavaScript off | `Reader_WithoutScripts_ShouldGetInAndToAProductAndOut` |
 | axe on every state, with the contrast of every text as rendered among its rules | `Page_ShouldHaveNoFaultThatAProgramCanFind`, every page, wide and narrow: eleven cases. A state that a test has to bring about is looked at there: a wrong password, a database that is down, a lost connection, a bug, a session that has ended, a user without the role |
 | The colours that a control takes under the pointer | `StyleSheetTests`: styles use tokens only, and their pairs have the contrast |
 | The focus ring as rendered, at every stop of the Tab key | `Keyboard_ShouldShowItsRingAtEveryStop` |
-| The skip link by keyboard, and the focus after it | `SkipLink_ShouldBeTheFirstStop_AndLeadPastTheBar` |
-| The focus on the heading after a navigation, late data included, and on the row after coming back | `Phone_ComingBackFromAProduct_ShouldFindItsRowAgain`, `Search_FromAProductsPage_ShouldLeadToTheListOnEnter` |
+| The skip link by keyboard, and the focus after it, also at the address that it leaves behind | `SkipLink_ShouldBeTheFirstStop_AndLeadPastTheBar`, `SkipLink_AtTheAddressThatItLeavesBehind_ShouldLeadThereAgain` |
+| The focus on the heading after a navigation, late data included, and on the row after coming back; neither when the reader has gone on by then | `Phone_ComingBackFromAProduct_ShouldFindItsRowAgain`, `Search_FromAProductsPage_ShouldLeadToTheListOnEnter`, `Focus_ThatItsReaderHasMoved_ShouldNotFollowAPageThatIsLate` |
+| The focus on the heading when a read has failed, after another try, and when a session has ended | `Product_OpenedWhileTheDatabaseIsDown_ShouldSaySoAndTryAgain`, `List_WhenTheDatabaseGoesDown_ShouldSaySoAndTryAgain`, `LiveCircuitTests` |
 | No sideways scrolling, 15 widths from 320 px, ordinary letters and letters twice as large. A zoom of 200 % halves the width, so the narrow ones stand for it | `Page_InAnyWindow_ShouldNotScrollSideways` |
 | Room for the bar's parts at the same widths, with the demo account's bar, the fullest one | `Bar_InAnyWindow_ShouldHaveRoomForItsParts` |
 | A phone held sideways: the button in the first screen, no sideways scrolling | `Page_OnAPhoneHeldSideways_ShouldShowItsButtonInTheFirstScreen` |
-| What a reader does before the connection stands | `Page_UsedBeforeItsConnectionStands_ShouldGoOnWithWhatItsReaderDid` |
+| What a reader does before the connection stands | `Page_UsedBeforeItsConnectionStands_ShouldGoOnWithWhatItsReaderDid`, `SkipLink_UsedBeforeTheConnectionStands_ShouldStillHaveSkippedTheBar`, `Product_ReadOnlyOnceTheConnectionStands_ShouldLeaveTheFocusToItsReader` |
 | The dialog for a lost connection, and the way back | `Page_WhileItsConnectionIsGone_ShouldSaySoAndGoOnWhenItIsBack`. How it looks and moves: the human's look |
 | The error bar, after a bug | `Page_WhoseCircuitABugHasEnded_ShouldSaySoAndOfferANewStart` |
 | An open page whose session ends, or whose next connection brings a user without the role | `LiveCircuitTests` |
@@ -308,6 +330,7 @@ Under `src/Envanex.Web/`:
 - `Components/App.razor`, `Routes.razor` — modified: Decisions 1, 9 and 10
 - `Components/Layout/MainLayout.razor`, `.razor.css`, `AccountActions.razor`, `.razor.css`,
   `MessageLayout.razor`, `LabelFontPreload.razor`, `LoginLayout.razor.css` — modified
+- `Components/Layout/PageHeading.razor` — modified: Decision 10
 - `Components/Layout/NoAccess.razor`, `AccountEmail.razor`, `.razor.css` — created
 - `Components/Layout/ReconnectModal.razor`, `.razor.css` — modified: the logo's two triangles take turns while
   it waits, and one sentence at a time. Its script and its ids stay
@@ -330,14 +353,15 @@ Under `tests/`:
   `SampleCatalogueSeederTests.cs`, `UseCases/LatestCallTests.cs`, `UseCaseInvokerTests.cs` — created
 - `Envanex.IntegrationTests/`: `Blazor/AuthenticatedShellTests.cs`, `LoginPageTests.cs`, `PageMarkupTests.cs`,
   `ShelfLabelTests.cs`, `StyleSheetTests.cs`, `Sessions/CookieSessionRevalidationTests.cs`,
-  `Fixtures/EnvanexWebApplicationFactory.cs`, and `DependencyInjectionTests.cs` in the project's own folder —
-  modified
+  `Fixtures/EnvanexWebApplicationFactory.cs`, `CapturingLoggerProvider.cs`, and `DependencyInjectionTests.cs` in
+  the project's own folder — modified
 
 ### Signatures
 
 - `UseCaseInvoker.ReadAsync<TQuery, TResponse>(TQuery query, CancellationToken cancellationToken)` returns
   `Task<UseCaseOutcome<TResponse>>`; `static readonly TimeSpan Deadline`. Log events 3301 (refused,
-  Information), 3302 (deadline, Error), 3303 (database fault, Error)
+  Information), 3302 (deadline, Error), 3303 (database fault, Error), 3304 (a bug in a call that was given up,
+  Error)
 - `UseCaseOutcome<T>`: `UseCaseStatus Status`, `T? Value`, `Error? Error`, `bool IsSuccess`;
   `UseCaseStatus`: `Succeeded`, `Failed`, `SignedOut`, `Forbidden`, `Unavailable`
 - `LatestCall.RunAsync<T>(Func<CancellationToken, Task<T>> call)` returns `Task<T?>`: null when a newer call
@@ -353,10 +377,10 @@ Under `tests/`:
 
 ### Tests to add
 
-14 cases in Application.Tests (169 before), 122 in IntegrationTests (686 before), 66 in the new project. Of the
-122, 65 start no host. The browser tests took 2 min 24 s on the owner's machine, beside the integration tests'
-1 min 58 s. What to do about the duration of the integration suite is still decided before PR 8 (roadmap, known
-gaps).
+14 cases in Application.Tests (169 before), 129 in IntegrationTests (686 before), 72 in the new project. Of the
+129, 67 start no host. The browser tests, 66 then, took 2 min 24 s on the owner's machine in the first run, beside
+the integration tests' 1 min 58 s, and 5 min 41 s in the second (How the change arrives). What to do about the
+duration of the integration suite is still decided before PR 8 (roadmap, known gaps).
 
 - `GetProductListQueryHandlerTests`, `GetProductListFiltersQueryHandlerTests`: the question passed on as it was
   asked, four pages outside the bounds and two on them, an unknown currency, the search's spaces, a search
@@ -366,10 +390,11 @@ gaps).
 - `SampleCatalogueSeederTests`: off by default, off, on, a second boot over an edited and a deleted sample, and
   the cases that the set has to hold
 - `UseCaseInvokerTests`: both roles, no role, who the user is on every call, a refusal, a scope per call, the
-  caller's cancellation, a cancelled query that ends as a fault, the deadline, a fault in two wrappings, a bug
+  caller's cancellation, a cancelled query that ends as a fault, the deadline, a fault in two wrappings, a bug, a
+  bug in a call that was given up in three ways
 - `LatestCallTests`: the older answer last and first, whose call is cancelled, the component's end, failures
-- `ProductListAddressTests`, `ProductTextTests`: the address there and back, twelve addresses that say nothing,
-  the bounds; numbers in three host cultures
+- `ProductListAddressTests`, `ProductTextTests`: the address there and back, thirteen addresses that say nothing,
+  a unit in small letters, the bounds; numbers in three host cultures
 - `ProductListNavigationTests`, with a browser that reports late: steps that add up, what is one step for the
   back button, a browser that is somewhere else than asked, the way back from a product
 - `ComponentRulesTests`: which pages are outside the circuit, a policy on every page inside, and no component
@@ -401,7 +426,7 @@ after the hub's `ResumeCircuit` has given it a circuit (CircuitManager.ts).
 
 - `dotnet build -warnaserror`
 - `dotnet format --verify-no-changes`
-- `dotnet test`: 155 (Domain.Tests), 183 (Application.Tests), 808 (IntegrationTests) and 66 (BrowserTests),
+- `dotnet test`: 155 (Domain.Tests), 183 (Application.Tests), 815 (IntegrationTests) and 72 (BrowserTests),
   each with Failed: 0 and Skipped: 0
 - This prints nothing and exits 1:
   `grep -rni --exclude-dir=bin --exclude-dir=obj -e DbContext -e IQueryHandler -e IServiceScopeFactory src/Envanex.Web/Components`
@@ -421,7 +446,8 @@ after the hub's `ResumeCircuit` has given it a circuit (CircuitManager.ts).
    branch does not merge.
 4. The code review of the whole branch, with its `Range:` from `git merge-base main HEAD`. There is one phase, so
    this is the phase's review and the PR-end review in one. It also says for each required change of the plan
-   review whether it is met. Then the db-review of the same head.
+   review whether it is met. A later round says the same of the round before it. Then the db-review of the same
+   head.
 5. The human looks at the pages, which may start while the two reviews run, then runs `/security-review` and sets
    its verdict.
 6. The reviews in one commit; then the tester, once; then `/gate` and `/pr`.
@@ -453,6 +479,35 @@ Its observations, by its own numbers:
 Two of the checks that R2 asked for found a fault, and both are repaired. The skip link did not skip: in the
 circuit it scrolled and left the focus on itself (Decision 1). And what a reader typed before the connection stood
 was lost, with the focus (Decision 10).
+
+## Code review response
+
+Answers `thoughts/shared/reviews/2026-12-26_feat-pr7b2-product-list-code-review-branch.md`, NEEDS_REVISION on
+`124b460`.
+
+| Required change | Answer |
+|---|---|
+| 1, the skip link | Done as asked. The circuit's address does carry the fragment: before the change the author saw the link end in `#main-content#main-content` and lead nowhere. The test does not reach the link by the Tab key: at an address that names `main` the browser starts there, which is past the link |
+| 2, the pages and the identity note | The colour under the pointer follows the note now. The ring inside a row stays, and so do the two departures of finding 15, which are the drawing's. Decision 8 and the note say so |
+| 3, the click on the selected row | It stays selected. When the one selected row is chosen again, Radzen's grid returns before it touches its selection (`RadzenDataGrid.OnRowSelect` at 11.2.8). So the guard had nothing to guard against and its comment was wrong, and both are gone. `SelectedRow_ChosenOnceMore_ShouldStaySelected` holds the grid to it |
+| 4, a bug in an abandoned call | It is logged (event 3304), also when it comes together with the caller's cancellation. `UseCaseInvoker`'s remarks, Decision 2 and two places in ADR 0010 say so |
+
+Its observations, by the numbers of its findings:
+
+- Taken up in the code, each with a test: 6 and 7 (the takeover, except for a filter that is chosen before
+  `app.js` runs), 8 and 9 (the focus, by one rule in the browser instead of three on the server, Decision 10), 10
+  (the range belongs to the rows; the pager names what was asked for), 12 (a filter shows what the address asks
+  for, a choice or not).
+- 15 comes with required change 2, and 18 has its case in `ProductPagesTests`.
+- 11 goes to 7b3, which makes the volume that it needs (roadmap).
+- Left as they are:
+  - 7's filter. `app.js` ran 0.1 s after the first paint in the author's trial, with an empty cache and on a line of
+    200 ms there and back.
+  - 13. Only the app's own typed code can ask for such an order.
+  - 14. A pool that has no free connection for 15 s is a matter of the host's size, which 7c measures. The fault is
+    in the log, whether the deadline or the pool gives up first.
+  - 16. No page asks for a file later by itself.
+  - 17. The bound is the one that ADR 0009 states. With more slack the test would show less.
 
 ## Rollback notes
 
