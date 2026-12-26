@@ -218,9 +218,9 @@ account.
 
 The change was written and tried outside this pipeline, on the source of `493f2c4`. The main session applies it
 from patch files, so no coder agent runs: first the documents, for the plan review, then their second version and
-the code, then the answers to the code review. If a check fails after that, the step stops and the patch goes back
-to its author. Nobody repairs it on the spot. That happened once, see below. Before each commit the main session
-compares `src/` and `tests/` with the author's.
+the code, then the answers to the code review, and then the answer to CI's first run. If a check fails once a patch
+is applied, the step stops and the patch goes back to its author. Nobody repairs it on the spot. That happened twice,
+see below. Before each commit the main session compares `src/` and `tests/` with the author's.
 
 The author reports these results from the trial, with SQLite and other stand-ins in place of what that
 environment lacks. They are not evidence for the reviewers or the tester, who check the branch itself:
@@ -262,14 +262,19 @@ and in the same trial the script cost nothing. The three runs since then took be
 CI's first run, on `51a4dc6`, settled the rest of the plan review's O10: GitHub's Ubuntu has Chrome where Playwright
 looks for it and room for two SQL Server containers, and all 72 browser tests passed. But 2 of the 815 integration
 tests failed, both in `RefreshTokenConcurrencyTests`: two requests at once refresh a token that was used before, or
-one that has expired. The two tests are as old as PR 6a, and this branch had changed neither them nor what they test.
-They expected the same answer for both requests. That holds only if both read the token before either has revoked its
-family. A request that reads it later finds a revoked token and is told `Auth.InvalidRefreshToken`, as
-`RefreshTokenService` means it to. No earlier run is known to have met this order. The browser tests run beside the
-integration tests now, and that may be what brought it out. Both tests hold in either order now. They also check more
-than they did: that the whole family is revoked, and for the right reason, and that neither request was issued a
-token. The service is unchanged. For this change the code review, the security review and the tester run once more
-(Pipeline and order, steps 4 to 6). The db-review stands.
+one that has expired. The two tests came with PR 6a (#11), and this branch had changed neither them nor what they
+test. They expected the same answer for both requests. That holds only if both read the token before its family's
+revocation is committed. A request that reads it later finds a revoked token and is told `Auth.InvalidRefreshToken`,
+as `RefreshTokenService` means it to. No earlier run is known to have met this order. What brought it out is not
+known. New to CI in that run were the browser tests beside the integration tests; on the owner's machine the two had
+run side by side without it.
+
+Both tests accept either order now. They also check what is in the database afterwards: every row of the family is
+revoked, for the right reason, and neither request was issued a token. One thing they cannot see any more: a request
+that read the token in time, lost the revocation to the other one and was then told `Auth.InvalidRefreshToken` looks
+like one that came later. Two new tests in `RefreshTokenRevocationRetryTests` force that loss, for a replayed and for
+an expired token, and hold the answer. The service is unchanged. For this change the code review, the security review
+and the tester run again (Pipeline and order, steps 4 to 6). The db-review stands.
 
 ## What checks the pages
 
@@ -367,7 +372,8 @@ Under `tests/`:
 - `Envanex.IntegrationTests/`: `Blazor/AuthenticatedShellTests.cs`, `LoginPageTests.cs`, `PageMarkupTests.cs`,
   `ShelfLabelTests.cs`, `StyleSheetTests.cs`, `Sessions/CookieSessionRevalidationTests.cs`,
   `Fixtures/EnvanexWebApplicationFactory.cs`, `CapturingLoggerProvider.cs`, and `DependencyInjectionTests.cs` in
-  the project's own folder — modified. `Identity/RefreshTokenConcurrencyTests.cs` — modified after CI's first run
+  the project's own folder — modified. `Identity/RefreshTokenConcurrencyTests.cs`,
+  `RefreshTokenRevocationRetryTests.cs` — modified after CI's first run
 
 ### Signatures
 
@@ -390,9 +396,9 @@ Under `tests/`:
 
 ### Tests to add
 
-14 cases in Application.Tests (169 before), 129 in IntegrationTests (686 before), 72 in the new project. Of the
-129, 67 start no host. The browser tests, 66 then, took 2 min 24 s on the owner's machine in the first run, beside
-the integration tests' 1 min 58 s, and 5 min 41 s in the second (How the change arrives). What to do about the
+14 cases in Application.Tests (169 before), 131 in IntegrationTests (686 before), 72 in the new project. Of the 131,
+67 need no host and no database. The browser tests, 66 then, took 2 min 24 s on the owner's machine in the first run,
+beside the integration tests' 1 min 58 s, and 5 min 41 s in the second (How the change arrives). What to do about the
 duration of the integration suite is still decided before PR 8 (roadmap, known gaps).
 
 - `GetProductListQueryHandlerTests`, `GetProductListFiltersQueryHandlerTests`: the question passed on as it was
@@ -418,6 +424,8 @@ duration of the integration suite is still decided before PR 8 (roadmap, known g
 - `ShelfLabelTests.Label_ShouldLeaveOutTheBarcodeOfACodeThatIsTooLongForOne`
 - `CookieSessionRevalidationTests`, `AuthenticatedShellTests`, `LoginPageTests`: the notice for an ended
   session, and none for a first-time visitor
+- `RefreshTokenRevocationRetryTests`: what a replayed and an expired token are told when their revocation loses to
+  another writer (How the change arrives)
 - `LiveCircuitTests`: `LiveCircuit_AfterARevocation_ShouldTurnAnonymousWithinIntervalPlusDeadline` (stamp
   change, role removal, role addition, deletion, demo disable),
   `LiveCircuit_AfterADroppedTransport_ShouldStillTurnAnonymousWithinTheBound`,
@@ -439,7 +447,7 @@ after the hub's `ResumeCircuit` has given it a circuit (CircuitManager.ts).
 
 - `dotnet build -warnaserror`
 - `dotnet format --verify-no-changes`
-- `dotnet test`: 155 (Domain.Tests), 183 (Application.Tests), 815 (IntegrationTests) and 72 (BrowserTests),
+- `dotnet test`: 155 (Domain.Tests), 183 (Application.Tests), 817 (IntegrationTests) and 72 (BrowserTests),
   each with Failed: 0 and Skipped: 0
 - This prints nothing and exits 1:
   `grep -rni --exclude-dir=bin --exclude-dir=obj -e DbContext -e IQueryHandler -e IServiceScopeFactory src/Envanex.Web/Components`
@@ -463,7 +471,9 @@ after the hub's `ResumeCircuit` has given it a circuit (CircuitManager.ts).
    head.
 5. The human looks at the pages, which may start while the two reviews run, then runs `/security-review` and sets
    its verdict.
-6. The reviews in one commit; then the tester, once; then `/gate` and `/pr`.
+6. The reviews in one commit; then the tester; then `/gate` and `/pr`. If CI fails, steps 4 to 6 run again on the
+   answer. After its first run they leave out the db-review and the look at the pages, because the answer changes
+   neither a query nor a page.
 
 A change that a review asks for under `src/Envanex.Infrastructure/Persistence/` sends the db-review round
 again.
@@ -521,6 +531,11 @@ Its observations, by the numbers of its findings:
     in the log, whether the deadline or the pool gives up first.
   - 16. No page asks for a file later by itself.
   - 17. The bound is the one that ADR 0009 states. With more slack the test would show less.
+
+The third round, `2026-12-26_feat-pr7b2-product-list-code-review-branch-r3.md`, NEEDS_REVISION on `3beca31`, was about
+the answer to CI's first run (How the change arrives). Its two required changes, a comment and a sentence, are made as
+it proposed. Its O1 has the two new tests in `RefreshTokenRevocationRetryTests`. O2 and O3 are taken up in
+`RefreshTokenConcurrencyTests`, and O4 to O6 in the two paragraphs on that run.
 
 ## Rollback notes
 
