@@ -109,9 +109,8 @@ over to the circuit too: the focus, a typed search and a chosen filter.
 - A page that is added later has three things to do: name a policy, ask through
   the invoker, and keep its state in its address if it is a list. Two of them are
   tested for all pages at once.
-- `LiveCircuitTests` is to be the live proof that ADR 0009 left open: it ends the
+- The live proof that ADR 0009 left open exists now: `LiveCircuitTests` ends the
   session of an open page in a real browser, in five ways, and after a dropped
-  connection, a reload and a new tab. Its outcome is pending until it has run on
-  the branch of PR 7b2.
+  connection, a reload and a new tab.
 
 This ADR approves no deploy.

@@ -139,8 +139,10 @@ Four things differ from what is written elsewhere. This part's documents say so 
     When the circuit stands, Blazor puts elements of its own in the place of the first HTML. In the author's
     trial, on a line of 200 ms there and back, that was 1.7 s after the page showed, and a code that was typed by
     then was gone. So `app.js` carries over what a reader has done: the focus, the text in the search field and a
-    chosen filter. For the same reason the circuit leaves the focus alone on its first page: `FocusOnNavigate`
-    begins with the second one.
+    chosen filter. It looks at the site's own controls only, because an extension of the browser may add some.
+    For the same reason the circuit leaves the focus alone on its first page: `FocusOnNavigate` begins with the
+    second one. A product that is read in the circuit brings its heading after its page has shown, so that page
+    gives it the focus itself.
 11. **The four static pages lead on by a full load** (`data-enhance-nav="false"`). Blazor would patch the next
     page into this one, and a script that arrives in a patch does not run: Radzen's would be missing, and the
     circuit would end.
@@ -200,18 +202,18 @@ account.
 
 The change was written and tried outside this pipeline, on the source of `493f2c4`. The main session applies it
 from patch files, so no coder agent runs: first the documents, for the plan review, then their second version and
-the code. The staged tree must then hold `16ffb07189282be9c682071fa03b81b6064fb98c` as `src/` and
-`ae71086b897203e5cb6589db88d648c5903e8d9c` as `tests/`. If a check fails after that, the step stops and the
-patch goes back to its author. Nobody repairs it on the spot.
+the code. If a check fails after that, the step stops and the patch goes back to its author. Nobody repairs it on
+the spot. That happened once, see below. The tree that is committed holds
+`aea6564ee52efe74c79046d7efcc0fbbf97eee33` as `src/` and `724c8882f8f4e8170da73e2b3d9f8d024aa6ab26` as `tests/`.
 
 The author reports these results from the trial, with SQLite and other stand-ins in place of what that
 environment lacks. They are not evidence for the reviewers or the tester, who check the branch itself:
 
 - The integration tests and the new Application tests, without most of the `Persistence` folder and
-  `RefreshTokenServiceTests`: 676 of 725 cases passed. The other 49 fail on `main` in the same environment
-  too, two of them only now and then, so none of them fails because of this change.
-- All 66 browser tests passed, three runs in a row, one of them with the processor overloaded.
-- 52 places in the code were broken, one at a time. Each time the test that should notice did.
+  `RefreshTokenServiceTests`: 677 of 725 cases passed. The other 48 fail on `main` in the same environment
+  too, so none of them fails because of this change.
+- All 66 browser tests passed, eight runs in a row, four of them with the processor overloaded.
+- 54 places in the code were broken, one at a time. Each time the test that should notice did.
 - On a line of 600 ms there and back, nine quick sequences of typing, filters, headings and the back button
   all ended where they should. On a line of 200 ms, seven ways to use the page before its connection stands went
   on in the circuit.
@@ -219,6 +221,21 @@ environment lacks. They are not evidence for the reviewers or the tester, who ch
   on a SQL Server.
 - Sorting, paging, searching, opening a product and coming back also worked in WebKit, the engine of Safari, and
   so did typing and choosing a filter before the connection stands.
+
+The first run of all tests, on the owner's machine on 26 December, passed 1211 of 1212.
+`FirstVisit_ShouldMakeSixteenRequestsAtMost` had counted 19 requests: the site's 16, and three of a script that
+Kaspersky puts into every page there. What came of it, and of the runs after it:
+
+- The browser tests count and judge only what is the site's. The author has repeated them with such a script in
+  every page, once with its server there and once without.
+- A button that some other software puts before the page's own would have led the takeover astray: a choice of
+  "Pasif" became "Aktif" (Decision 10). `Page_UsedBeforeItsConnectionStands_ShouldGoOnWithWhatItsReaderDid` has
+  such a button now.
+- Looking for more of the kind, the author found that a product whose data comes late did not get the focus on
+  its heading (Decision 10). `Phone_ComingBackFromAProduct_ShouldFindItsRowAgain` has a slow database now.
+- `LiveCircuit_OnStartReconnectAndResume_ShouldSetTheStateThroughTheRevalidatingProvider` failed in one of the
+  author's runs. The hub answers a pause before it has kept the circuit's state, and a page that asks for it in
+  that time gets none. That is Blazor's own order (`ComponentHub.PauseCircuit`); the test waits for the state now.
 
 ## What checks the pages
 
@@ -234,7 +251,7 @@ environment lacks. They are not evidence for the reviewers or the tester, who ch
 | The colours that a control takes under the pointer | `StyleSheetTests`: styles use tokens only, and their pairs have the contrast |
 | The focus ring as rendered, at every stop of the Tab key | `Keyboard_ShouldShowItsRingAtEveryStop` |
 | The skip link by keyboard, and the focus after it | `SkipLink_ShouldBeTheFirstStop_AndLeadPastTheBar` |
-| The focus on the heading after a navigation, and on the row after coming back | `Phone_ComingBackFromAProduct_ShouldFindItsRowAgain` |
+| The focus on the heading after a navigation, late data included, and on the row after coming back | `Phone_ComingBackFromAProduct_ShouldFindItsRowAgain`, `Search_FromAProductsPage_ShouldLeadToTheListOnEnter` |
 | No sideways scrolling, 15 widths from 320 px, ordinary letters and letters twice as large. A zoom of 200 % halves the width, so the narrow ones stand for it | `Page_InAnyWindow_ShouldNotScrollSideways` |
 | Room for the bar's parts at the same widths, with the demo account's bar, the fullest one | `Bar_InAnyWindow_ShouldHaveRoomForItsParts` |
 | A phone held sideways: the button in the first screen, no sideways scrolling | `Page_OnAPhoneHeldSideways_ShouldShowItsButtonInTheFirstScreen` |
@@ -337,8 +354,9 @@ Under `tests/`:
 ### Tests to add
 
 14 cases in Application.Tests (169 before), 122 in IntegrationTests (686 before), 66 in the new project. Of the
-122, 65 start no host. The browser tests take about a minute and a half of their own. What to do about the
-duration of the integration suite is still decided before PR 8 (roadmap, known gaps).
+122, 65 start no host. The browser tests took 2 min 24 s on the owner's machine, beside the integration tests'
+1 min 58 s. What to do about the duration of the integration suite is still decided before PR 8 (roadmap, known
+gaps).
 
 - `GetProductListQueryHandlerTests`, `GetProductListFiltersQueryHandlerTests`: the question passed on as it was
   asked, four pages outside the bounds and two on them, an unknown currency, the search's spaces, a search
