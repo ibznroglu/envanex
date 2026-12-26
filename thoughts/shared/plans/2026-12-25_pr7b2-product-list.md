@@ -396,8 +396,8 @@ Under `tests/`:
 
 ### Tests to add
 
-14 cases in Application.Tests (169 before), 131 in IntegrationTests (686 before), 72 in the new project. Of the 131,
-67 need no host and no database. The browser tests, 66 then, took 2 min 24 s on the owner's machine in the first run,
+14 cases in Application.Tests (169 before), 131 in IntegrationTests (686 before), 72 in the new project.
+The browser tests, 66 then, took 2 min 24 s on the owner's machine in the first run,
 beside the integration tests' 1 min 58 s, and 5 min 41 s in the second (How the change arrives). What to do about the
 duration of the integration suite is still decided before PR 8 (roadmap, known gaps).
 
