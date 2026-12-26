@@ -151,11 +151,12 @@ Four things differ from what is written elsewhere. This part's documents say so 
     When the circuit stands, Blazor puts elements of its own in the place of the first HTML. In the author's
     trial, on a line of 200 ms there and back, that was 1.7 s after the page showed, and a code that was typed by
     then was gone. So `app.js` carries over what a reader has done: the focus, the text in the search field and a
-    chosen filter. It knows a control again by what it is, its kind and its name or address, and not by its place,
-    because an extension of the browser may have put a button of its own between two of them.
+    chosen filter. It knows a control again by what it is, its kind and its name or address, and by its number among
+    its like. A number among all of them would not do, because an extension of the browser may have put a button of
+    its own between two of them.
     From the circuit's first page on, the focus follows the pages: to the heading of a new page or of what comes
     in a page's place, and on the way back from a product to its row. `app.js` sees to it, because only the browser
-    knows where the reader is. A page whose data is late leaves the focus to a reader who has gone on in the
+    knows where the reader is. A page whose data is late leaves the focus to a reader who has moved it in the
     meantime. The static pages keep `FocusOnNavigate`, which would also move the focus on a circuit's first page.
 11. **The four static pages lead on by a full load** (`data-enhance-nav="false"`). Blazor would patch the next
     page into this one, and a script that arrives in a patch does not run: Radzen's would be missing, and the
@@ -256,7 +257,19 @@ The second run, on `5fa9f5f`, passed all 1212. Its browser tests took 5 min 41 s
 2 min 24 s. The cause is not known. One thing that can do it: Kaspersky's script comes from another host, and a page
 may have to wait until that host's name is found. In the author's trial with such a script and a name server that
 takes 3 s to answer, each page took 6 s longer. The tests' browser does not ask any name server now (Decision 14),
-and in the same trial the script cost nothing.
+and in the same trial the script cost nothing. The three runs since then took between 1 min 45 s and 1 min 51 s.
+
+CI's first run, on `51a4dc6`, settled the rest of the plan review's O10: GitHub's Ubuntu has Chrome where Playwright
+looks for it and room for two SQL Server containers, and all 72 browser tests passed. But 2 of the 815 integration
+tests failed, both in `RefreshTokenConcurrencyTests`: two requests at once refresh a token that was used before, or
+one that has expired. The two tests are as old as PR 6a, and this branch had changed neither them nor what they test.
+They expected the same answer for both requests. That holds only if both read the token before either has revoked its
+family. A request that reads it later finds a revoked token and is told `Auth.InvalidRefreshToken`, as
+`RefreshTokenService` means it to. No earlier run is known to have met this order. The browser tests run beside the
+integration tests now, and that may be what brought it out. Both tests hold in either order now. They also check more
+than they did: that the whole family is revoked, and for the right reason, and that neither request was issued a
+token. The service is unchanged. For this change the code review, the security review and the tester run once more
+(Pipeline and order, steps 4 to 6). The db-review stands.
 
 ## What checks the pages
 
@@ -272,8 +285,8 @@ and in the same trial the script cost nothing.
 | The colours that a control takes under the pointer | `StyleSheetTests`: styles use tokens only, and their pairs have the contrast |
 | The focus ring as rendered, at every stop of the Tab key | `Keyboard_ShouldShowItsRingAtEveryStop` |
 | The skip link by keyboard, and the focus after it, also at the address that it leaves behind | `SkipLink_ShouldBeTheFirstStop_AndLeadPastTheBar`, `SkipLink_AtTheAddressThatItLeavesBehind_ShouldLeadThereAgain` |
-| The focus on the heading after a navigation, late data included, and on the row after coming back; neither when the reader has gone on by then | `Phone_ComingBackFromAProduct_ShouldFindItsRowAgain`, `Search_FromAProductsPage_ShouldLeadToTheListOnEnter`, `Focus_ThatItsReaderHasMoved_ShouldNotFollowAPageThatIsLate` |
-| The focus on the heading when a read has failed, after another try, and when a session has ended | `Product_OpenedWhileTheDatabaseIsDown_ShouldSaySoAndTryAgain`, `List_WhenTheDatabaseGoesDown_ShouldSaySoAndTryAgain`, `LiveCircuitTests` |
+| The focus on the heading after a navigation, late data included, and on the row after coming back; neither when the reader has moved the focus by then | `Phone_ComingBackFromAProduct_ShouldFindItsRowAgain`, `Search_FromAProductsPage_ShouldLeadToTheListOnEnter`, `Focus_ThatItsReaderHasMoved_ShouldNotFollowAPageThatIsLate` |
+| The focus on the heading when a product's read has failed, after another try on either page, and when a session has ended | `Product_OpenedWhileTheDatabaseIsDown_ShouldSaySoAndTryAgain`, `List_WhenTheDatabaseGoesDown_ShouldSaySoAndTryAgain`, `LiveCircuitTests` |
 | No sideways scrolling, 15 widths from 320 px, ordinary letters and letters twice as large. A zoom of 200 % halves the width, so the narrow ones stand for it | `Page_InAnyWindow_ShouldNotScrollSideways` |
 | Room for the bar's parts at the same widths, with the demo account's bar, the fullest one | `Bar_InAnyWindow_ShouldHaveRoomForItsParts` |
 | A phone held sideways: the button in the first screen, no sideways scrolling | `Page_OnAPhoneHeldSideways_ShouldShowItsButtonInTheFirstScreen` |
@@ -354,7 +367,7 @@ Under `tests/`:
 - `Envanex.IntegrationTests/`: `Blazor/AuthenticatedShellTests.cs`, `LoginPageTests.cs`, `PageMarkupTests.cs`,
   `ShelfLabelTests.cs`, `StyleSheetTests.cs`, `Sessions/CookieSessionRevalidationTests.cs`,
   `Fixtures/EnvanexWebApplicationFactory.cs`, `CapturingLoggerProvider.cs`, and `DependencyInjectionTests.cs` in
-  the project's own folder — modified
+  the project's own folder — modified. `Identity/RefreshTokenConcurrencyTests.cs` — modified after CI's first run
 
 ### Signatures
 
