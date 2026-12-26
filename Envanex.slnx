@@ -9,6 +9,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Envanex.Application.Tests/Envanex.Application.Tests.csproj" />
+    <Project Path="tests/Envanex.BrowserTests/Envanex.BrowserTests.csproj" />
     <Project Path="tests/Envanex.Domain.Tests/Envanex.Domain.Tests.csproj" />
     <Project Path="tests/Envanex.IntegrationTests/Envanex.IntegrationTests.csproj" />
   </Folder>

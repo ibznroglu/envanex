@@ -112,8 +112,8 @@
         padding-top: 2rem;
     }
 
-    /* At 200 % zoom a wide window turns into this layout. The sentence has to be as large here as it is
-       there, or the zoom does not double it (WCAG 2.2, 1.4.4). */
+    /* At 200 % zoom a window of 1024 to 2047 px turns into this layout. So the sentence takes twice the share of
+       the width that it has there, or the zoom would not double it (WCAG 2.2, 1.4.4). */
     .slogan {
         margin-top: 0;
         font-size: clamp(2.5rem, 14vw, 7rem);
@@ -185,7 +185,7 @@
     }
 }
 
-/* A low window has room for the form, and not for the shelves. */
+/* A narrow window that is low as well has room for the form, and not for the shelves. */
 @media (max-width: 63.99em) and (max-height: 45em) {
     .rails {
         display: none;

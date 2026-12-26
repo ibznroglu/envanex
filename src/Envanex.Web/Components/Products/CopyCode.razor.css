@@ -1,0 +1,22 @@
+/* Both texts stand in the same place, so the button keeps its width while it answers. */
+.copy {
+    display: inline-grid;
+    grid-template-columns: auto auto;
+}
+
+.copy svg {
+    grid-area: 1 / 1;
+}
+
+.copy span {
+    grid-area: 1 / 2;
+}
+
+.copy .copy-done,
+.copy[data-copied] .copy-ask {
+    visibility: hidden;
+}
+
+.copy[data-copied] .copy-done {
+    visibility: visible;
+}

@@ -45,6 +45,21 @@ public sealed partial class ShelfLabelTests
         label.ShouldContain("6,85 TL");
     }
 
+    // The bars of a long code would run together into a grey band on a narrow label.
+    [Fact]
+    public async Task Label_ShouldLeaveOutTheBarcodeOfACodeThatIsTooLongForOne()
+    {
+        const string twenty = "KBL-N2XH-4X10-1KV-TR";
+        twenty.Length.ShouldBe(20, "Control");
+
+        (await RenderAsync(twenty)).ShouldContain("<svg");
+
+        var label = await RenderAsync(twenty + "U");
+
+        label.ShouldNotContain("<svg");
+        label.ShouldContain(twenty + "U");
+    }
+
     // The bars themselves are Code128Tests' business. Here they have to be drawn, and to fill their frame.
     [Fact]
     public async Task Label_ShouldDrawTheBarcodeOfItsCode()
@@ -53,7 +68,7 @@ public sealed partial class ShelfLabelTests
 
         var label = await RenderAsync("VIDA-8");
 
-        label.ShouldContain($"viewBox=\"0 0 {barcode.Width} 1\"");
+        label.ShouldContain($"viewBox=\"0 0 {barcode.Width} 1\" preserveAspectRatio=\"none\"");
         label.ShouldContain($"d=\"{barcode.Path}\"");
     }
 

@@ -3,17 +3,22 @@ using System.Threading.RateLimiting;
 using Envanex.Application;
 using Envanex.Application.Authentication;
 using Envanex.Infrastructure;
+using Envanex.Infrastructure.Persistence.SampleData;
 using Envanex.Web.Authentication;
 using Envanex.Web.Authorization;
 using Envanex.Web.Components;
+using Envanex.Web.Components.DataGrid;
+using Envanex.Web.Components.Products;
 using Envanex.Web.Controllers;
 using Envanex.Web.DataSource;
 using Envanex.Web.Extensions;
 using Envanex.Web.Middleware;
 using Envanex.Web.RateLimiting;
+using Envanex.Web.UseCases;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Radzen;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -54,6 +59,13 @@ builder.Services.AddAuthorization(options =>
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddScoped<AuthenticationStateProvider, RevalidatingIdentityAuthenticationStateProvider>();
 builder.Services.AddScoped<CookieSignInService>();
+
+// What the interactive pages stand on: the one way to a use case, the user's way through the list, and
+// Radzen.
+builder.Services.AddScoped<UseCaseInvoker>();
+builder.Services.AddScoped<ProductListNavigation>();
+builder.Services.AddRadzenComponents();
+builder.Services.AddSingleton<ILocalizer, TurkishRadzenTexts>();
 
 var rateLimitingSection = builder.Configuration.GetSection("RateLimiting");
 bool rateLimitingEnabled = rateLimitingSection.GetValue("Enabled", true);
@@ -215,6 +227,9 @@ app.MapRazorComponents<App>()
 // Between Build() and Run(): the roles, then the demo account, there when Demo:Enabled is true and
 // deleted when it is false. A failure here throws, so a misconfigured host never starts serving.
 await app.SeedIdentityAsync();
+
+// The example products of the demo, when SampleCatalogue:Enabled asks for them.
+await SampleCatalogueSeeder.SeedAsync(app.Services);
 
 app.Run();
 

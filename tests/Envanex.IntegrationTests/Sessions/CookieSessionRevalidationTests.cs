@@ -5,6 +5,7 @@ using Envanex.Application.Authentication.Commands;
 using Envanex.Infrastructure.Identity;
 using Envanex.IntegrationTests.Fixtures;
 using Envanex.Web.Authentication;
+using Envanex.Web.Components.Pages;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
@@ -168,6 +169,7 @@ public sealed class CookieSessionRevalidationTests : IAsyncLifetime
 
         response.StatusCode.ShouldBe(HttpStatusCode.Found);
         CookieAuthHelper.GetRedirectPath(response).ShouldBe(CookieAuthHelper.LoginPath);
+        AsksForTheNotice(response).ShouldBeTrue("The login page will not say why it comes.");
         ClearsTheAuthCookie(response).ShouldBeTrue("The rejected cookie was not cleared.");
         _host.Reader.For(userId).CallCount.ShouldBe(1);
 
@@ -286,6 +288,7 @@ public sealed class CookieSessionRevalidationTests : IAsyncLifetime
 
         response.StatusCode.ShouldBe(HttpStatusCode.Found);
         CookieAuthHelper.GetRedirectPath(response).ShouldBe(CookieAuthHelper.LoginPath);
+        AsksForTheNotice(response).ShouldBeTrue("The login page will not say why it comes.");
         reads.CallCount.ShouldBe(1, "An idled-out cookie reached the session check.");
         RejectionsFor(userId).ShouldBeEmpty("An idled-out cookie reached the session check.");
     }
@@ -945,6 +948,10 @@ public sealed class CookieSessionRevalidationTests : IAsyncLifetime
     /// <summary>An auth <c>Set-Cookie</c> with an empty value: the cookie's deletion.</summary>
     private static bool ClearsTheAuthCookie(HttpResponseMessage response)
         => CookieAuthHelper.GetAuthCookieHeaders(response).Any(IsClearing);
+
+    /// <summary>A redirect to the login page that has it say that a session has ended.</summary>
+    private static bool AsksForTheNotice(HttpResponseMessage response)
+        => response.Headers.Location?.OriginalString.EndsWith($"&{Login.NoticeParameter}={Login.SessionEndedNotice}", StringComparison.Ordinal) == true;
 
     private static bool IsClearing(string setCookieHeader)
     {

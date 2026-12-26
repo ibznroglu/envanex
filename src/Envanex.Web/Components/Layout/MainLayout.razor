@@ -1,21 +1,31 @@
 @inherits LayoutComponentBase
+@using Envanex.Web.Authorization
+@using Envanex.Web.Components.Products
+@using Microsoft.AspNetCore.Components.Sections
 @inject NavigationManager Navigation
 @*
-    The signed-in shell. It is rendered statically, as every page is today, and works without script.
+    The signed-in shell. It is part of the circuit, as the pages in it are, and it is in the HTML before
+    the circuit starts: until then its links, the search and signing out work as links and forms do.
 
     It has no menu while the app has one page to go to. The page's title says where the user is, and the
-    first part that adds a second page brings the menu.
+    first part that adds a second page brings the menu. A page that was reached from another one names the
+    way back in the bar (BackSection).
 
     The page's h1 comes after the bar in the markup. FocusOnNavigate puts the focus on the h1, so the next
     Tab has to land in the page and not on the sign-out button.
 *@
 
-@* Enhanced navigation only scrolls to a target on the same page. The browser also moves the focus,
-   which is what this link is for. *@
-<a class="skip-link" href="@MainContentUrl" data-enhance-nav="false">İçeriğe geç</a>
+@* The target is the window that the page is in anyway. Blazor follows every link without one by itself, and to a
+   place on the same page it only scrolls. The browser moves the focus as well, which is what this link is for. *@
+<a class="skip-link" href="@MainContentUrl" target="_top">İçeriğe geç</a>
 
+<div class="shell">
 <header class="bar">
+    <SectionOutlet SectionName="@BackSection" />
     <a class="bar-brand" href=""><BrandMark /></a>
+    <AuthorizeView Policy="@EnvanexPolicies.CanRead">
+        <ProductSearch />
+    </AuthorizeView>
     <DemoBadge />
     <AccountActions />
 </header>
@@ -23,6 +33,13 @@
 <main id="main-content" class="page" tabindex="-1">
     @Body
 </main>
+
+@* A narrow bar has no room for who is signed in, so that stands at the foot of the page there. *@
+<footer class="foot">
+    <DemoBadge />
+    <AccountEmail />
+</footer>
+</div>
 
 @* Blazor shows it by setting display to block, so the row inside does the laying out. *@
 <div id="blazor-error-ui" role="alert" data-nosnippet>
@@ -38,6 +55,9 @@
 </div>
 
 @code {
+    /// <summary>Where a page puts its way back. A narrow bar shows it in place of the name and the search.</summary>
+    public const string BackSection = "bar-back";
+
     // <base href="/"> makes a bare "#main-content" mean "/#main-content", so the link names the page
     // it is on. The "./" keeps the address that the request came with a path, whatever it holds.
     private string MainContentUrl => $"./{Navigation.ToBaseRelativePath(Navigation.Uri)}#main-content";

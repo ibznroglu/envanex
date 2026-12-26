@@ -1,0 +1,33 @@
+@using Envanex.Web.Components.Labels
+@* One product: its shelf label, then what the label says and what it leaves out, in words. *@
+
+<div class="facts">
+    <div class="facts-label">
+        <ShelfLabel Code="@Product.Code" Name="@Product.Name" Unit="@Product.Unit" Price="@Product.Price" />
+    </div>
+    <div class="facts-body">
+        @ChildContent
+        <dl class="facts-list">
+            <dt>Birim</dt>
+            <dd>@Product.Unit</dd>
+            <dt>Liste fiyatı</dt>
+            <dd>@Product.Price</dd>
+            <dt>Kritik seviye</dt>
+            <dd>@ProductText.Quantity(Product.ReorderPoint) @Product.Unit</dd>
+            <dt>Durum</dt>
+            <dd class="@(Product.IsActive ? null : "facts-inactive")">@(Product.IsActive ? "Aktif" : "Pasif")</dd>
+        </dl>
+        <div class="facts-actions">
+            <CopyCode Code="@Product.Code" />
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public ProductSummary Product { get; set; } = default!;
+
+    /// <summary>The product's name as a heading, at the level that the page needs.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = default!;
+}

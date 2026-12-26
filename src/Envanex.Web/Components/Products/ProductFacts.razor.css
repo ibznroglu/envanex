@@ -1,0 +1,50 @@
+.facts-label ::deep .label-face {
+    border: 1px solid var(--ev-border-strong);
+}
+
+.facts-body {
+    margin-top: 1.5rem;
+}
+
+.facts-list {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    margin: 0.75rem 0 0;
+}
+
+.facts-list dt,
+.facts-list dd {
+    margin: 0;
+    padding: 0.625rem 0;
+    border-top: 1px solid var(--ev-border);
+}
+
+.facts-list dt:first-of-type,
+.facts-list dd:first-of-type {
+    border-top: 0;
+}
+
+.facts-list dt {
+    color: var(--ev-text-secondary);
+}
+
+.facts-list dd {
+    padding-left: 1rem;
+    font-weight: 700;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+.facts-list .facts-inactive {
+    color: var(--ev-danger);
+}
+
+.facts-actions {
+    display: flex;
+    gap: 0.625rem;
+    margin-top: 1.25rem;
+}
+
+.facts-actions ::deep .button {
+    min-height: 2.75rem;
+}

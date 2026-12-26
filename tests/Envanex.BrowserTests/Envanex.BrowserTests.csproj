@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Deque.AxeCore.Commons" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <!-- The same security override as in Envanex.IntegrationTests.csproj, for the same chain through
+         Envanex.Web. It goes when that one goes. -->
+    <PackageReference Include="Microsoft.Extensions.Validation" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Microsoft.Playwright" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="Testcontainers.MsSql" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <!-- The test host and the users are those of the integration tests: one way to set up the site, not two. -->
+  <ItemGroup>
+    <Compile Include="..\Envanex.IntegrationTests\Fixtures\EnvanexWebApplicationFactory.cs" Link="Shared\EnvanexWebApplicationFactory.cs" />
+    <Compile Include="..\Envanex.IntegrationTests\Fixtures\IdentitySeeder.cs" Link="Shared\IdentitySeeder.cs" />
+    <Compile Include="..\Envanex.IntegrationTests\Fixtures\SessionSettingPins.cs" Link="Shared\SessionSettingPins.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Envanex.Web\Envanex.Web.csproj" />
+  </ItemGroup>
+
+</Project>

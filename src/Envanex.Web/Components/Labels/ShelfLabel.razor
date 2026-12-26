@@ -20,6 +20,10 @@
 </div>
 
 @code {
+    // With 20 characters the thinnest bar is about half a pixel wide on the narrowest label that shows a
+    // product, the one beside the list. The bars of a longer code would run together into a grey band.
+    private const int LongestCodeWithBarcode = 20;
+
     private Code128? _barcode;
 
     [Parameter, EditorRequired]
@@ -44,5 +48,6 @@
         _ => "label-code-small",
     };
 
-    protected override void OnParametersSet() => _barcode = Code128.TryCreate(Code);
+    protected override void OnParametersSet()
+        => _barcode = Code.Length > LongestCodeWithBarcode ? null : Code128.TryCreate(Code);
 }

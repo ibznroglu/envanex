@@ -1,24 +1,37 @@
 ﻿<Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(Pages.NotFound)">
     <Found Context="routeData">
         @*
-            The NotAuthorized template below is unreachable today, and that is known rather than
-            overlooked. Every page is statically server-rendered, so an [Authorize] page is denied
-            at the endpoint layer by UseAuthorization — a 302 to /login for an anonymous caller, a
-            403 with a body for a signed-in one — before any component renders (PR 6b Spike D).
-            It ships anyway because the router's authorization surface is part of the design
-            (Decision 8), and it goes live with PR 7's interactive components, where navigation
-            happens inside the circuit and never reaches the endpoint layer. It is not dead code;
-            do not delete it.
+            Who may see a page is asked twice. A full load is answered by the endpoint: a 302 to /login
+            for an anonymous caller, a 403 with a body for a signed-in one, before any component renders.
+            Inside a circuit there is no request to answer, so AuthorizeRouteView asks, on every
+            navigation and whenever the circuit's user changes. A session that ends while a page is open
+            ends here: the page goes, and what it showed goes with it.
+
+            The default layout is for that message. A page names its own.
         *@
-        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
+        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MessageLayout)">
             <NotAuthorized>
-                <p role="alert">Bu sayfayı görüntüleme yetkiniz yok.</p>
-                @if (context.User.Identity?.IsAuthenticated != true)
-                {
-                    <p><a href="login">Giriş yapın</a></p>
-                }
+                <NoAccess IsSignedIn="context.User.Identity?.IsAuthenticated == true" />
             </NotAuthorized>
         </AuthorizeRouteView>
-        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+        @if (!RendererInfo.IsInteractive || HasLeftTheFirstPage(routeData))
+        {
+            <FocusOnNavigate RouteData="routeData" Selector="h1" />
+        }
     </Found>
 </Router>
+
+@code {
+    private Type? _firstPage;
+    private bool _hasLeftIt;
+
+    // The browser has opened a circuit's first page, not a step inside the circuit. By the time the circuit stands,
+    // its reader may be typing in it, and the focus is theirs (app.js carries it over).
+    private bool HasLeftTheFirstPage(RouteData routeData)
+    {
+        _firstPage ??= routeData.PageType;
+        _hasLeftIt |= routeData.PageType != _firstPage;
+
+        return _hasLeftIt;
+    }
+}

@@ -1,9 +1,11 @@
 using System.Text.Json;
+using Envanex.Web.Components.Pages;
 using Envanex.Web.Extensions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
 
 namespace Envanex.Web.Authentication;
 
@@ -48,16 +50,32 @@ internal static class EnvanexAuthenticationEvents
     /// The cookie scheme's events. A new instance per call, so no two registrations share one.
     /// </summary>
     /// <remarks>
-    /// <c>OnRedirectToLogin</c> keeps the framework's 302: that is the right answer on a page, and
-    /// the scheme selector never lets the cookie scheme see an <c>/api/*</c> path, where it would
-    /// be the wrong one. A cookie the session check rejects therefore ends in that same 302 on a
-    /// page.
+    /// The redirect to the login page stays the framework's 302: that is the right answer on a page, and
+    /// the scheme selector never lets the cookie scheme see an <c>/api/*</c> path, where it would be the
+    /// wrong one. A cookie the session check rejects therefore ends in that same 302 on a page. Only its
+    /// address says more than the framework's: see <see cref="SayWhyTheLoginPageComes"/>.
     /// </remarks>
-    public static CookieAuthenticationEvents Cookie => new()
+    public static CookieAuthenticationEvents Cookie
     {
-        OnRedirectToAccessDenied = WriteCookieForbiddenAsync,
-        OnValidatePrincipal = ValidateCookiePrincipalAsync,
-    };
+        get
+        {
+            var events = new CookieAuthenticationEvents
+            {
+                OnRedirectToAccessDenied = WriteCookieForbiddenAsync,
+                OnValidatePrincipal = ValidateCookiePrincipalAsync,
+            };
+
+            var redirect = events.OnRedirectToLogin;
+            events.OnRedirectToLogin = context =>
+            {
+                SayWhyTheLoginPageComes(context);
+
+                return redirect(context);
+            };
+
+            return events;
+        }
+    }
 
     /// <summary>
     /// The bearer scheme's events. A new instance per call, so no two registrations share one.
@@ -82,6 +100,21 @@ internal static class EnvanexAuthenticationEvents
     // callback, which has no service provider to take the validator from.
     private static Task ValidateCookiePrincipalAsync(CookieValidatePrincipalContext context)
         => context.HttpContext.RequestServices.GetRequiredService<SessionCookieValidator>().ValidatePrincipalAsync(context);
+
+    /// <summary>
+    /// Asks the login page to say that a session has ended, when one has. A request that brings the
+    /// session cookie and is still anonymous had a session: the cookie has expired, or the check refused
+    /// it. A first-time visitor brings none and reads nothing about sessions.
+    /// </summary>
+    private static void SayWhyTheLoginPageComes(RedirectContext<CookieAuthenticationOptions> context)
+    {
+        var cookie = context.Options.CookieManager.GetRequestCookie(context.HttpContext, context.Options.Cookie.Name!);
+
+        if (cookie is not null)
+        {
+            context.RedirectUri = QueryHelpers.AddQueryString(context.RedirectUri, Login.NoticeParameter, Login.SessionEndedNotice);
+        }
+    }
 
     private static Task WriteCookieForbiddenAsync(RedirectContext<CookieAuthenticationOptions> context)
     {

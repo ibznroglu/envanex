@@ -1,0 +1,81 @@
+/* The label lies on a grey band across the window, as it does in the panel beside the list. */
+
+.product {
+    position: relative;
+    margin: calc(-1 * var(--ev-page-top)) calc(-1 * var(--ev-page-side)) 0;
+}
+
+.product ::deep .facts-label {
+    padding: 2rem var(--ev-page-side);
+    background: var(--ev-surface-muted);
+}
+
+.product ::deep .facts-label > .label {
+    max-width: 34rem;
+    margin-inline: auto;
+}
+
+.product ::deep .facts-body {
+    max-width: calc(34rem + 2 * var(--ev-page-side));
+    margin: 2rem auto 0;
+    padding-inline: var(--ev-page-side);
+}
+
+/* Where the bar has room for the name and the search, the way back stands on the page. */
+.product-back {
+    display: none;
+}
+
+@media (min-width: 75em) {
+    .product-back {
+        position: absolute;
+        top: 1.25rem;
+        left: var(--ev-page-side);
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        min-height: 2.75rem;
+        padding-right: 0.5rem;
+        font-weight: 700;
+        text-decoration: none;
+    }
+
+    .product-back:hover {
+        text-decoration: underline;
+    }
+}
+
+@media (max-width: 47.99em) {
+    .product ::deep .facts-label {
+        padding-block: 1.5rem;
+    }
+
+    .product ::deep .facts-actions .button {
+        flex: 1;
+        justify-content: center;
+        min-width: 0;
+        padding-inline: 0.75rem;
+    }
+}
+
+.product ::deep .page-heading {
+    font-size: 2rem;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+}
+
+.product ::deep .facts-list dt,
+.product ::deep .facts-list dd {
+    padding-block: 0.8125rem;
+    border-color: var(--ev-border);
+    font-size: 1.0625rem;
+}
+
+.product-message {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1.25rem;
+    padding: 1.5rem 0;
+    font-size: 1.25rem;
+}

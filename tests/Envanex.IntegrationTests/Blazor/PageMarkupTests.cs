@@ -51,23 +51,21 @@ public sealed partial class PageMarkupTests : IAsyncLifetime
         Text(TitleElement().Matches(body).ShouldHaveSingleItem()).ShouldBe($"{heading} · Envanex");
     }
 
-    // The label face reaches the head through HeadContent, and a page that adds a HeadContent of its own would
-    // replace it without a word.
+    // The faces beside the text face reach the head through HeadContent, and a page that adds a second
+    // HeadContent would replace the first without a word.
     [Theory]
-    [InlineData("/login", false, true)]
-    [InlineData("/not-found", false, true)]
-    [InlineData("/Error", false, true)]
-    [InlineData("/", true, false)]
-    [InlineData("/sign-out", true, true)]
-    public async Task Page_ShouldPreloadTheFacesThatItsTextIsSetIn(string path, bool signedIn, bool usesTheLabelFace)
+    [InlineData("/login", false, "sofia-sans-extra-condensed-latin")]
+    [InlineData("/not-found", false, "sofia-sans-extra-condensed-latin")]
+    [InlineData("/Error", false, "sofia-sans-extra-condensed-latin")]
+    [InlineData("/", true, "sofia-sans-condensed-latin sofia-sans-extra-condensed-latin")]
+    [InlineData("/sign-out", true, "sofia-sans-extra-condensed-latin")]
+    public async Task Page_ShouldPreloadTheFacesThatItsTextIsSetIn(string path, bool signedIn, string faces)
     {
-        string[] faces = usesTheLabelFace
-            ? ["sofia-sans-latin", "sofia-sans-latin-ext", "sofia-sans-extra-condensed-latin"]
-            : ["sofia-sans-latin", "sofia-sans-latin-ext"];
+        ArgumentNullException.ThrowIfNull(faces);
 
         FontPreload().Matches(await ReadPageAsync(path, signedIn))
             .Select(match => match.Groups["face"].Value)
-            .ShouldBe(faces, ignoreOrder: true);
+            .ShouldBe(["sofia-sans-latin", "sofia-sans-latin-ext", .. faces.Split(' ')], ignoreOrder: true);
     }
 
     private async Task<string> ReadPageAsync(string path, bool signedIn)

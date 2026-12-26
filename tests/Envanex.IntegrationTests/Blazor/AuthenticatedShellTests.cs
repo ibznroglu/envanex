@@ -50,14 +50,15 @@ public sealed partial class AuthenticatedShellTests
     [Fact]
     public async Task GetHome_WhileSignedOut_ShouldRedirectToTheLoginPage()
     {
-        // Denied at the endpoint layer, and answered by the cookie scheme's LoginPath: under static
-        // server rendering AuthorizeRouteView never gets as far as rendering (PR 6b Spike D).
+        // Denied at the endpoint layer, and answered by the cookie scheme's LoginPath: for a request
+        // AuthorizeRouteView never gets as far as rendering (PR 6b Spike D). Inside a circuit it does.
         using var client = CookieAuthHelper.CreateNonRedirectingClient(_fixture.WebApplicationFactory);
 
         using var response = await client.GetAsync("/");
 
         response.StatusCode.ShouldBe(HttpStatusCode.Found);
         CookieAuthHelper.GetRedirectPath(response).ShouldBe(CookieAuthHelper.LoginPath);
+        response.Headers.Location.ShouldNotBeNull().OriginalString.ShouldNotContain("notice", Case.Sensitive, "A first-time visitor has no session to hear about.");
     }
 
     // This posts what the form really holds, so a form that lost its token or its handler name fails here.
@@ -122,11 +123,11 @@ public sealed partial class AuthenticatedShellTests
 
         var body = await ReadHomeAsync(email);
 
-        // Left to the browser: enhanced navigation would scroll to the target without moving the focus
-        // there, and the focus is the point of the link.
+        // Left to the browser: Blazor would scroll to the target without moving the focus there, and the focus
+        // is the point of the link.
         var link = SkipLink().Match(body);
         link.Success.ShouldBeTrue("The shell renders no skip link.");
-        link.Value.ShouldContain("data-enhance-nav=\"false\"");
+        link.Value.ShouldContain("target=\"_top\"");
         link.Index.ShouldBeLessThan(body.IndexOf("<header", StringComparison.Ordinal), "The link has to come before what it skips.");
 
         // Its target exists, and can take the focus.

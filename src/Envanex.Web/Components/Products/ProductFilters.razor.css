@@ -1,0 +1,152 @@
+.filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.segment {
+    display: inline-flex;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.segment-item {
+    position: relative;
+    margin-left: -2px;
+    cursor: pointer;
+}
+
+.segment-item:first-of-type {
+    margin-left: 0;
+}
+
+/* The radio button itself lies over its text, unseen, so that it can be clicked and shows its ring. */
+.segment-item input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    appearance: none;
+    cursor: pointer;
+}
+
+.segment-item span {
+    display: grid;
+    place-items: center;
+    height: 2.5rem;
+    padding: 0 1rem;
+    border: 2px solid var(--ev-primary);
+    font-weight: 600;
+}
+
+.segment-item:first-of-type span {
+    border-radius: var(--ev-radius) 0 0 var(--ev-radius);
+}
+
+.segment-item:last-of-type span {
+    border-radius: 0 var(--ev-radius) var(--ev-radius) 0;
+}
+
+.segment-item:hover span {
+    background: var(--ev-surface-muted);
+}
+
+.segment-item input:checked + span {
+    background: var(--ev-primary);
+    color: var(--ev-on-primary);
+}
+
+.segment-item input:focus-visible {
+    z-index: 1;
+}
+
+.choice {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    font-weight: 600;
+}
+
+.choice select {
+    width: 100%;
+    height: 2.5rem;
+    padding: 0 2.25rem 0 0.875rem;
+    border: 1.5px solid var(--ev-border-strong);
+    border-radius: var(--ev-radius);
+    appearance: none;
+    background: var(--ev-page);
+    color: var(--ev-text);
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+.choice select:hover {
+    border-color: var(--ev-text);
+}
+
+.choice ::deep .choice-mark {
+    position: absolute;
+    right: 0.625rem;
+    pointer-events: none;
+}
+
+.choice-sort {
+    display: none;
+}
+
+/* On a phone the parts stand in the page's own rows: the order beside the title, the status alone, and
+   the two choices next to each other. */
+@media (max-width: 47.99em) {
+    .filters {
+        display: contents;
+    }
+
+    .segment {
+        flex: 1 0 100%;
+        margin-top: 0.5rem;
+    }
+
+    .segment-item {
+        flex: 1;
+    }
+
+    .segment-item span,
+    .choice select {
+        height: 2.75rem;
+    }
+
+    .segment-item span {
+        padding: 0;
+    }
+
+    .choice {
+        flex: 1 1 8rem;
+    }
+
+    .choice select {
+        padding-left: 0.75rem;
+    }
+
+    .choice-sort {
+        display: inline-flex;
+        flex: 1 1 5.5rem;
+        justify-content: flex-end;
+    }
+
+    /* As wide as the chosen order, so that the text and its arrow stand together at the edge. */
+    .choice-sort select {
+        width: auto;
+        max-width: 100%;
+        padding: 0 1.75rem 0 0.25rem;
+        border-color: transparent;
+        field-sizing: content;
+    }
+
+    .choice-sort ::deep .choice-mark {
+        right: 0.25rem;
+    }
+}
