@@ -8,8 +8,11 @@
   the look, decided by the project owner
 - `thoughts/shared/plans/2026-11-08_pr7-session-and-demo-security.md` ("the 7a plan"), sections Slicing
   rationale and Conditions carried from review: what 7a leaves to the first interactive component
-- `thoughts/shared/plans/2026-12-24_pr7b1-design-tokens-and-app-shell.md` ("the 7b1 plan"), section How 7b
-  is split
+- `thoughts/shared/plans/2026-12-24_pr7b1-design-tokens-and-app-shell.md` ("the 7b1 plan"), sections How 7b
+  is split and What checks the pages
+- `thoughts/shared/plans/2026-12-25_pr7b1b-visual-identity.md` ("the 7b1b plan"), section What checks the pages
+- `thoughts/shared/notes/2026-11-07_pr7-visual-design-decisions.md` ("the visual note"), section Application
+  acceptance checks
 - `thoughts/shared/research/2026-11-05_pr7-ui-and-data-architecture.md` ("R3"), questions 1 to 21
 - `docs/adr/0010-interactive-pages-and-the-call-from-a-circuit.md`, a draft that comes with this plan. It
   is the owner's to change and to adopt
@@ -56,16 +59,21 @@ Yes: 0010, Interactive pages, and the call from a circuit.
 | 7a plan, conditions | Results that come out of order | `LatestCall` and `LatestCallTests` |
 | 7a plan, slicing | Five live circuit tests, by name | `LiveCircuitTests`, all five, under the same names |
 | 7a plan, r11 R1 | Two unverified premises: the hub sets the state on a reconnect, and a signed-out circuit's dropped connection comes back to the same circuit | The reconnect half of `LiveCircuit_OnStartReconnectAndResume_…`, and the last step of `LiveCircuit_AfterADroppedTransport_…` |
-| Roadmap, known gaps | `AuthorizeRouteView`'s `NotAuthorized` template | Decision 1 makes it live. The live tests read its text |
+| 7a plan, fourth input to 7c (H51 (4); the phase 3 db-review's DBR-7) | Whether the hub accepts a state set that is repeated on one connection | Settled by reading the source at v10.0.16, the version that ships. It does, for one of the two calls: `ConnectCircuit` (ComponentHub.cs:221-249) does not look whether its connection has a circuit already, and the registry hands out a circuit that is connected (CircuitRegistry.cs:231-241), so each repeated call sets the state again. `ResumeCircuit` (:297-305), as `StartCircuit` (:90-98), ends a connection that has a circuit. So a client can choose how often a session that is due for its check is read, and no HTTP limiter sees it. The roadmap's limiter row now hands that to 7c |
+| 7a plan, conditions | No deploy gate loosened, #16 included | The rows of the two blockers that this part has a share in stay as they are on `main` until the live tests have passed on this branch (Pipeline and order, step 3). #16, the limiter and the demo's password are untouched |
+| Roadmap, known gaps | `AuthorizeRouteView`'s `NotAuthorized` template | Decision 1 makes it live. The live tests read both of its texts |
 | 7b1 plan, Decision 8 | The login page's notice that a session has ended | Decision 9 |
-| 7b1 plan, What checks the pages | Browser tests: the sign-in flow, no sideways scrolling, text at 200 %, where the focus goes | `SignInTests`, `PageLayoutTests`, `ProductListTests` |
-| 7b1 plan, split | The request count, an input to 7c's limiter | A first visit to the list makes 16 requests, the WebSocket among them. After that, sorting, paging, filtering and opening a product make none, apart from the label's face, which a phone fetches with its first product. The limiter still allows 100 a minute for everybody (roadmap, known gaps) |
+| 7b1 and 7b1b plans, What checks the pages | Browser tests from 7b2 on: the sign-in flow; the menu, which 7b1b has taken out since; the skip link by keyboard; the room for the bar's parts; the focus after the skip link and after a navigation; 320 px, text and zoom at 200 %, a phone held sideways; JavaScript off; axe on every state; contrast and focus ring as rendered; the reconnect dialog and the error bar | This plan's section What checks the pages names the test for each |
+| 7b1 plan, split; visual note, acceptance checks | Two checks of the grid: the frozen Code column at 360 px, and the grid beside its drawing | The first is dropped, see below. For the second, Decision 8 lists the differences, and the human looks |
+| 7b1 plan, split | The request count, an input to 7c's limiter | A first visit to the list makes 16 requests at most, the WebSocket among them (`FirstVisit_ShouldMakeSixteenRequestsAtMost`). After that, sorting, paging, filtering and opening a product make none, apart from the label's face, which a phone fetches with its first product. The limiter still allows 100 a minute for everybody (roadmap, known gaps) |
 | R3, question 15 | Whether the grid reads through the DevExtreme datasource | It does not (Decision 6) |
 | Identity note | Up to which length a label draws a barcode | 20 characters. A longer code's thinnest bar is under half a pixel on the narrowest label |
 
-Three things differ from what is written elsewhere. This part's documents say so in their places:
+Four things differ from what is written elsewhere. This part's documents say so in their places:
 
 - **No Radzen theme.** The roadmap and the identity note expected one (Decision 5).
+- **No check of a frozen Code column.** The visual note asked for one at 360 px. A phone shows a list there and
+  no table (identity note), so no column is frozen.
 - **The sample catalogue comes here and not in 7b3** (Decision 7).
 - **`LoadData` does not drive the paging.** CLAUDE.md named it. The paging is on the server all the same
   (Decision 4).
@@ -80,6 +88,8 @@ Three things differ from what is written elsewhere. This part's documents say so
    place each time, and leave `NotAuthorized` unreachable.
    Inside a circuit no endpoint answers, so the fallback policy does not stand behind a page that forgets
    its own. `ComponentRulesTests` demands a named policy from every page in the circuit.
+   Blazor follows links by itself there. To a place on the same page it scrolls and leaves the focus behind, so
+   the skip link names a target window, which leaves it to the browser.
 2. **`UseCaseInvoker` is the one way from a component to a use case.** `ReadAsync` always checks `CanRead`.
    The policy is no parameter, so a query cannot run under a weaker one by mistake. It has five answers:
    succeeded, failed, signed out, forbidden, unavailable. A database fault and a passed deadline are
@@ -104,9 +114,10 @@ Three things differ from what is written elsewhere. This part's documents say so
    the grid's own class names the look of the identity note. A Radzen that renames a class would leave a
    part without a look, so `Grid_ShouldStillHaveTheClassesThatItsStylesName` compares the two.
 6. **A typed query, not the DevExtreme datasource.** `GetProductListQuery` names its filters and its orders.
-   The page bounds are the datasource's, 100 rows and 10,000 skipped, and a request beyond them is refused
-   and not clamped (ADR 0006). The code is the last key of every order, so no product is on two pages. The
-   price order goes by currency first: 100 EUR and 9 TRY have no order between them that helps a reader.
+   The page bounds are the same numbers as the datasource's, 100 rows and 10,000 skipped, each defined where it
+   is enforced. A request beyond them is refused and not clamped (ADR 0006). The code is the last key of every
+   order, so no product is on two pages. The price order goes by currency first: 100 EUR and 9 TRY have no order
+   between them that helps a reader.
    Skip/take paging stays, for a table of this size.
 7. **The sample catalogue comes here,** 9 units and 69 products of a made-up supplier. The list cannot be
    looked at or tested without products, and no page can create one.
@@ -125,12 +136,18 @@ Three things differ from what is written elsewhere. This part's documents say so
     (`[PersistentState]`), so the database is asked once. Without JavaScript a reader can still sign in, read
     the first page, search, open a product from a narrow window and sign out. The filters, the sorting and the
     pager need the circuit.
+    When the circuit stands, Blazor puts elements of its own in the place of the first HTML. In the author's
+    trial, on a line of 200 ms there and back, that was 1.7 s after the page showed, and a code that was typed by
+    then was gone. So `app.js` carries over what a reader has done: the focus, the text in the search field and a
+    chosen filter. For the same reason the circuit leaves the focus alone on its first page: `FocusOnNavigate`
+    begins with the second one.
 11. **The four static pages lead on by a full load** (`data-enhance-nav="false"`). Blazor would patch the next
     page into this one, and a script that arrives in a patch does not run: Radzen's would be missing, and the
     circuit would end.
-12. **Two repairs in `wwwroot/app.js`,** both for the keyboard. Radzen's grid holds back the first Tab after
-    an arrow key, and the browser does not scroll along with a row that the arrow keys mark. The third thing
-    in the file is copying a code, which a browser allows only while it handles the click.
+12. **Four things in `wwwroot/app.js`,** each because the server cannot do it: the takeover of Decision 10;
+    copying a code, which a browser allows only while it handles the click; and two repairs for the keyboard.
+    Radzen's grid holds back the first Tab after an arrow key, and the browser does not scroll along with a row
+    that the arrow keys mark.
 13. **Sofia Sans Condensed for the codes,** as the identity note says: two files, 41 KB and 19 KB, unchanged
     from the npm package `@fontsource-variable/sofia-sans-condensed` 5.3.1 (OFL-1.1; tarball SHA-1
     `c762e6c008d1225437432b60a6ae5eedfb995a3b`). The first HTML preloads what a page uses. The circuit
@@ -141,7 +158,8 @@ Three things differ from what is written elsewhere. This part's documents say so
     Edge on Windows and Chrome on GitHub's Ubuntu image, so no browser is downloaded and `ci.yml` does not
     change. The project starts its own SQL Server container and shares three fixture files with the
     integration tests by link. `dotnet test` runs it with the others. Without Edge or Chrome it fails and says
-    which one is missing.
+    which one is missing. `Deque.AxeCore.Commons` 4.14.0 (MPL-2.0) brings axe-core for the accessibility tests.
+    Its one dependency, Newtonsoft.Json, comes with the test SDK already. Neither package reaches the app.
 15. **What the last review left open** (O1 to O8 of
     `2026-12-25_feat-pr7b1b-visual-identity-code-review-branch-r2.md`):
     - O2, O3, O4: a test for the order of the font faces, two test names that say what they check, and the
@@ -168,9 +186,10 @@ for one answer, which the next one corrects.
 | Currencies in use | `SELECT DISTINCT` of one column | None: a scan |
 
 The scans are acceptable now: the sample catalogue has 69 products, a page asks for 20 rows, and no page
-waits longer than 15 seconds. 7b3 measures them on realistic data and decides on indexes; the known-gaps
-table says so. The collation is still the server's default, so ç, ı, ö, ş and ü do not sort where a Turkish
-reader expects them, and a search takes i and İ for different letters. That is 7b3 too.
+waits longer than 15 seconds. 7b3 measures them and decides on indexes; the known-gaps table says so. It needs a
+volume made for that, because 69 products are too few to tell an index from a scan. The collation is still the
+server's default, so ç, ı, ö, ş and ü do not sort where a Turkish reader expects them, and a search takes i and İ
+for different letters. That is 7b3 too.
 
 The seeder reads the codes that exist and writes what is missing in one `SaveChanges`. Two hosts that boot
 at once can both find a code missing. The unique index stops the second, that boot fails, and the next one
@@ -179,27 +198,27 @@ account.
 
 ## How the change arrives
 
-The change was written and tried outside this pipeline, on the source of `493f2c4`. The main session
-applies one patch file in two steps, so no coder agent runs: first the documents, for the plan review, then
-the code. The staged tree must then hold `b20c6b4280856dd29f0566316b1e8b2127486fa9` as `src/` and
-`75cf0088ab62c710ea8b3fdb97acc1697ed4a6e9` as `tests/`. If a check fails after that, the step stops and the
+The change was written and tried outside this pipeline, on the source of `493f2c4`. The main session applies it
+from patch files, so no coder agent runs: first the documents, for the plan review, then their second version and
+the code. The staged tree must then hold `16ffb07189282be9c682071fa03b81b6064fb98c` as `src/` and
+`ae71086b897203e5cb6589db88d648c5903e8d9c` as `tests/`. If a check fails after that, the step stops and the
 patch goes back to its author. Nobody repairs it on the spot.
 
 The author reports these results from the trial, with SQLite and other stand-ins in place of what that
 environment lacks. They are not evidence for the reviewers or the tester, who check the branch itself:
 
 - The integration tests and the new Application tests, without most of the `Persistence` folder and
-  `RefreshTokenServiceTests`: 676 of 724 cases passed. The other 48 fail on `main` in the same environment
-  too, so none of them fails because of this change.
-- All 36 browser tests passed, three runs in a row, one of them with the processor overloaded.
-- 30 places in the code were broken, one at a time. Each time the test that should notice did.
-- On a line of 600 ms there and back, eight quick sequences of typing, filters, headings and the back button
-  all ended where they should.
+  `RefreshTokenServiceTests`: 676 of 725 cases passed. The other 49 fail on `main` in the same environment
+  too, two of them only now and then, so none of them fails because of this change.
+- All 66 browser tests passed, three runs in a row, one of them with the processor overloaded.
+- 52 places in the code were broken, one at a time. Each time the test that should notice did.
+- On a line of 600 ms there and back, nine quick sequences of typing, filters, headings and the back button
+  all ended where they should. On a line of 200 ms, seven ways to use the page before its connection stands went
+  on in the circuit.
 - The new queries were translated by EF Core's own SQL Server provider, to read their SQL. They did not run
   on a SQL Server.
-- axe-core found no WCAG 2.0 to 2.2 A or AA violation in 20 states between 320 and 1440 px. Nothing
-  overflowed between 320 and 1920 px, at ordinary letters and at 200 %. Sorting, paging, searching, opening
-  a product and coming back also worked in WebKit, the engine of Safari.
+- Sorting, paging, searching, opening a product and coming back also worked in WebKit, the engine of Safari, and
+  so did typing and choosing a filter before the connection stands.
 
 ## What checks the pages
 
@@ -208,13 +227,23 @@ environment lacks. They are not evidence for the reviewers or the tester, who ch
 | The query's orders, filters, search and pages; the seeder | `ProductPageTests`, `SampleCatalogueSeederTests`, on SQL Server |
 | The invoker, overlapping calls, the address and the steps through it, the numbers' format, the rules for components | Tests that need no browser |
 | The first HTML: rows, controls, pager, panel, 404, what a static page leaves out | `ProductPagesTests`, `PageMarkupTests` |
-| Clicks, the back button, the focus, the keyboard, a database that is down, the clipboard | `ProductListTests` |
-| Signing in and out, the way from a static page into the circuit | `SignInTests` |
-| No sideways scrolling, 15 widths, ordinary letters and letters twice as large | `PageLayoutTests` |
-| The end of a session in an open page | `LiveCircuitTests` |
-| The dialog for a lost connection: its texts and its look | The human's look |
-| Whether it looks right | The human's look |
-| axe on every state; Safari | The author's trial only |
+| Clicks, the back button, the arrow keys, a database that is down, the clipboard, the first visit's requests | `ProductListTests` |
+| Signing in and out, going back after it, the way from a static page into the circuit | `SignInTests` |
+| JavaScript off | `Reader_WithoutScripts_ShouldGetInAndToAProductAndOut` |
+| axe on every state, with the contrast of every text as rendered among its rules | `Page_ShouldHaveNoFaultThatAProgramCanFind`, every page, wide and narrow: eleven cases. A state that a test has to bring about is looked at there: a wrong password, a database that is down, a lost connection, a bug, a session that has ended, a user without the role |
+| The colours that a control takes under the pointer | `StyleSheetTests`: styles use tokens only, and their pairs have the contrast |
+| The focus ring as rendered, at every stop of the Tab key | `Keyboard_ShouldShowItsRingAtEveryStop` |
+| The skip link by keyboard, and the focus after it | `SkipLink_ShouldBeTheFirstStop_AndLeadPastTheBar` |
+| The focus on the heading after a navigation, and on the row after coming back | `Phone_ComingBackFromAProduct_ShouldFindItsRowAgain` |
+| No sideways scrolling, 15 widths from 320 px, ordinary letters and letters twice as large. A zoom of 200 % halves the width, so the narrow ones stand for it | `Page_InAnyWindow_ShouldNotScrollSideways` |
+| Room for the bar's parts at the same widths, with the demo account's bar, the fullest one | `Bar_InAnyWindow_ShouldHaveRoomForItsParts` |
+| A phone held sideways: the button in the first screen, no sideways scrolling | `Page_OnAPhoneHeldSideways_ShouldShowItsButtonInTheFirstScreen` |
+| What a reader does before the connection stands | `Page_UsedBeforeItsConnectionStands_ShouldGoOnWithWhatItsReaderDid` |
+| The dialog for a lost connection, and the way back | `Page_WhileItsConnectionIsGone_ShouldSaySoAndGoOnWhenItIsBack`. How it looks and moves: the human's look |
+| The error bar, after a bug | `Page_WhoseCircuitABugHasEnded_ShouldSaySoAndOfferANewStart` |
+| An open page whose session ends, or whose next connection brings a user without the role | `LiveCircuitTests` |
+| Whether it looks right, at full width, at 820 px and at 390 px, beside the drawing too | The human's look |
+| Safari | The author's trial only |
 | A real screen reader | The human, once, in 7b5 |
 
 Three branches have no test of their own, each for a reason:
@@ -230,7 +259,8 @@ Three branches have no test of their own, each for a reason:
 
 ### Files
 
-`Envanex.slnx`, `Directory.Packages.props` — modified: the new test project, `Microsoft.Playwright`
+`Envanex.slnx`, `Directory.Packages.props` — modified: the new test project, `Microsoft.Playwright` and
+`Deque.AxeCore.Commons`
 
 Under `src/Envanex.Application/`:
 
@@ -258,7 +288,7 @@ Under `src/Envanex.Web/`:
 - `Components/Pages/ProductDetail.razor`, `.razor.css` — created
 - `Components/Pages/Login.razor`, `SignOut.razor`, `NotFound.razor`, `Error.razor` — modified: out of the
   circuit; the login page's second notice
-- `Components/App.razor`, `Routes.razor` — modified: Decisions 1 and 9
+- `Components/App.razor`, `Routes.razor` — modified: Decisions 1, 9 and 10
 - `Components/Layout/MainLayout.razor`, `.razor.css`, `AccountActions.razor`, `.razor.css`,
   `MessageLayout.razor`, `LabelFontPreload.razor`, `LoginLayout.razor.css` — modified
 - `Components/Layout/NoAccess.razor`, `AccountEmail.razor`, `.razor.css` — created
@@ -277,13 +307,14 @@ Under `tests/`:
 - `Envanex.Application.Tests/`: `Fakes/FakeProductReadRepository.cs` — modified; two handler test classes under
   `Products/Queries/` — created
 - `Envanex.BrowserTests/` — created: the project, `BrowserCollection`, `BrowserFixture`, `Site`, `Visit`,
-  `Line`, `Eventually`, `WatchedCircuit`, `WatchedDatabase`, `ProductListPage`, and four test classes
+  `Line`, `Eventually`, `WatchedCircuit`, `WatchedDatabase`, `Axe`, `ProductListPage`, and six test classes
 - `Envanex.IntegrationTests/`: `Blazor/ComponentRulesTests.cs`, `ProductListAddressTests.cs`,
   `ProductListNavigationTests.cs`, `ProductPagesTests.cs`, `ProductTextTests.cs`, `Persistence/ProductPageTests.cs`,
   `SampleCatalogueSeederTests.cs`, `UseCases/LatestCallTests.cs`, `UseCaseInvokerTests.cs` — created
 - `Envanex.IntegrationTests/`: `Blazor/AuthenticatedShellTests.cs`, `LoginPageTests.cs`, `PageMarkupTests.cs`,
   `ShelfLabelTests.cs`, `StyleSheetTests.cs`, `Sessions/CookieSessionRevalidationTests.cs`,
-  `DependencyInjectionTests.cs`, `Fixtures/EnvanexWebApplicationFactory.cs` — modified
+  `Fixtures/EnvanexWebApplicationFactory.cs`, and `DependencyInjectionTests.cs` in the project's own folder —
+  modified
 
 ### Signatures
 
@@ -294,26 +325,26 @@ Under `tests/`:
   `UseCaseStatus`: `Succeeded`, `Failed`, `SignedOut`, `Forbidden`, `Unavailable`
 - `LatestCall.RunAsync<T>(Func<CancellationToken, Task<T>> call)` returns `Task<T?>`: null when a newer call
   or the component's end has overtaken it
-- `IProductReadRepository`: `Task<ProductPageDto> GetPageAsync(GetProductListQuery query, CancellationToken ct)`
-  and `Task<ProductListFiltersDto> GetFiltersAsync(CancellationToken ct)`
+- `IProductReadRepository`: `Task<ProductPageDto> GetPageAsync(GetProductListQuery query, CancellationToken ct = default)`
+  and `Task<ProductListFiltersDto> GetFiltersAsync(CancellationToken ct = default)`
 - `ProductListErrors.PageOutOfRange`: `ProductList.PageOutOfRange`, 400, with a Turkish text
-- `SampleCatalogueSeeder.SeedAsync(IServiceProvider services, CancellationToken ct)`, called in `Program.cs`
-  after the identity seeding
+- `SampleCatalogueSeeder.SeedAsync(IServiceProvider services, CancellationToken ct = default)`, called in
+  `Program.cs` after the identity seeding
 - `Login.SessionEndedNotice = "session-ended"`
 - Unchanged: `CanRead` on `/`, every rate limit, the cookie and its checks, the revalidating provider, the REST
   surface, the ids that older tests rely on
 
 ### Tests to add
 
-14 cases in Application.Tests (169 before), 121 in IntegrationTests (686 before), 36 in the new project. Of the
-121, 65 start no host. The browser tests take about a minute of their own. What to do about the duration of the
-integration suite is still decided before PR 8 (roadmap, known gaps).
+14 cases in Application.Tests (169 before), 122 in IntegrationTests (686 before), 66 in the new project. Of the
+122, 65 start no host. The browser tests take about a minute and a half of their own. What to do about the
+duration of the integration suite is still decided before PR 8 (roadmap, known gaps).
 
 - `GetProductListQueryHandlerTests`, `GetProductListFiltersQueryHandlerTests`: the question passed on as it was
   asked, four pages outside the bounds and two on them, an unknown currency, the search's spaces, a search
   longer than any name
-- `ProductPageTests`: five orders in both directions, five searches with `%` and `_` among them, each filter and
-  all together, every column, pages of equal names, the filters' choices
+- `ProductPageTests`: five orders in both directions, six searches with `%`, `_` and `[` among them, each filter
+  and all together, every column, pages of equal names, the filters' choices
 - `SampleCatalogueSeederTests`: off by default, off, on, a second boot over an edited and a deleted sample, and
   the cases that the set has to hold
 - `UseCaseInvokerTests`: both roles, no role, who the user is on every call, a refusal, a scope per call, the
@@ -336,20 +367,23 @@ integration suite is still decided before PR 8 (roadmap, known gaps).
   `LiveCircuit_AfterADroppedTransport_ShouldStillTurnAnonymousWithinTheBound`,
   `LiveCircuit_AfterAReloadOrANewTab_ShouldStillTurnAnonymousWithinTheBound`,
   `LiveCircuit_OnStartReconnectAndResume_ShouldSetTheStateThroughTheRevalidatingProvider`,
-  `Invoker_AfterTheCircuitTurnsAnonymous_ShouldDenyTheNextCall`
-- `ProductListTests`, `SignInTests`, `PageLayoutTests`: the section What checks the pages
+  `Invoker_AfterTheCircuitTurnsAnonymous_ShouldDenyTheNextCall`; and one more,
+  `LiveCircuit_WhoseNextConnectionBringsAUserWithoutTheRole_ShouldTakeThePageAway`
+- `ProductListTests`, `SignInTests`, `ConnectionTests`, `PageLayoutTests`, `AccessibilityTests`: the section What
+  checks the pages
 
-The test hosts run as `Testing`, which loads no user-secrets, and `EnvanexWebApplicationFactory` pins the new
-switch to `false`. Classes that need products start from an empty table. The live tests
-have a host of their own with an interval of 4 s and a deadline of 2 s. They read from the server when a
-circuit's user went, and count from the session's last check, so a slow machine makes them slower and not
-wrong.
+`EnvanexWebApplicationFactory` pins the new switch to `false` after every other source, so no test host reads it
+from a developer's user-secrets. Classes that need products start from an empty table. The live tests have a host
+of their own with an interval of 4 s and a deadline of 2 s. They read from the server when a circuit's user went,
+and count from the session's last check, so a slow machine makes them slower and not wrong. That a resumed page
+came by the hub's own resume path is read in Blazor's script at v10.0.16: `resumeCircuit()` answers true only
+after the hub's `ResumeCircuit` has given it a circuit (CircuitManager.ts).
 
 ### Validation
 
 - `dotnet build -warnaserror`
 - `dotnet format --verify-no-changes`
-- `dotnet test`: 155 (Domain.Tests), 183 (Application.Tests), 807 (IntegrationTests) and 36 (BrowserTests),
+- `dotnet test`: 155 (Domain.Tests), 183 (Application.Tests), 808 (IntegrationTests) and 66 (BrowserTests),
   each with Failed: 0 and Skipped: 0
 - This prints nothing and exits 1:
   `grep -rni --exclude-dir=bin --exclude-dir=obj -e DbContext -e IQueryHandler -e IServiceScopeFactory src/Envanex.Web/Components`
@@ -359,20 +393,48 @@ wrong.
 
 ## Pipeline and order
 
-1. The documents in one commit: this plan, the ADR's draft once the owner has read it, the roadmap, the
-   identity note and CLAUDE.md. Then the plan review.
-2. The code in a second commit, validated. Then the code review of the whole branch, with its `Range:` from
-   `git merge-base main HEAD`. There is one phase, so this is the phase's review and the PR-end review in one.
-3. The db-review of the same head.
-4. The human looks at the pages, which may start while the two reviews run, then runs `/security-review`
-   and sets its verdict.
-5. The reviews in one commit; then the tester, once; then `/gate` and `/pr`.
+1. The documents: this plan, the ADR's draft once the owner has read it, the roadmap, the identity note and
+   CLAUDE.md. Then the plan review. Its answers and the review itself come in a second commit. No second plan
+   review runs, as in 7b1: step 4 checks the answers beside the code that they are about.
+2. The code in a commit of its own, validated. Its `dotnet test` is the first run of the live tests that counts.
+3. If all of them passed there, a documents commit records it: the roadmap's rows on the session blocker, on the
+   demo account's lifecycle and on `NotAuthorized`, and the last consequence of ADR 0010. Until that commit they
+   say what `main` says, or that the outcome is pending. If the tester's run in step 6 shows anything else, the
+   branch does not merge.
+4. The code review of the whole branch, with its `Range:` from `git merge-base main HEAD`. There is one phase, so
+   this is the phase's review and the PR-end review in one. It also says for each required change of the plan
+   review whether it is met. Then the db-review of the same head.
+5. The human looks at the pages, which may start while the two reviews run, then runs `/security-review` and sets
+   its verdict.
+6. The reviews in one commit; then the tester, once; then `/gate` and `/pr`.
 
 A change that a review asks for under `src/Envanex.Infrastructure/Persistence/` sends the db-review round
 again.
 
 7b's one journal entry comes after 7b5 (the 7b1 plan, Pipeline and order). This part gives it its subject:
 render modes, circuits and the invoker.
+
+## Plan review response
+
+Answers `thoughts/shared/reviews/2026-12-26_feat-pr7b2-product-list-plan-review.md`, NEEDS_REVISION on `0894dbe`.
+
+| Required change | Answer |
+|---|---|
+| R1, the repeated state set | (a), by a reading of the hub at v10.0.16: a row in What earlier plans ask of this part, and the roadmap's limiter row |
+| R2, the browser checks of the two earlier plans | The row says what they asked for, and What checks the pages names the test for each. One check is dropped, and stands among the differences |
+| R3, `NoAccess` for a signed-in user | The path that the review saw is real: `LiveCircuit_WhoseNextConnectionBringsAUserWithoutTheRole_ShouldTakeThePageAway` signs in with another account in a second tab and cuts the first one's connection |
+| R4, outcomes before they exist | (a): Pipeline and order, steps 2 and 3. In this commit the roadmap's three rows are those of `main`, and the ADR says "pending". The row on the deploy gates is added |
+
+Its observations, by its own numbers:
+
+- Taken up in a test: O1 (the first visit's requests), O2 (a search for `[a-z]`), O7 (going back after signing out).
+- Taken up in the text: O3 (Queries, and two places in the roadmap), O4 (the identity note), O5 and O6 (below the
+  list of tests), O8 (Decision 6), O9 (Files, Signatures).
+- Left as it is: O10. The runs of this branch and of its pull request settle it.
+
+Two of the checks that R2 asked for found a fault, and both are repaired. The skip link did not skip: in the
+circuit it scrolled and left the focus on itself (Decision 1). And what a reader typed before the connection stood
+was lost, with the focus (Decision 10).
 
 ## Rollback notes
 

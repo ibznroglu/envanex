@@ -77,7 +77,8 @@ reports a click, the click becomes an address, and the server sorts and pages.
 
 A page reads its first data while its HTML is made, and the circuit takes it over
 from there instead of asking again. The page can be read before its connection
-stands, and by a browser without JavaScript.
+stands, and by a browser without JavaScript. What a reader does in that time goes
+over to the circuit too: the focus, a typed search and a chosen filter.
 
 ## Alternatives
 
@@ -108,8 +109,9 @@ stands, and by a browser without JavaScript.
 - A page that is added later has three things to do: name a policy, ask through
   the invoker, and keep its state in its address if it is a list. Two of them are
   tested for all pages at once.
-- The live proof that ADR 0009 left open exists now: `LiveCircuitTests` ends the
+- `LiveCircuitTests` is to be the live proof that ADR 0009 left open: it ends the
   session of an open page in a real browser, in five ways, and after a dropped
-  connection, a reload and a new tab.
+  connection, a reload and a new tab. Its outcome is pending until it has run on
+  the branch of PR 7b2.
 
 This ADR approves no deploy.

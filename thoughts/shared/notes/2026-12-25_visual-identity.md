@@ -65,7 +65,8 @@ outline or shadow.
 - From about 1200 px a grey column stands on the right, up to the edge of the window. It holds the
   selected product's shelf label, its fields and "Kodu kopyala". It is not a card.
 - Below that width a product opens as a page of its own, with the label on top.
-- On a phone each product is two lines. How RadzenDataGrid gets there is 7b2's decision.
+- On a phone each product is two lines. 7b2 decided how RadzenDataGrid gets there: the same grid, laid out by
+  its styles below 768 px, with the whole of a row as a link to the product's page.
 - A long code's barcode is a grey band: at 50 characters, 585 modules share less than half of the label's
   width. 7b2 decided: a label draws one for a code of up to 20 characters.
 - "Etiketi yazdır" is in the drawing and in no plan. It stays out until the owner asks for it.
