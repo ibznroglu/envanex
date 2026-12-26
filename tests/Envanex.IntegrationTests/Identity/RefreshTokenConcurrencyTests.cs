@@ -171,12 +171,12 @@ public sealed class RefreshTokenConcurrencyTests : IAsyncLifetime
             var setup = await RotateInOwnScopeAsync(issued.Token);
             setup.IsSuccess.ShouldBeTrue($"Iteration {iteration}: the setup rotation failed.");
 
-            // Three concurrent refreshes of one token put two of them here. If both read the parent
-            // before either has revoked the family, both load the same live rows and try to stamp
-            // them; the second save matches zero rows. Without the bounded retry around that
-            // revocation, a DbUpdateConcurrencyException leaves a method whose whole contract is
-            // Result — a 500 where the design promises a 401, after "reuse detected" has already
-            // been logged.
+            // Three concurrent refreshes of one token can put two of them here. If both read the
+            // parent before either has revoked the family, both come to the reuse branch. If both
+            // also load the live rows before either has saved, both try to stamp the same rows, and
+            // the second save matches zero rows. Without the bounded retry around that revocation, a
+            // DbUpdateConcurrencyException leaves a method whose whole contract is Result — a 500
+            // where the design promises a 401, after "reuse detected" has already been logged.
             var results = Array.Empty<Result<RotatedRefreshToken>>();
 
             await Should.NotThrowAsync(async () => results = await RaceTwoRotationsAsync(issued.Token));
@@ -186,7 +186,7 @@ public sealed class RefreshTokenConcurrencyTests : IAsyncLifetime
                 overlaps++;
             }
 
-            // The parent and the setup's child, and no third row: neither racer was issued a token.
+            // The setup's parent and its child, and no third row: neither racer was issued a token.
             var rows = await LoadFamilyAsync(familyId);
             rows.Select(row => row.RevokedReason).ShouldBe(["Reuse", "Reuse"], customMessage: $"Iteration {iteration}");
         }
@@ -204,21 +204,26 @@ public sealed class RefreshTokenConcurrencyTests : IAsyncLifetime
             var issued = await IssueAsync();
             var familyId = await GetFamilyIdAsync(issued.Token);
 
+            // One rotation first, so that the family holds more than the presented token's row.
+            var setup = await RotateInOwnScopeAsync(issued.Token);
+            setup.IsSuccess.ShouldBeTrue($"Iteration {iteration}: the setup rotation failed.");
+
             // One client with two tabs, both refreshing the same stored token after the idle
             // window closed. The clock moves on the test thread only, never inside a racer.
             _time.Advance(TimeSpan.FromDays(8));
 
             var results = Array.Empty<Result<RotatedRefreshToken>>();
 
-            await Should.NotThrowAsync(async () => results = await RaceTwoRotationsAsync(issued.Token));
+            await Should.NotThrowAsync(async () => results = await RaceTwoRotationsAsync(setup.Value.Token));
 
             if (ShouldRefuseBoth(results, AuthErrors.RefreshTokenExpired, iteration))
             {
                 overlaps++;
             }
 
+            // As above: the setup's parent and its child, and no third row.
             var rows = await LoadFamilyAsync(familyId);
-            rows.Select(row => row.RevokedReason).ShouldBe(["Expired"], customMessage: $"Iteration {iteration}");
+            rows.Select(row => row.RevokedReason).ShouldBe(["Expired", "Expired"], customMessage: $"Iteration {iteration}");
         }
 
         _output.WriteLine($"Expiry race: {overlaps} of {ConcurrencyIterations} iterations overlapped.");
@@ -280,10 +285,16 @@ public sealed class RefreshTokenConcurrencyTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// Neither racer gets a token, and whoever read the parent first is told <paramref name="reason"/>.
-    /// The other one is told the same only if it read the parent before the first one's revocation
-    /// was committed. After that it finds a revoked token, which is <c>Auth.InvalidRefreshToken</c>.
+    /// Neither racer gets a token, and whoever read the token's row first is told
+    /// <paramref name="reason"/>. The other one is told the same if it read the row before the
+    /// family's revocation was committed, by either of them. If it read the row later, it found a
+    /// revoked token, which is <c>Auth.InvalidRefreshToken</c>.
     /// </summary>
+    /// <remarks>
+    /// A racer that read the row in time, lost the revocation to the other one and was then told
+    /// <c>Auth.InvalidRefreshToken</c> would pass here, because it looks like one that came later.
+    /// <see cref="RefreshTokenRevocationRetryTests"/> forces that loss and holds the answer.
+    /// </remarks>
     /// <returns>Whether both were told the reason, so whether the two overlapped.</returns>
     private static bool ShouldRefuseBoth(Result<RotatedRefreshToken>[] results, Error reason, int iteration)
     {
