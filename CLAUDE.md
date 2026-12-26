@@ -44,6 +44,7 @@ src/
   Envanex.Worker          empty shell; scope cut, see docs/roadmap.md.
 tests/
   Envanex.Domain.Tests  Envanex.Application.Tests  Envanex.IntegrationTests (Testcontainers)
+  Envanex.BrowserTests (Playwright on the machine's own Edge or Chrome, Testcontainers)
 db/
   scripts/  views/  procs/          raw T-SQL not expressible in EF
 docs/adr/                           one file per architectural decision
@@ -73,10 +74,11 @@ single deployment on the Azure free tier, separated by project boundaries and fo
 - **EF Core conventions:** money is `decimal(18,4)`, quantity is `decimal(18,6)`, every aggregate
   root has a `RowVersion` concurrency token (EF shadow property configured in Infrastructure),
   every FK is explicitly configured, no lazy loading.
-- **Blazor components never touch EF or `DbContext`.** They call Application use cases. A
-  component that injects `EnvanexDbContext` is a defect.
-- **Radzen `RadzenDataGrid` is the standard grid.** Server-side paging via `LoadData`. Never load
-  a full table and page client-side.
+- **Blazor components never touch EF or `DbContext`.** They call Application use cases, in a circuit
+  through `UseCaseInvoker` only, and every page there names its policy (ADR 0010). A component that
+  injects `EnvanexDbContext` is a defect.
+- **Radzen `RadzenDataGrid` is the standard grid.** The server filters, sorts and pages, and the list's
+  state is its address (ADR 0010). Never load a full table and page client-side.
 - **Grid data endpoints** under `/api/*/datasource` use `DataSourceLoader.Load` from
   `DevExtreme.AspNet.Data`. They exist so the same data protocol works for a DevExpress client.
 - **Outbox pattern:** the dispatcher is deferred and does not exist yet (see `docs/roadmap.md`).

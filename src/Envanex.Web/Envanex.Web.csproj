@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Envanex.BrowserTests" />
     <InternalsVisibleTo Include="Envanex.IntegrationTests" />
   </ItemGroup>
 

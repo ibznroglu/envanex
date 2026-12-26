@@ -2,6 +2,7 @@ using Envanex.Application.Abstractions.Persistence;
 using Envanex.Infrastructure.Identity;
 using Envanex.Infrastructure.Persistence;
 using Envanex.Infrastructure.Persistence.Repositories;
+using Envanex.Infrastructure.Persistence.SampleData;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -39,6 +40,8 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfMeasureRepository, UnitOfMeasureRepository>();
         services.AddScoped<IUnitOfMeasureReadRepository, UnitOfMeasureReadRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+
+        services.Configure<SampleCatalogueOptions>(configuration.GetSection(SampleCatalogueOptions.SectionName));
 
         services.AddEnvanexIdentity(configuration);
 

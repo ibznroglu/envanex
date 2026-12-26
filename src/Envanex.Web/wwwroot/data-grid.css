@@ -1,0 +1,249 @@
+/* The app's own look for Radzen's data grid, made of the design tokens. It stands in place of a Radzen
+   theme: the smallest of those is 759 KB of rules for every component there is, with an icon font of 1 MB,
+   and all but a few of its lines would be overridden here. A Radzen component that the pages start to
+   use gets its look in this file first; without it, it has none.
+
+   Class names that start with rz- are Radzen's (11.2.8). What a page's own columns look like stays in that
+   page's .razor.css. */
+
+.rz-data-grid-data {
+    position: relative;
+}
+
+/* Every row is a grid of its own, on columns that the page gives it. So the columns do not move from one
+   page of data to the next, a row can put its cells in two lines on a phone, and a link in a row can
+   cover all of it. Radzen gives each element the role that it has in a table, and keeps it that way. */
+.rz-grid-table,
+.rz-grid-table > thead,
+.rz-grid-table > tbody {
+    display: block;
+}
+
+.rz-grid-table > colgroup {
+    display: none;
+}
+
+.rz-grid-table tr {
+    position: relative;
+    display: grid;
+    align-items: center;
+    column-gap: 1.5rem;
+    padding-inline: 0.75rem;
+}
+
+.rz-grid-table th,
+.rz-grid-table td {
+    min-width: 0;
+    padding: 0;
+    text-align: left;
+}
+
+.rz-grid-table thead tr {
+    padding-bottom: 0.5rem;
+    border-bottom: 2px solid var(--ev-text);
+}
+
+.rz-grid-table th {
+    color: var(--ev-text-secondary);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.rz-grid-table tbody tr {
+    min-height: 2.875rem;
+    border-bottom: 1px solid var(--ev-border);
+    font-size: 1.0625rem;
+    font-variant-numeric: tabular-nums;
+}
+
+/* The headings sort. The one that does is black, with a triangle that says which way. */
+.rz-sortable-column > div {
+    cursor: pointer;
+}
+
+.rz-grid-table .rz-sortable-column:hover,
+.rz-grid-table th[aria-sort] {
+    color: var(--ev-text);
+}
+
+.rz-grid-table th[aria-sort] {
+    font-weight: 700;
+}
+
+.rzi-sort-asc,
+.rzi-sort-desc {
+    display: inline-block;
+    width: 0.625rem;
+    height: 0.5rem;
+    margin-left: 0.375rem;
+    background: currentColor;
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.rzi-sort-desc {
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+/* While the grid has the focus, the row or the heading that the arrow keys are on shows the ring, and until
+   there is one the grid itself does. */
+.rz-data-grid-data:focus-visible {
+    outline-offset: 0;
+}
+
+.rz-data-grid-data:focus-visible:has(.rz-state-focused) {
+    outline: none;
+}
+
+.rz-data-grid-data:focus-visible .rz-state-focused {
+    outline: 3px solid var(--ev-text);
+    outline-offset: -3px;
+}
+
+/* While new rows are on their way the old ones stay, and a yellow line runs along the black one under the
+   headings. Most of the time nobody sees it: it waits for a moment first. */
+.rz-datatable-loading {
+    position: absolute;
+    z-index: 1;
+    top: calc(0.9375rem * 1.4 + 0.5rem);
+    right: 0;
+    left: 0;
+    height: 2px;
+    overflow: hidden;
+    animation: data-grid-wait 0.3s step-end both;
+}
+
+.rz-datatable-loading::before {
+    content: "";
+    position: absolute;
+    inset: 0 70% 0 0;
+    background: var(--ev-brand);
+    animation: data-grid-run 0.9s linear infinite;
+}
+
+.rz-datatable-loading-content {
+    display: none;
+}
+
+@keyframes data-grid-wait {
+    from {
+        visibility: hidden;
+    }
+
+    to {
+        visibility: visible;
+    }
+}
+
+@keyframes data-grid-run {
+    from {
+        transform: translateX(-100%);
+    }
+
+    to {
+        transform: translateX(334%);
+    }
+}
+
+/* The pager: what is shown on the left, the pages on the right. */
+.rz-pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 1rem 0.75rem 0;
+    font-weight: 600;
+}
+
+.rz-pager-summary {
+    color: var(--ev-text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.rz-pager-pages {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.25rem;
+    margin: 0 0 0 auto;
+    padding: 0;
+    list-style: none;
+}
+
+/* The numbers and the two arrows are enough; the first and the last page have their numbers. */
+.rz-pager-item:has(.rz-pager-first),
+.rz-pager-item:has(.rz-pager-last) {
+    display: none;
+}
+
+.rz-pager-element {
+    display: grid;
+    place-items: center;
+    min-width: 2.5rem;
+    height: 2.5rem;
+    padding: 0 0.25rem;
+    border: 0;
+    border-radius: var(--ev-radius);
+    background: transparent;
+    color: var(--ev-text);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+}
+
+.rz-pager-element:hover {
+    background: var(--ev-surface-muted);
+}
+
+.rz-pager-element.rz-state-active {
+    background: var(--ev-primary);
+    color: var(--ev-on-primary);
+}
+
+.rz-pager-element:disabled {
+    background: transparent;
+    color: var(--ev-border-strong);
+    cursor: default;
+}
+
+/* An arrow like the ones in the other controls: two sides of a square, turned. */
+.rz-pager-icon {
+    width: 0.5625rem;
+    height: 0.5625rem;
+    border: solid currentColor;
+    border-width: 0 0 1.75px 1.75px;
+    transform: translateX(25%) rotate(45deg);
+}
+
+.rzi-caret-right {
+    transform: translateX(-25%) rotate(-135deg);
+}
+
+@media (max-width: 47.99em) {
+    /* Without the headings there is no black line to run along. */
+    .rz-datatable-loading {
+        top: 0;
+        height: 3px;
+    }
+
+    .rz-datatable-loading::before {
+        background: var(--ev-text);
+    }
+
+    /* Five numbers and two arrows fit a phone, a finger high. */
+    .rz-pager-pages {
+        gap: 0;
+    }
+
+    .rz-pager-element {
+        height: 2.75rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rz-datatable-loading::before {
+        inset: 0;
+        animation: none;
+    }
+}

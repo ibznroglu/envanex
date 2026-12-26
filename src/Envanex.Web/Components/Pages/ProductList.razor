@@ -1,0 +1,322 @@
+@page "/"
+@using Envanex.Application.Products.DTOs
+@using Envanex.Application.Products.Queries
+@using Envanex.Web.Authorization
+@using Envanex.Web.Components.DataGrid
+@using Envanex.Web.Components.Products
+@using Envanex.Web.UseCases
+@using Radzen
+@using Radzen.Blazor
+@* CanRead, not mere authentication: a signed-in user holding no role has no business seeing the stock. *@
+@attribute [Authorize(Policy = EnvanexPolicies.CanRead)]
+@layout MainLayout
+@implements IDisposable
+@inject UseCaseInvoker UseCases
+@inject ProductListNavigation List
+@*
+    The product list, and the first page that a user works in.
+
+    Its address says what it shows (ProductListAddress). A click on a heading, on the pager or on a filter
+    changes the address and nothing else (ProductListNavigation); the list then reads what the address asks
+    for. So there is one way in, whether the address came from a click, from a link or from the back button.
+
+    A window of at least 75em has the selected product beside the list. On a narrower one the whole row is
+    a link to the product's own page. Both are in the markup, and the stylesheet shows one of the two.
+*@
+
+@* The faces of the codes and of the label beside the list, in the first HTML only (LabelFontPreload). The media
+   is the stylesheet's own bound: a narrower window has no label, and would download that face for nothing. *@
+@if (!RendererInfo.IsInteractive)
+{
+    <HeadContent>
+        <link rel="preload" href="fonts/sofia-sans-condensed-latin.woff2" as="font" type="font/woff2" crossorigin />
+        <link rel="preload" href="fonts/sofia-sans-extra-condensed-latin.woff2" as="font" type="font/woff2" crossorigin media="(min-width: 75em)" />
+    </HeadContent>
+}
+
+<div class="products">
+    <div class="products-list">
+        <div class="products-head">
+            <PageHeading @key="_tries" Title="Ürünler" />
+            <p class="products-count" role="status">@Summary</p>
+            <ProductFilters Address="List.Address" Choices="Choices" Changed="List.Go" />
+        </div>
+        @if (_problem is not null)
+        {
+            <div class="products-message" role="alert">
+                <p>@_problem</p>
+                <button type="button" class="button button-outline" @onclick="TryAgainAsync">Yeniden dene</button>
+            </div>
+        }
+        else if (Products is { TotalCount: 0 })
+        {
+            <div class="products-message">
+                @if (_address.IsFiltered)
+                {
+                    <p>Aradığınız gibi bir ürün yok.</p>
+                    <a class="button button-outline" href="">Bütün ürünleri göster</a>
+                }
+                else
+                {
+                    <p>Henüz ürün yok.</p>
+                }
+            </div>
+        }
+        else
+        {
+            <AddressedDataGrid TItem="ProductListDto" class="products-grid" Data="Products?.Items" Count="Products?.TotalCount ?? 0"
+                               PageNumber="_address.Page" PageSize="ProductListAddress.PageSize" LoadData="LeaveToTheAddress" Page="GoToPage" Sort="GoToOrder" IsLoading="_loading.IsRunning"
+                               AllowPaging="true" AllowSorting="true" PageNumbersCount="5" PagerHorizontalAlign="HorizontalAlign.Justify" ShowPagingSummary="true"
+                               SelectionMode="DataGridSelectionMode.Single" @bind-Value="_selection" RowRender="MarkInactive">
+                <PagingSummaryTemplate>@Range</PagingSummaryTemplate>
+                <LoadingTemplate></LoadingTemplate>
+                <Columns>
+                    <RadzenDataGridColumn TItem="ProductListDto" Property="@nameof(ProductListDto.Code)" Title="Kod" SortOrder="OrderOf(ProductSortField.Code)" SortOrderSequence="Directions" CssClass="cell-code" HeaderCssClass="cell-code">
+                        <Template Context="product">
+                            <a class="row-link" href="products/@product.Id" data-last-opened="@(product.Id == _lastOpened)" @onclick:stopPropagation>@product.Code</a>
+                            <span class="row-code">@product.Code</span>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="ProductListDto" Property="@nameof(ProductListDto.Name)" Title="Ürün adı" SortOrder="OrderOf(ProductSortField.Name)" SortOrderSequence="Directions" CssClass="cell-name" HeaderCssClass="cell-name">
+                        <Template Context="product">
+                            <span class="row-name">@product.Name</span>
+                            @if (!product.IsActive)
+                            {
+                                <span class="row-inactive">Pasif</span>
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="ProductListDto" Property="@nameof(ProductListDto.ListPriceAmount)" Title="Liste fiyatı" SortOrder="OrderOf(ProductSortField.ListPrice)" SortOrderSequence="Directions" CssClass="cell-price" HeaderCssClass="cell-price">
+                        <Template Context="product">
+                            <span class="row-amount">@ProductText.Amount(product.ListPriceAmount)</span>
+                            <span class="row-currency">@ProductText.CurrencySign(product.ListPriceCurrency)</span>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="ProductListDto" Property="@nameof(ProductListDto.UnitOfMeasureName)" Title="Birim" SortOrder="OrderOf(ProductSortField.UnitOfMeasure)" SortOrderSequence="Directions" CssClass="cell-unit" HeaderCssClass="cell-unit" />
+                    <RadzenDataGridColumn TItem="ProductListDto" Property="@nameof(ProductListDto.ReorderPoint)" Title="Kritik seviye" SortOrder="OrderOf(ProductSortField.ReorderPoint)" SortOrderSequence="Directions" CssClass="cell-reorder" HeaderCssClass="cell-reorder">
+                        <Template Context="product">@ProductText.Quantity(product.ReorderPoint)</Template>
+                    </RadzenDataGridColumn>
+                </Columns>
+            </AddressedDataGrid>
+        }
+    </div>
+    <aside class="products-panel" aria-label="Seçili ürün">
+        @if (_selection is [var selected, ..])
+        {
+            <ProductFacts Product="ProductSummary.From(selected)">
+                <h2>@selected.Name</h2>
+            </ProductFacts>
+        }
+    </aside>
+</div>
+
+@code {
+    private static readonly SortOrder?[] Directions = [SortOrder.Ascending, SortOrder.Descending];
+
+    private readonly LatestCall _loading = new();
+    private readonly LatestCall _loadingChoices = new();
+
+    private ProductListAddress _address = new();
+    private bool _hasAddress;
+
+    // The page that the rows are from. The address names the next one while its rows are on their way.
+    private int _shownPage;
+
+    private IList<ProductListDto> _selection = [];
+    private string? _problem;
+    private int _tries;
+    private Guid? _lastOpened;
+
+    [SupplyParameterFromQuery(Name = ProductListAddress.SearchParameter)]
+    private string? Search { get; set; }
+
+    [SupplyParameterFromQuery(Name = ProductListAddress.StatusParameter)]
+    private string? Status { get; set; }
+
+    [SupplyParameterFromQuery(Name = ProductListAddress.UnitParameter)]
+    private string? Unit { get; set; }
+
+    [SupplyParameterFromQuery(Name = ProductListAddress.CurrencyParameter)]
+    private string? Currency { get; set; }
+
+    [SupplyParameterFromQuery(Name = ProductListAddress.SortParameter)]
+    private string? Sort { get; set; }
+
+    [SupplyParameterFromQuery(Name = ProductListAddress.PageParameter)]
+    private string? PageNumber { get; set; }
+
+    /// <summary>
+    /// The page of products that is shown. The first one is read while the HTML is made, and travels in
+    /// it, so the circuit does not read it a second time.
+    /// </summary>
+    [PersistentState]
+    public ProductPageDto? Products { get; set; }
+
+    /// <summary>What the filters offer; read and carried over in the same way.</summary>
+    [PersistentState]
+    public ProductListFiltersDto? Choices { get; set; }
+
+    private string? Summary => Products is null ? null : $"{ProductText.Count(Products.TotalCount)} ürün";
+
+    private string? Range
+    {
+        get
+        {
+            if (Products is not { Items.Count: > 0 } page)
+            {
+                return null;
+            }
+
+            var before = (_shownPage - 1) * ProductListAddress.PageSize;
+
+            return $"{ProductText.Count(before + 1)}–{ProductText.Count(before + page.Items.Count)} arası, {ProductText.Count(page.TotalCount)} üründen";
+        }
+    }
+
+    public void Dispose()
+    {
+        _loading.Dispose();
+        _loadingChoices.Dispose();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var address = ProductListAddress.Read(Search, Status, Unit, Currency, Sort, PageNumber);
+
+        if (_hasAddress && address == _address)
+        {
+            return;
+        }
+
+        var isFirst = !_hasAddress;
+        _hasAddress = true;
+        _address = address;
+
+        if (!isFirst)
+        {
+            await LoadProductsAsync();
+
+            return;
+        }
+
+        if (Products is not null)
+        {
+            Show(Products);
+        }
+
+        await LoadMissingAsync();
+    }
+
+    private static void MarkInactive(RowRenderEventArgs<ProductListDto> row)
+    {
+        if (row.Data is { IsActive: false })
+        {
+            row.Attributes["class"] = "row-off";
+        }
+    }
+
+    // The button goes away with its message, and the focus would go with it. A new heading takes the focus
+    // (app.js), so another try brings another heading.
+    private Task TryAgainAsync()
+    {
+        _tries++;
+
+        return LoadMissingAsync();
+    }
+
+    private Task LoadMissingAsync() => Task.WhenAll(
+        Products is null ? LoadProductsAsync() : Task.CompletedTask,
+        Choices is null ? LoadChoicesAsync() : Task.CompletedTask);
+
+    private async Task LoadProductsAsync()
+    {
+        _problem = null;
+
+        var outcome = await _loading.RunAsync(token => UseCases.ReadAsync<GetProductListQuery, ProductPageDto>(_address.ToQuery(), token));
+
+        if (outcome is null)
+        {
+            // A newer address has overtaken this one, and its own call goes on from here.
+            return;
+        }
+
+        if (!outcome.IsSuccess)
+        {
+            Products = null;
+            _selection = [];
+
+            // A session that has ended and a user without the policy are not this page's to explain: the
+            // router puts its own message in the page's place (Routes.razor).
+            _problem = outcome.Status is UseCaseStatus.SignedOut or UseCaseStatus.Forbidden ? null : "Ürünler şu an alınamıyor.";
+
+            return;
+        }
+
+        if (outcome.Value is { Items.Count: 0, TotalCount: > 0 } beyond)
+        {
+            // An old link, or a list that has grown shorter: the last page that there is, unless the user is
+            // on the way to another list by now.
+            var last = ((beyond.TotalCount - 1) / ProductListAddress.PageSize) + 1;
+            List.Correct(now => now == _address ? now with { Page = last } : now);
+
+            return;
+        }
+
+        Show(outcome.Value);
+    }
+
+    private void Show(ProductPageDto page)
+    {
+        Products = page;
+        _shownPage = _address.Page;
+
+        // The panel beside the list always has a product in it, as long as the list has one: the product
+        // that the user comes back from, or else the first. On a narrow window there is no panel, and the row
+        // of the former takes the focus (app.js).
+        var opened = page.Items.FirstOrDefault(product => product.Id == List.LastOpened);
+        var start = opened ?? page.Items.FirstOrDefault();
+        _selection = start is null ? [] : [start];
+        _lastOpened = opened?.Id;
+        List.LastOpened = null;
+    }
+
+    private async Task LoadChoicesAsync()
+    {
+        var outcome = await _loadingChoices.RunAsync(token => UseCases.ReadAsync<GetProductListFiltersQuery, ProductListFiltersDto>(new GetProductListFiltersQuery(), token));
+
+        // Without them the filters offer "all" and what the address asks for, and the list still works.
+        Choices = outcome?.Value;
+    }
+
+    private SortOrder? OrderOf(ProductSortField field)
+        => _address.Sort != field ? null : _address.Descending ? SortOrder.Descending : SortOrder.Ascending;
+
+    /// <summary>
+    /// The grid raises this event whenever anything about it changes, its own parameters included, and
+    /// does not say who changed it. The address is what reads the data, and only a click changes that. The
+    /// event still needs a handler: with one, the grid leaves the sorting and the paging to the server.
+    /// </summary>
+    private static void LeaveToTheAddress(LoadDataArgs args)
+    {
+    }
+
+    private void GoToPage(PagerEventArgs args) => List.Go(now => now with { Page = args.PageIndex + 1 });
+
+    private void GoToOrder(DataGridColumnSortEventArgs<ProductListDto> args) => List.Go(now => now with
+    {
+        Sort = FieldOf(args.Column?.Property),
+        Descending = args.SortOrder == SortOrder.Descending,
+
+        // Another order starts at its first page.
+        Page = 1,
+    });
+
+    private static ProductSortField FieldOf(string? property) => property switch
+    {
+        nameof(ProductListDto.Name) => ProductSortField.Name,
+        nameof(ProductListDto.ListPriceAmount) => ProductSortField.ListPrice,
+        nameof(ProductListDto.UnitOfMeasureName) => ProductSortField.UnitOfMeasure,
+        nameof(ProductListDto.ReorderPoint) => ProductSortField.ReorderPoint,
+        _ => ProductSortField.Code,
+    };
+}

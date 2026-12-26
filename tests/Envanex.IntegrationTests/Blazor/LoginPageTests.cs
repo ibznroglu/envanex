@@ -153,6 +153,7 @@ public sealed partial class LoginPageTests : IAsyncLifetime
     // shows nothing for any other value.
     [Theory]
     [InlineData("?notice=signed-out", true)]
+    [InlineData("?notice=session-ended", true)]
     [InlineData("", false)]
     [InlineData("?notice=your-account-was-closed", false)]
     public async Task GetLoginPage_ShouldShowANoticeOnlyWhenItKnowsIt(string query, bool shown)

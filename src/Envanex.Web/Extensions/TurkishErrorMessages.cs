@@ -43,6 +43,9 @@ public static class TurkishErrorMessages
         ["Product.ReorderPointNegative"] = "Yeniden sipari\u015f noktas\u0131 negatif olamaz.",
         ["Product.ListPriceCurrencyRequired"] = "Liste fiyat\u0131 para birimi zorunludur.",
 
+        // Product list
+        ["ProductList.PageOutOfRange"] = "\u0130stenen sayfa listenin s\u0131n\u0131rlar\u0131 d\u0131\u015f\u0131nda.",
+
         // UnitOfMeasure
         ["UnitOfMeasure.CodeRequired"] = "\u00d6l\u00e7\u00fc birimi kodu zorunludur.",
         ["UnitOfMeasure.NameRequired"] = "\u00d6l\u00e7\u00fc birimi ad\u0131 zorunludur.",

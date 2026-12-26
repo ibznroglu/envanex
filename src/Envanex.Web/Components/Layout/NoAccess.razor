@@ -1,0 +1,22 @@
+@using Envanex.Web.Components.Pages
+@* What stands in a page's place when the circuit's user may not see it, on the layout of the other pages
+   that say one thing. Most of the time that is a session that has ended; the login page takes someone
+   whose cookie is still good straight back in. *@
+
+@if (IsSignedIn)
+{
+    <PageHeading Title="Yetkiniz yok" />
+    <p id="no-access" role="alert">Bu sayfayı görüntüleme yetkiniz yok.</p>
+    <a class="button" href="sign-out">Farklı bir hesapla gir</a>
+}
+else
+{
+    <PageHeading Title="Oturumunuz sona erdi" />
+    <p id="no-access" role="alert">Devam etmek için yeniden giriş yapın.</p>
+    <a class="button" href="login?@Login.NoticeParameter=@Login.SessionEndedNotice">Giriş yap</a>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public bool IsSignedIn { get; set; }
+}

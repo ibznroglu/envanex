@@ -1,8 +1,11 @@
 @* A page's title, said once and shown twice: in the browser tab, and as the page's h1. Every page
-   starts with it. *@
+   starts with it.
+
+   When a page comes, its heading takes the focus, so that a screen reader goes on from there and the next
+   Tab lands in the page. In the circuit app.js sees to that, and on the static pages FocusOnNavigate. *@
 
 <PageTitle>@(HasError ? "Hata: " : "")@Title · Envanex</PageTitle>
-<h1 class="page-heading">@Title</h1>
+<h1 class="page-heading" tabindex="-1">@Title</h1>
 
 @code {
     [Parameter, EditorRequired]

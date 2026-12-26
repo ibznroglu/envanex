@@ -83,6 +83,8 @@ public sealed class DependencyInjectionTests
         sp.GetRequiredService<ICommandHandler<RefreshTokenCommand, AuthenticationResponse>>().ShouldNotBeNull();
         sp.GetRequiredService<ICommandHandler<LogoutCommand, bool>>().ShouldNotBeNull();
         sp.GetRequiredService<IQueryHandler<GetProductByIdQuery, ProductDetailDto>>().ShouldNotBeNull();
+        sp.GetRequiredService<IQueryHandler<GetProductListQuery, ProductPageDto>>().ShouldNotBeNull();
+        sp.GetRequiredService<IQueryHandler<GetProductListFiltersQuery, ProductListFiltersDto>>().ShouldNotBeNull();
         sp.GetRequiredService<IQueryHandler<GetUnitOfMeasureByIdQuery, UnitOfMeasureDetailDto>>().ShouldNotBeNull();
     }
 

@@ -1,0 +1,101 @@
+@using Envanex.Domain.Aggregates.Products
+@using Envanex.Web.UseCases
+@using Microsoft.AspNetCore.Components.Routing
+@implements IDisposable
+@inject NavigationManager Navigation
+@inject ProductListNavigation List
+@*
+    The search field in the bar. It is a plain form, so it works from the first moment, before the page
+    has its connection to the server. Once it has, the list follows the typing. On any other page only
+    Enter searches: moving to the list while someone types would take the focus out of the field.
+
+    A barcode scanner types a code and presses Enter, which is a search like any other.
+*@
+
+<form class="search" role="search" method="get" action="./" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+    <label class="visually-hidden" for="product-search">Ürün ara</label>
+    <svg class="search-mark" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" aria-hidden="true">
+        <circle cx="8.6" cy="8.6" r="5.4" />
+        <path d="M12.8 12.8l4 4" />
+    </svg>
+    <input id="product-search" type="search" name="@ProductListAddress.SearchParameter" maxlength="@Product.NameMaxLength"
+           placeholder="Kod ya da ürün adı" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"
+           @bind:get="_text" @bind:set="TypeAsync" @bind:event="oninput" />
+</form>
+
+@code {
+    /// <summary>How long the typing has to rest before the list follows it.</summary>
+    private static readonly TimeSpan Rest = TimeSpan.FromMilliseconds(250);
+
+    private readonly LatestCall _typing = new();
+
+    private string _text = string.Empty;
+
+    // The search that the field has followed the list to; null on any other page.
+    private string? _followed;
+
+    private string? SearchOfTheList => List.IsAtList ? List.Address.Search ?? string.Empty : null;
+
+    protected override void OnInitialized()
+    {
+        _followed = SearchOfTheList;
+        _text = _followed ?? string.Empty;
+        Navigation.LocationChanged += FollowAddress;
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= FollowAddress;
+        _typing.Dispose();
+    }
+
+    private void FollowAddress(object? sender, LocationChangedEventArgs args)
+    {
+        // A filter, another page or this field's own search says nothing new, and what is being typed stays.
+        if (SearchOfTheList == _followed)
+        {
+            return;
+        }
+
+        _followed = SearchOfTheList;
+        _text = _followed ?? string.Empty;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private async Task TypeAsync(string? text)
+    {
+        _text = text ?? string.Empty;
+
+        if (!List.IsAtList)
+        {
+            return;
+        }
+
+        var rested = await _typing.RunAsync(async token =>
+        {
+            await Task.Delay(Rest, token);
+
+            return _text;
+        });
+
+        if (rested is not null)
+        {
+            Search(rested);
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        // The newest call, so typing that has not rested yet does not search a second time.
+        if (await _typing.RunAsync(_ => Task.FromResult(_text)) is { } text)
+        {
+            Search(text);
+        }
+    }
+
+    private void Search(string text)
+    {
+        List.Search(text);
+        _followed = SearchOfTheList;
+    }
+}

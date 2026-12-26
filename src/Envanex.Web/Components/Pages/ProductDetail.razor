@@ -1,0 +1,95 @@
+@page "/products/{Id:guid}"
+@using Envanex.Application.Products.DTOs
+@using Envanex.Application.Products.Queries
+@using Envanex.Domain.Aggregates.Products
+@using Envanex.Web.Authorization
+@using Envanex.Web.Components.Products
+@using Envanex.Web.UseCases
+@using Microsoft.AspNetCore.Components.Sections
+@attribute [Authorize(Policy = EnvanexPolicies.CanRead)]
+@layout MainLayout
+@implements IDisposable
+@inject UseCaseInvoker UseCases
+@inject NavigationManager Navigation
+@inject ProductListNavigation List
+@* One product on a page of its own: where a row leads on a narrow screen, and an address to send. *@
+
+<LabelFontPreload />
+
+<SectionContent SectionName="@MainLayout.BackSection">
+    <a class="bar-back" href="@List.Address.ToUri()"><BackMark /> Ürünler</a>
+</SectionContent>
+
+@if (_problem is not null)
+{
+    <PageHeading Title="Ürün" />
+    <div class="product-message" role="alert">
+        <p>@_problem</p>
+        <button type="button" class="button button-outline" @onclick="LoadAsync">Yeniden dene</button>
+    </div>
+}
+else if (Product is not null)
+{
+    <div class="product">
+        <a class="product-back" href="@List.Address.ToUri()"><BackMark /> Ürünler</a>
+        <ProductFacts Product="ProductSummary.From(Product)">
+            <PageHeading Title="@Product.Name" />
+        </ProductFacts>
+    </div>
+}
+
+@code {
+    private readonly LatestCall _loading = new();
+
+    private Guid? _shown;
+    private string? _problem;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    /// <summary>Read while the HTML is made and carried over to the circuit in it.</summary>
+    [PersistentState]
+    public ProductDetailDto? Product { get; set; }
+
+    public void Dispose() => _loading.Dispose();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_shown == Id)
+        {
+            return;
+        }
+
+        _shown = Id;
+        List.LastOpened = Id;
+
+        if (Product?.Id != Id)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        _problem = null;
+        Product = null;
+
+        var outcome = await _loading.RunAsync(token => UseCases.ReadAsync<GetProductByIdQuery, ProductDetailDto>(new GetProductByIdQuery(Id), token));
+
+        if (outcome is null or { Status: UseCaseStatus.SignedOut or UseCaseStatus.Forbidden })
+        {
+            // Overtaken, or not this page's to explain (Routes.razor).
+            return;
+        }
+
+        if (outcome.Error == ProductErrors.NotFound)
+        {
+            Navigation.NotFound();
+
+            return;
+        }
+
+        Product = outcome.Value;
+        _problem = outcome.IsSuccess ? null : "Ürün şu an alınamıyor.";
+    }
+}

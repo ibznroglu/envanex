@@ -1,0 +1,284 @@
+/* On a phone every product is two lines, and the whole of them is a link to the product's own page. From
+   48em the list is a table, and from 75em the selected product stands beside it. */
+
+.products {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+}
+
+.products-list {
+    min-width: 0;
+}
+
+.products-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 1rem;
+}
+
+.products-count {
+    min-height: 1.4em;
+    margin-right: auto;
+    color: var(--ev-text-secondary);
+    font-size: 1.125rem;
+}
+
+.products-message {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1.25rem;
+    padding: 3rem 0;
+    font-size: 1.25rem;
+}
+
+.products-panel {
+    display: none;
+}
+
+/* The table reaches 12 px beyond the text above it, so that a coloured row has room around its text. */
+.products-list ::deep .products-grid {
+    margin: 1.5rem -0.75rem 0;
+}
+
+.products-list ::deep .products-grid tr {
+    grid-template-columns: 8.25rem minmax(0, 1fr) 7.75rem 3.5rem 5.25rem;
+    column-gap: 1rem;
+}
+
+.products-list ::deep .cell-price,
+.products-list ::deep .cell-reorder {
+    text-align: right;
+}
+
+/* The heading stands above the amounts, not above their currency. */
+.products-list ::deep th.cell-price {
+    padding-right: 2.0625rem;
+}
+
+.row-code,
+.row-link {
+    font-family: var(--ev-font-code);
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+}
+
+.row-code {
+    display: none;
+}
+
+.row-link {
+    text-decoration: none;
+}
+
+.row-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+.row-link:focus-visible {
+    outline: none;
+}
+
+.row-link:focus-visible::after {
+    outline: 3px solid var(--ev-text);
+    outline-offset: -3px;
+}
+
+.products-list ::deep .cell-name .rz-cell-data {
+    display: flex;
+    gap: 0.625rem;
+}
+
+.row-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.row-inactive {
+    color: var(--ev-danger);
+    font-weight: 700;
+}
+
+.row-amount {
+    font-weight: 700;
+}
+
+.row-currency {
+    display: inline-block;
+    width: 1.75rem;
+    margin-left: 0.3125rem;
+    color: var(--ev-text-secondary);
+    text-align: left;
+}
+
+.products-list ::deep td.cell-unit,
+.products-list ::deep .row-off {
+    color: var(--ev-text-secondary);
+}
+
+.products-list ::deep .row-off .row-amount {
+    font-weight: 500;
+}
+
+/* A row is grey under the pointer, and yellow while it is pressed: a tap answers at once, however late the
+   product comes. */
+.products-list ::deep tbody tr:hover {
+    background: var(--ev-surface-muted);
+}
+
+.products-list ::deep tbody tr:active {
+    background: var(--ev-brand);
+}
+
+@media (max-width: 47.99em) {
+    .products-head {
+        gap: 0.5rem;
+    }
+
+    .products-count {
+        margin-right: 0;
+        padding-left: 0.5rem;
+    }
+
+    .products-list ::deep .products-grid {
+        margin: 0.75rem calc(-1 * var(--ev-page-side)) 0;
+    }
+
+    .products-list ::deep thead,
+    .products-list ::deep .products-grid .cell-reorder {
+        display: none;
+    }
+
+    .products-list ::deep .products-grid tr {
+        grid-template: "name price" "code unit" / minmax(0, 1fr) auto;
+        gap: 0.125rem 1rem;
+        align-items: baseline;
+        padding: 0.8125rem var(--ev-page-side);
+        line-height: 1.3;
+    }
+
+    .products-list ::deep .cell-name {
+        grid-area: name;
+        font-weight: 600;
+    }
+
+    .products-list ::deep .cell-price {
+        grid-area: price;
+    }
+
+    .products-list ::deep .cell-code {
+        grid-area: code;
+        color: var(--ev-text-secondary);
+    }
+
+    .products-list ::deep td.cell-unit {
+        grid-area: unit;
+        font-size: 0.9375rem;
+        text-align: right;
+    }
+
+    .products-list ::deep .cell-name .rz-cell-data {
+        flex-wrap: wrap;
+        gap: 0 0.625rem;
+    }
+
+    .row-name {
+        overflow-wrap: anywhere;
+        text-wrap: pretty;
+        white-space: normal;
+    }
+
+    .row-link {
+        font-size: 1.0625rem;
+    }
+
+    .row-currency {
+        width: auto;
+        margin-left: 0.125rem;
+        color: inherit;
+        font-weight: 700;
+    }
+
+    .products-list ::deep .rz-pager {
+        padding-inline: var(--ev-page-side);
+    }
+}
+
+/* A narrow screen with large text has no room for a name beside a price. */
+@media (max-width: 17em) {
+    .products-list ::deep .products-grid tr {
+        grid-template: "name" "code" "price" "unit" / minmax(0, 1fr);
+    }
+
+    .products-list ::deep .products-grid td.cell-price,
+    .products-list ::deep .products-grid td.cell-unit {
+        text-align: left;
+    }
+}
+
+@media (min-width: 75em) {
+    .products {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) clamp(21rem, 28vw, 27rem);
+        margin: calc(-1 * var(--ev-page-top)) calc(-1 * var(--ev-page-side)) calc(-1 * var(--ev-page-bottom)) 0;
+    }
+
+    .products-list {
+        padding: var(--ev-page-top) var(--ev-page-side) var(--ev-page-bottom) 0;
+    }
+
+    .products-panel {
+        display: block;
+        padding: 1.75rem;
+        background: var(--ev-surface-muted);
+    }
+
+    .products-panel ::deep .facts {
+        position: sticky;
+        top: 1.75rem;
+    }
+
+    .products-panel h2 {
+        font-size: 1.5rem;
+        line-height: 1.15;
+        letter-spacing: -0.01em;
+    }
+
+    .row-link {
+        display: none;
+    }
+
+    .row-code {
+        display: inline;
+    }
+
+    .products-list ::deep tbody tr {
+        cursor: pointer;
+    }
+
+    .products-list ::deep tbody tr.rz-state-highlight {
+        border-color: var(--ev-brand);
+        background: var(--ev-brand);
+        color: var(--ev-on-brand);
+    }
+
+    .products-list ::deep tr.rz-state-highlight td,
+    .rz-state-highlight .row-currency {
+        color: inherit;
+    }
+}
+
+@media (min-width: 85em) {
+    .products-list ::deep .products-grid tr {
+        grid-template-columns: 10.5rem minmax(0, 1fr) 8.5rem 5rem 6.5rem;
+        column-gap: 1.5rem;
+    }
+}

@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <InternalsVisibleTo Include="Envanex.BrowserTests" />
     <InternalsVisibleTo Include="Envanex.IntegrationTests" />
   </ItemGroup>
   <ItemGroup>

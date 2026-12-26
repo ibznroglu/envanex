@@ -1,0 +1,29 @@
+.search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: 1 1 12rem;
+    max-width: 36rem;
+}
+
+.search-mark {
+    position: absolute;
+    left: 0.875rem;
+    pointer-events: none;
+}
+
+.search input {
+    width: 100%;
+    height: 2.75rem;
+    padding: 0 0.75rem 0 2.75rem;
+    border: 0;
+    border-radius: var(--ev-radius);
+    appearance: none;
+    background: var(--ev-page);
+    color: var(--ev-text);
+}
+
+.search input::placeholder {
+    color: var(--ev-text-secondary);
+    opacity: 1;
+}

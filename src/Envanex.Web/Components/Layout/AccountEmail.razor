@@ -1,0 +1,12 @@
+@using System.Security.Claims
+
+<AuthorizeView>
+    <span @attributes="Attributes" class="account-email" title="@Email(context.User)">@Email(context.User)</span>
+</AuthorizeView>
+
+@code {
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private static string? Email(ClaimsPrincipal user) => user.FindFirst(ClaimTypes.Email)?.Value;
+}

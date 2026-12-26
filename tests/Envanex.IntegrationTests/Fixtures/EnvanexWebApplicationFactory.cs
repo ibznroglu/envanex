@@ -74,6 +74,7 @@ public sealed class EnvanexWebApplicationFactory : WebApplicationFactory<Program
         // Development, which loads user-secrets, and a developer who enabled the demo locally must
         // not change what the suite does. Per-test overrides still win because they are applied last.
         builder.UseSetting("Demo:Enabled", "false");
+        builder.UseSetting("SampleCatalogue:Enabled", "false");
 
         // The session times, pinned for the same reason.
         SessionSettingPins.Apply(builder);

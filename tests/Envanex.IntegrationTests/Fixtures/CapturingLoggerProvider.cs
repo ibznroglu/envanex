@@ -35,10 +35,10 @@ internal sealed class CapturingLoggerProvider : ILoggerProvider
     }
 
     /// <summary>
-    /// Completes when a record with <paramref name="eventId"/> whose message carries
-    /// <paramref name="userId"/> exists, already or later. Fails after a real-time bound of 10 s.
+    /// Completes when a record with <paramref name="eventId"/> exists whose message carries
+    /// <paramref name="userId"/>, if one is given, already or later. Fails after a real-time bound of 10 s.
     /// </summary>
-    public async Task<CapturedLog> WaitForAsync(int eventId, Guid userId)
+    public async Task<CapturedLog> WaitForAsync(int eventId, Guid? userId = null)
     {
         Task<CapturedLog> found;
 
@@ -63,7 +63,7 @@ internal sealed class CapturingLoggerProvider : ILoggerProvider
         catch (TimeoutException exception)
         {
             throw new TimeoutException(
-                $"No record with EventId {eventId} for user {userId} within {RealTimeBound.TotalSeconds} s.",
+                $"No record with EventId {eventId} for user {userId?.ToString() ?? "(any)"} within {RealTimeBound.TotalSeconds} s.",
                 exception);
         }
     }
@@ -84,9 +84,9 @@ internal sealed class CapturingLoggerProvider : ILoggerProvider
     {
     }
 
-    private static bool Matches(CapturedLog record, int eventId, Guid userId)
+    private static bool Matches(CapturedLog record, int eventId, Guid? userId)
         => record.EventId.Id == eventId
-            && record.Message.Contains(userId.ToString(), StringComparison.OrdinalIgnoreCase);
+            && (userId is null || record.Message.Contains(userId.Value.ToString(), StringComparison.OrdinalIgnoreCase));
 
     private void Add(CapturedLog record)
     {
@@ -112,7 +112,7 @@ internal sealed class CapturingLoggerProvider : ILoggerProvider
 
     private sealed class Waiter
     {
-        public Waiter(int eventId, Guid userId)
+        public Waiter(int eventId, Guid? userId)
         {
             EventId = eventId;
             UserId = userId;
@@ -120,7 +120,7 @@ internal sealed class CapturingLoggerProvider : ILoggerProvider
 
         public int EventId { get; }
 
-        public Guid UserId { get; }
+        public Guid? UserId { get; }
 
         public TaskCompletionSource<CapturedLog> Found { get; } =
             new(TaskCreationOptions.RunContinuationsAsynchronously);

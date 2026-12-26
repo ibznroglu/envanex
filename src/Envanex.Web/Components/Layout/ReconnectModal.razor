@@ -1,31 +1,31 @@
+@*
+    What stands over a page while its connection is gone. blazor.web.js puts the state on the dialog as a
+    class (components-reconnect-*) and writes the seconds; ReconnectModal.razor.js opens and closes it. The
+    ids and those class names are theirs.
+*@
+
 <script type="module" src="@Assets["Components/Layout/ReconnectModal.razor.js"]"></script>
 
-<dialog id="components-reconnect-modal" aria-label="Bağlantı durumu" data-nosnippet>
-    <div class="components-reconnect-container">
-        <div class="components-rejoining-animation" aria-hidden="true">
-            <div></div>
-            <div></div>
+<dialog id="components-reconnect-modal" aria-labelledby="reconnect-title" data-nosnippet>
+    <div class="reconnect">
+        <svg class="reconnect-mark" viewBox="0 0 104 100" fill="currentColor" aria-hidden="true">
+            <path d="M0 24h50l-25 52z" />
+            <path d="M54 76h50l-25-52z" />
+        </svg>
+        <div>
+            <h2 id="reconnect-title">
+                <span class="in-attempt">Bağlantı koptu</span>
+                <span class="in-failed">Bağlantı kurulamadı</span>
+                <span class="in-paused">Sayfa duraklatıldı</span>
+                <span class="in-resume-failed">Sayfa sürdürülemedi</span>
+            </h2>
+            <p class="in-first-attempt">Yeniden bağlanılıyor…</p>
+            <p class="in-next-attempt"><span id="components-seconds-to-next-attempt"></span> saniye sonra yeniden denenecek.</p>
+            <p class="in-failed">İnternet bağlantınızı denetleyip yeniden deneyin.</p>
+            <p class="in-paused">Kaldığınız yerden sürdürebilirsiniz.</p>
+            <p class="in-resume-failed">Yeniden deneyin ya da sayfayı yenileyin.</p>
         </div>
-        <p class="components-reconnect-first-attempt-visible">
-            Sunucuya yeniden bağlanılıyor…
-        </p>
-        <p class="components-reconnect-repeated-attempt-visible">
-            Bağlanılamadı. <span id="components-seconds-to-next-attempt"></span> saniye sonra yeniden denenecek.
-        </p>
-        <p class="components-reconnect-failed-visible">
-            Bağlantı kurulamadı.<br />Yeniden deneyin ya da sayfayı yenileyin.
-        </p>
-        <button type="button" id="components-reconnect-button" class="button components-reconnect-failed-visible">
-            Yeniden dene
-        </button>
-        <p class="components-pause-visible">
-            Sayfa sunucu tarafından duraklatıldı.
-        </p>
-        <p class="components-resume-failed-visible">
-            Sayfa sürdürülemedi.<br />Yeniden deneyin ya da sayfayı yenileyin.
-        </p>
-        <button type="button" id="components-resume-button" class="button components-pause-visible components-resume-failed-visible">
-            Sürdür
-        </button>
+        <button type="button" id="components-reconnect-button" class="button in-failed">Yeniden dene</button>
+        <button type="button" id="components-resume-button" class="button in-paused in-resume-failed">Sürdür</button>
     </div>
 </dialog>

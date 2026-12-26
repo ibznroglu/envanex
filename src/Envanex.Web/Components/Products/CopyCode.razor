@@ -1,0 +1,20 @@
+@* wwwroot/app.js does the copying. A browser lets a page write to the clipboard only while it handles a
+   click, and by the time a click has been to the server and back, that is over in some browsers. *@
+
+<button type="button" class="button button-outline copy" data-copy="@Code">
+    <svg class="copy-ask" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" aria-hidden="true">
+        <path d="M7.4 7.4h9.2v9.2h-9.2z" />
+        <path d="M12.6 4.2v-.8h-9.2v9.2h.8" />
+    </svg>
+    <svg class="copy-done" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" aria-hidden="true">
+        <path d="M4 10.4l4 4 8-9" />
+    </svg>
+    <span class="copy-ask">Kodu kopyala</span>
+    <span class="copy-done">Kopyalandı</span>
+</button>
+<span class="visually-hidden" role="status" data-copy-status></span>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Code { get; set; } = string.Empty;
+}

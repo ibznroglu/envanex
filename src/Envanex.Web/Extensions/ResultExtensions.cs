@@ -63,6 +63,9 @@ public static class ResultExtensions
         ["Product.ReorderPointNegative"] = StatusCodes.Status400BadRequest,
         ["Product.ListPriceCurrencyRequired"] = StatusCodes.Status400BadRequest,
 
+        // 400 Bad Request - Product list
+        ["ProductList.PageOutOfRange"] = StatusCodes.Status400BadRequest,
+
         // 400 Bad Request - UnitOfMeasure
         ["UnitOfMeasure.CodeRequired"] = StatusCodes.Status400BadRequest,
         ["UnitOfMeasure.NameRequired"] = StatusCodes.Status400BadRequest,

@@ -86,6 +86,10 @@ public static class DependencyInjection
         // Query handlers
         services.AddScoped<IQueryHandler<GetProductByIdQuery, ProductDetailDto>,
             GetProductByIdQueryHandler>();
+        services.AddScoped<IQueryHandler<GetProductListQuery, ProductPageDto>,
+            GetProductListQueryHandler>();
+        services.AddScoped<IQueryHandler<GetProductListFiltersQuery, ProductListFiltersDto>,
+            GetProductListFiltersQueryHandler>();
         services.AddScoped<IQueryHandler<GetUnitOfMeasureByIdQuery, UnitOfMeasureDetailDto>,
             GetUnitOfMeasureByIdQueryHandler>();
 

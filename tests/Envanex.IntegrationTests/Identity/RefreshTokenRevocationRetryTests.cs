@@ -16,7 +16,8 @@ using Shouldly;
 namespace Envanex.IntegrationTests.Identity;
 
 /// <summary>
-/// The two ways the bounded revocation retry can run out of attempts, forced rather than raced.
+/// The two ways the bounded revocation retry can run out of attempts, forced rather than raced, and
+/// what a refused rotation answers when its revocation has lost to another writer.
 /// <see cref="RefreshTokenConcurrencyTests"/> deliberately orchestrates nothing; this class
 /// deliberately does, because the interleaving it needs — a concurrency failure on the
 /// <em>final</em> attempt — cannot be produced on demand by two real racers. The injection is a
@@ -107,6 +108,49 @@ public sealed class RefreshTokenRevocationRetryTests : IAsyncLifetime
             && record.Message.Contains(familyId.ToString(), StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task RotateAsync_WhenAReplayLosesTheRevocationToAnotherWriter_ShouldStillReturnRefreshTokenReused()
+    {
+        var issued = await IssueAsync();
+        var familyId = await GetFamilyIdAsync(issued.Token);
+        var setup = await RotateAsync(issued.Token);
+        setup.IsSuccess.ShouldBeTrue($"The setup rotation returned: {Describe(setup)}");
+
+        // The replay reads the rotated parent, and then every save of its revocation loses, the last
+        // one to a writer that revoked the family first. Whoever did the revoking, the caller is
+        // owed the same answer.
+        _interceptor.Arm(ct => RevokeOutOfBandAsync(familyId, ct));
+
+        var replay = await RotateAsync(issued.Token);
+
+        replay.Error.ShouldBe(AuthErrors.RefreshTokenReused);
+
+        // Non-vacuous: every save of the revocation did lose.
+        _interceptor.Attempts.ShouldBe(RefreshTokenService.RevocationRetryLimit);
+
+        var liveRows = await LoadLiveRowsAsync(familyId);
+        liveRows.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task RotateAsync_WhenAnExpiredTokenLosesTheRevocationToAnotherWriter_ShouldStillReturnRefreshTokenExpired()
+    {
+        var issued = await IssueAsync();
+        var familyId = await GetFamilyIdAsync(issued.Token);
+        _time.Advance(TimeSpan.FromDays(8));
+
+        // The same losses, for a token past its idle window.
+        _interceptor.Arm(ct => RevokeOutOfBandAsync(familyId, ct));
+
+        var refused = await RotateAsync(issued.Token);
+
+        refused.Error.ShouldBe(AuthErrors.RefreshTokenExpired);
+        _interceptor.Attempts.ShouldBe(RefreshTokenService.RevocationRetryLimit);
+
+        var liveRows = await LoadLiveRowsAsync(familyId);
+        liveRows.ShouldBeEmpty();
+    }
+
     private static string Describe(Result result)
         => result.IsSuccess ? "success" : result.Error.Code;
 
@@ -120,6 +164,15 @@ public sealed class RefreshTokenRevocationRetryTests : IAsyncLifetime
         result.IsSuccess.ShouldBeTrue();
 
         return result.Value;
+    }
+
+    private async Task<Result<RotatedRefreshToken>> RotateAsync(string token)
+    {
+        using var scope = _provider.CreateScope();
+
+        return await scope.ServiceProvider
+            .GetRequiredService<IRefreshTokenService>()
+            .RotateAsync(token);
     }
 
     private async Task<Result> RevokeAsync(string token)

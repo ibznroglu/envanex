@@ -1,9 +1,14 @@
 @inherits LayoutComponentBase
-@* One message and one way on: signing out, and the pages that say something went wrong. *@
+@* One message and one way on: signing out, the pages that say something went wrong, and the end of a
+   session.
+
+   The way on is a full load (data-enhance-nav). Blazor would otherwise fetch the next page and patch this
+   one into it. The pages in the circuit need a script that these pages do not load, and a script that
+   arrives in a patch does not run. *@
 
 <LabelFontPreload />
 
-<main class="message-page">
+<main class="message-page" data-enhance-nav="false">
     <BrandMark />
     <div class="message">
         @Body

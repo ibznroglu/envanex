@@ -11,7 +11,10 @@ namespace Envanex.IntegrationTests.Blazor;
 /// </summary>
 public sealed partial class StyleSheetTests
 {
-    private static readonly string WebDirectory = Path.Combine(FindSolutionDirectory(), "src", "Envanex.Web");
+    /// <summary>The repository's root, for the tests that read what ships as text.</summary>
+    internal static readonly string SolutionDirectory = FindSolutionDirectory();
+
+    private static readonly string WebDirectory = Path.Combine(SolutionDirectory, "src", "Envanex.Web");
 
     private static readonly string AppStyles = File.ReadAllText(Path.Combine(WebDirectory, "wwwroot", "app.css"));
 
@@ -31,10 +34,7 @@ public sealed partial class StyleSheetTests
         ColoursIn(AppStyles.Remove(tokens.Index, tokens.Length))
             .ShouldBeEmpty("app.css writes a colour outside its :root block.");
 
-        var componentStyles = Directory.GetFiles(Path.Combine(WebDirectory, "Components"), "*.razor.css", SearchOption.AllDirectories);
-        componentStyles.ShouldNotBeEmpty("Control: no component stylesheet was found.");
-
-        foreach (var file in componentStyles)
+        foreach (var file in OtherStyleSheets())
         {
             ColoursIn(File.ReadAllText(file))
                 .ShouldBeEmpty($"{Path.GetFileName(file)} writes a colour of its own instead of a token.");
@@ -57,7 +57,7 @@ public sealed partial class StyleSheetTests
     {
         var defined = TokenDefinition().Matches(AppStyles).Select(match => match.Groups["name"].Value).ToHashSet();
 
-        var used = Directory.GetFiles(Path.Combine(WebDirectory, "Components"), "*.razor.css", SearchOption.AllDirectories)
+        var used = OtherStyleSheets()
             .Select(File.ReadAllText)
             .Append(AppStyles)
             .SelectMany(css => TokenUse().Matches(css))
@@ -71,28 +71,48 @@ public sealed partial class StyleSheetTests
         used.Except(defined).ShouldBeEmpty();
     }
 
+    // Both files of a family name ı, and only the Latin one has it. A browser asks the face that comes last, so
+    // in the other order every page with an ı fetches the second file too.
     [Fact]
-    public void Fonts_ShouldExistAndBePreloaded()
+    public void FontFaces_OfEveryFamily_ShouldEndWithTheLatinFile()
+    {
+        var families = FontFace().Matches(AppStyles)
+            .GroupBy(match => match.Groups["family"].Value, match => match.Groups["path"].Value)
+            .ToArray();
+
+        families.Length.ShouldBe(3, "Control: the pattern must see the text, the code and the label face.");
+
+        foreach (var family in families)
+        {
+            family.Count().ShouldBe(2, family.Key);
+            family.First().ShouldEndWith("-latin-ext.woff2");
+            family.Last().ShouldEndWith("-latin.woff2");
+        }
+    }
+
+    [Fact]
+    public void Fonts_ShouldExistAndAllButTheRareLettersBePreloaded()
     {
         var urls = StyleUrl().Matches(AppStyles).Select(match => match.Groups["path"].Value).ToArray();
 
         urls.ShouldNotBeEmpty("Control: app.css loads its fonts by url().");
         urls.Where(url => !File.Exists(Path.Combine(WebDirectory, "wwwroot", url))).ShouldBeEmpty();
 
-        // The label face's Latin Extended file waits for a page that sets one of its letters in that face. The
-        // others are preloaded: the text face by every page, the label face by the layouts that ask for it. A
-        // preload of any other address downloads a file that no page uses.
-        const string onDemand = "fonts/sofia-sans-extra-condensed-latin-ext.woff2";
-        urls.ShouldContain(onDemand);
+        // The Latin Extended files of the code and the label face wait for a page that sets one of their letters
+        // in that face. The others are preloaded: the text face by every page, the others by the layouts and
+        // pages that use them. A preload of any other address downloads a file that no page uses.
+        string[] onDemand = ["fonts/sofia-sans-condensed-latin-ext.woff2", "fonts/sofia-sans-extra-condensed-latin-ext.woff2"];
+        onDemand.Except(urls).ShouldBeEmpty();
 
-        new[] { "App.razor", Path.Combine("Layout", "LabelFontPreload.razor") }
-            .SelectMany(file => Preload().Matches(ReadComponent(file)))
+        Directory.GetFiles(Path.Combine(WebDirectory, "Components"), "*.razor", SearchOption.AllDirectories)
+            .SelectMany(file => Preload().Matches(File.ReadAllText(file)))
             .Select(match => match.Groups["path"].Value)
-            .ShouldBe(urls.Where(url => url != onDemand), ignoreOrder: true);
+            .Distinct()
+            .ShouldBe(urls.Except(onDemand), ignoreOrder: true);
     }
 
     [Fact]
-    public void Layouts_ThatSetATitleInTheLabelFace_ShouldPreloadIt()
+    public void Layouts_ThatUseTheLabelFace_ShouldPreloadIt()
     {
         var layouts = Directory.GetFiles(Path.Combine(WebDirectory, "Components", "Layout"), "*.razor.css")
             .Where(file => File.ReadAllText(file).Contains("var(--ev-font-label)", StringComparison.Ordinal))
@@ -126,6 +146,9 @@ public sealed partial class StyleSheetTests
     [InlineData("on-primary", "primary-hover", 4.5)]
     [InlineData("danger", "page", 4.5)]
     [InlineData("danger", "danger-tint", 4.5)]
+    [InlineData("danger", "surface-muted", 4.5)]
+    [InlineData("danger", "brand", 4.5)]
+    [InlineData("text-secondary", "brand", 4.5)]
     [InlineData("border-strong", "page", 3.0)]
     public void Tokens_ThatMeet_ShouldHaveEnoughContrast(string foreground, string background, double minimum)
     {
@@ -136,6 +159,15 @@ public sealed partial class StyleSheetTests
     }
 
     private static string ReadComponent(string file) => File.ReadAllText(Path.Combine(WebDirectory, "Components", file));
+
+    /// <summary>Every stylesheet but app.css, which alone holds the tokens.</summary>
+    private static string[] OtherStyleSheets()
+    {
+        var components = Directory.GetFiles(Path.Combine(WebDirectory, "Components"), "*.razor.css", SearchOption.AllDirectories);
+        components.ShouldNotBeEmpty("Control: no component stylesheet was found.");
+
+        return [.. components, Path.Combine(WebDirectory, "wwwroot", "data-grid.css")];
+    }
 
     /// <summary>The relative luminance of WCAG 2.x for a token that holds a six-digit colour.</summary>
     private static double Luminance(string token)
@@ -198,6 +230,9 @@ public sealed partial class StyleSheetTests
 
     [GeneratedRegex(@"url\(""(?<path>[^""]+)""\)")]
     private static partial Regex StyleUrl();
+
+    [GeneratedRegex(@"@font-face \{\s*font-family: ""(?<family>[^""]+)"";\s*src: url\(""(?<path>[^""]+)""\)")]
+    private static partial Regex FontFace();
 
     [GeneratedRegex(@"<link rel=""preload"" href=""(?<path>[^""]+)"" as=""font""")]
     private static partial Regex Preload();
