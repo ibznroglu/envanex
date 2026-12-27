@@ -23,9 +23,11 @@
 - The two colours on movements of stock: PR 10.
 - What the window for a lost connection says: 7b4 (identity note).
 - The label on the screen: it looks as before.
-- A code that is too wide for one line at its size. The sizes are for ordinary letters (`ShelfLabel.razor`). Some codes
-  of up to 20 characters that are nearly all W and M take a second line, on the screen as well, and on a roll their
-  label can go on to a second one. Nothing of the code is lost.
+- A code that is too wide for its line. The sizes are for ordinary letters (`ShelfLabel.razor`). Some codes of up to 20
+  characters that are nearly all W and M take a second line, on the screen as well, and a longer code of wide letters
+  can take more than two. On a roll such a label can be taller than its paper. What does not fit goes on to a second
+  label then, and in Chrome the margins of the print dialog can cut the price there. PR 7b4 closes this (roadmap, Known
+  gaps).
 
 ## Touches schema? (yes/no — db-reviewer required if yes)
 
@@ -108,7 +110,7 @@ lacks. They are not evidence for the reviewers or the tester, who check the bran
   most have none.
 - Eight products with short and long texts were printed on 15 papers, from A4 to 40 by 30 mm: one page each. Only a
   code of twelve letters that are all W and M takes two lines, and on most of the rolls a second page. A code of 50
-  characters with a name and a unit of 200 and the highest price took one page on each paper too.
+  characters that takes two lines took one page on each paper too, with a name and a unit of 200 and the highest price.
 - In a real window the print dialog stood open over the list for 100 s. The page went on at once after it, without a
   reload.
 - WebKitGTK 2.52.6, which has Safari's engine, printed the label alone too, whole and on one page: on a sheet, with the
@@ -193,7 +195,7 @@ Answers `thoughts/shared/reviews/2026-12-27_feat-pr7b2b-logo-and-label-print-cod
 | R1, the empty ends of the bars on a small label | Done, as margins of the bars and not as the label's padding, so that the line of the code keeps its room. A roll of 40 by 30 mm is among the test's papers. Beside a price the test looks at what the layout keeps free, because a short price leaves more by chance |
 | O1, a second click without a sign in between | Taken up, with a test |
 | O2, a print of the page before any sign | Decision 4 says it |
-| O3, a code that needs one more line | Under Non-goals, except for a code of 50 characters. That one stays on one page: with three lines only the empty lower edge of its label goes past the paper |
+| O3, a code that needs one more line | Under Non-goals |
 | O4, what no test would miss | Taken up: a name of 200 characters, each sign on its own, and the room inside the label in place of its outer edge. The dots of a long unit stay without a test |
 | O5 and O6, two tests in doubt | Settled by the runs that they name. With `document.title` in place of the title's texts, and without the rule for a reader's own colours, the tests fail |
 | O7, the panel from 1200 to 1263 px | It stays, and the human looks at 1200 px too |
@@ -204,6 +206,23 @@ Answers `thoughts/shared/reviews/2026-12-27_feat-pr7b2b-logo-and-label-print-cod
 | O12, what makes room for the bars | The note says it now |
 
 The icon's white ground is no answer to a finding. The owner asked for it after the look at the pages (Decision 9).
+
+The second round, `2026-12-27_feat-pr7b2b-logo-and-label-print-code-review-branch-r2.md`, NEEDS_REVISION on `c52eb87`,
+asked for one change, N1: this plan and the comment on the label's height in `ShelfLabel.razor.css` said opposite things
+about a label that is taller than its paper. The author made the prints that the round names, from the code of that
+commit, in Chrome, with the helpers of `PrintLabelTests.cs` and on a roll of 100 by 50 mm. A code of twelve W took two
+pages, and the margins cut its price on the second. Codes of 50 M and of 50 W took two pages as well, the second one
+empty. In WebKitGTK the rest goes on to a second page too. So the comment is right. The first answer to O3 was wrong: it
+said that a code of 50 characters with three lines stays on one page. The label that it went by had a name of one line,
+and a name of two lines leaves less room.
+
+The round's observations:
+
+- O1, the right end of the bars measured as well as read from the styles, and O4, a phone's way back as one more sign of
+  the reader: 7b4, with the code that is too wide.
+- O2, the width of the letters on another machine: CI shows it.
+- O3, codes of 21 to 50 wide letters: under Non-goals too.
+- O5: the icon's file has 64 by 64 pixels, and its corners are transparent. The author read both from the file.
 
 ## Rollback notes
 
