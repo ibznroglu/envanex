@@ -360,9 +360,16 @@ h1:focus-visible {
 }
 
 @media print {
+    /* As large as the paper, for the label to go by. vh and media queries would not do here: Safari's engine takes both
+       from the window and not from the paper. */
+    [data-print],
+    [data-print] body {
+        height: 100%;
+    }
+
     [data-print] body {
         page: label;
-        container: paper / inline-size;
+        container: paper / size;
     }
 
     [data-print] body :not(.label, .label *, :has(.label)) {
@@ -374,7 +381,7 @@ h1:focus-visible {
     }
 
     [data-print] .label {
-        width: min(100%, 200vh, 100mm) !important;
+        width: min(100%, 200cqh, 100mm) !important;
         max-width: none !important;
         margin: 0 auto !important;
     }
@@ -384,8 +391,7 @@ h1:focus-visible {
         border-radius: 0 !important;
     }
 
-    /* On a sheet it keeps its size, with a line to cut along. A media query would not do here: Safari's engine
-       answers it for the window and not for the paper. */
+    /* On a sheet it keeps its size, with a line to cut along. */
     @container paper (min-width: 120mm) {
         [data-print] .label {
             margin: 12mm !important;

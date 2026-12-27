@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using Envanex.Domain.Aggregates.Products;
 using Envanex.Domain.Aggregates.UnitOfMeasures;
 using Envanex.Web.Components.Labels;
 using Microsoft.AspNetCore.Components;
@@ -19,9 +20,9 @@ namespace Envanex.BrowserTests;
 [Collection(BrowserCollection.Name)]
 public sealed partial class PrintLabelTests
 {
-    // A sheet and three rolls of labels, in millimetres. The label is twice as wide as it is high, so a roll can be too
+    // A sheet and four rolls of labels, in millimetres. The label is twice as wide as it is high, so a roll can be too
     // narrow for it or too low.
-    private static readonly (int Width, int Height)[] Papers = [(210, 297), (100, 50), (100, 40), (58, 40)];
+    private static readonly (int Width, int Height)[] Papers = [(210, 297), (100, 50), (100, 40), (58, 40), (40, 30)];
 
     private readonly BrowserFixture _fixture;
 
@@ -106,6 +107,37 @@ public sealed partial class PrintLabelTests
         visit.ShouldHaveNoComplaints();
     }
 
+    [Fact]
+    public async Task PrintButton_ShouldGiveThePageBackAtAnySignOfItsReader()
+    {
+        await using var visit = await _fixture.OpenPageAsync(BrowserFixture.AProduct);
+        var page = visit.Page;
+        var title = await page.TitleAsync();
+        var button = page.GetByRole(AriaRole.Button, new() { Name = "Etiketi yazdır" });
+
+        await ShouldEndWithAsync(() => page.EvaluateAsync("() => { dispatchEvent(new Event('focus')); }"));
+        await ShouldEndWithAsync(() => page.Locator("main").DispatchEventAsync("pointerdown"));
+        await ShouldEndWithAsync(() => page.Mouse.MoveAsync(1, 1));
+        await ShouldEndWithAsync(() => page.Keyboard.PressAsync("Shift"));
+
+        // Two labels without a sign in between: these clicks come from no pointer and no key.
+        await button.DispatchEventAsync("click");
+        await button.EvaluateAsync("button => { button.dataset.printLabel = 'TSL-115-1'; }");
+        await button.DispatchEventAsync("click");
+        await Expect(page).ToHaveTitleAsync("TSL-115-1");
+        await page.Mouse.MoveAsync(2, 2);
+        await Expect(page).ToHaveTitleAsync(title);
+
+        async Task ShouldEndWithAsync(Func<Task> sign)
+        {
+            await ClickWithoutADialogAsync(page);
+            await Expect(page).ToHaveTitleAsync("KLP-W4-40-60");
+            await sign();
+            await Expect(page).ToHaveTitleAsync(title);
+            await Expect(page.Locator("[data-print]")).ToHaveCountAsync(0);
+        }
+    }
+
     // The bars are as wide as a scanner needs them, and not every label has room for that. Then it has none: a barcode that
     // is cut or squeezed is read wrong or not at all. A window as large as the paper lays the page out as the paper does.
     [Fact]
@@ -117,6 +149,7 @@ public sealed partial class PrintLabelTests
         await page.EmulateMediaAsync(new() { Media = Media.Print });
         var longUnit = new string('m', UnitOfMeasure.NameMaxLength);
 
+        (await PapersWithABarcodeAsync("VIDA8", "6,85 TL")).ShouldBe("210x297 100x50 100x40 58x40 40x30");
         (await PapersWithABarcodeAsync("TSL-115-1", "18,90 TL")).ShouldBe("210x297 100x50 100x40 58x40");
         (await PapersWithABarcodeAsync("KLP-W4-40-60", "218,00 TL")).ShouldBe("210x297 100x50 100x40");
         (await PapersWithABarcodeAsync("CVT-M12X80-109", "8.950,00 TL")).ShouldBe("210x297 100x50");
@@ -158,7 +191,7 @@ public sealed partial class PrintLabelTests
             const parts = [".label", ".label-face", ".label-name", ".label-code", ".label-foot", ".label-price", ".label-bars"]
                 .map(part => document.querySelector(part));
             const [label, face, name, code, foot, price, bars] = parts.map(part => part?.getBoundingClientRect());
-            const [labelStyle, faceStyle, , , footStyle] = parts.map(part => part && getComputedStyle(part));
+            const [labelStyle, faceStyle, , , footStyle, , barsStyle] = parts.map(part => part && getComputedStyle(part));
 
             if (label.right > innerWidth + 1 || label.bottom > innerHeight + 1) {
                 return "larger than the paper";
@@ -171,12 +204,13 @@ public sealed partial class PrintLabelTests
                 return hasLine ? "a line on a roll" : "no line on a sheet";
             }
 
-            // The price stands behind its unit, and has to be there however long that is.
+            // The price stands behind its unit, and has to be there however long that is. The name's line is as wide as the
+            // room inside the label.
             const amount = document.createRange();
             amount.selectNodeContents(parts[5].lastChild);
 
-            if ([name, code, price, amount.getBoundingClientRect()]
-                    .some(part => part.left < label.left || part.right > label.right || part.bottom > label.bottom)
+            if ([code, price, amount.getBoundingClientRect()]
+                    .some(part => part.left < name.left - 1 || part.right > name.right + 1 || part.bottom > label.bottom)
                 || parts[2].scrollWidth > parts[2].clientWidth
                 || code.bottom > price.top + millimetre) {
                 return "crowded";
@@ -187,11 +221,15 @@ public sealed partial class PrintLabelTests
                 return "none";
             }
 
+            // A scanner needs ten modules of empty space at both ends. Beside a price only what the layout keeps free for that
+            // counts, because the next price can be longer.
             const module = bars.width / parts[6].viewBox.baseVal.width / millimetre;
-            const next = price.bottom > bars.top ? price.left : label.right;
-            const quiet = Math.min(bars.left - label.left, next - bars.right) / millimetre;
+            const kept = price.bottom > bars.top
+                ? parseFloat(footStyle.columnGap) + parseFloat(barsStyle.marginRight)
+                : label.right - bars.right;
+            const quiet = Math.min(bars.left - label.left, kept) / millimetre;
 
-            return Math.abs(module - 0.25) < 0.001 && quiet >= 2.5 && bars.bottom <= foot.bottom
+            return Math.abs(module - 0.25) < 0.001 && quiet > 2.49 && bars.bottom <= foot.bottom
                 ? "whole"
                 : `bars of ${module} mm, with ${quiet} mm beside them`;
         }
@@ -222,16 +260,17 @@ public sealed partial class PrintLabelTests
         }));
     }
 
-    /// <summary>A label with the longest name of the sample catalogue, which takes two lines on paper.</summary>
+    /// <summary>A label with a name as long as a product's may be, of which two lines go on the paper.</summary>
     private static async Task<string> RenderAsync(string code, string price, string unit)
     {
         await using var services = new ServiceCollection().BuildServiceProvider();
         await using var renderer = new HtmlRenderer(services, NullLoggerFactory.Instance);
 
+        var name = string.Concat(Enumerable.Repeat("Paslanmaz çelik kelepçe W4, 40–60 mm ayarlı, ", 5))[..Product.NameMaxLength];
         var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
         {
             [nameof(ShelfLabel.Code)] = code,
-            [nameof(ShelfLabel.Name)] = "Paslanmaz çelik kelepçe W4, 40–60 mm ayarlı, solucan dişli, 10 adetlik paket",
+            [nameof(ShelfLabel.Name)] = name,
             [nameof(ShelfLabel.Unit)] = unit,
             [nameof(ShelfLabel.Price)] = price,
         });

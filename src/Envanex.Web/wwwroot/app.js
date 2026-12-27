@@ -190,12 +190,17 @@ function announce(button, text) {
 
 // "Etiketi yazdır": a button with data-print-label has the browser print the page. While data-print is on the page, app.css
 // leaves nothing on the paper but the label. The browser names a PDF after the title, which is the product's code then.
+let untilBack = new AbortController();
+
 document.addEventListener("click", (event) => {
     const button = event.target.closest?.("[data-print-label]");
 
     if (!button) {
         return;
     }
+
+    // Not every click comes from a pointer or a key. So the last print may still wait for a sign of its reader.
+    untilBack.abort();
 
     // Blazor writes the title and holds on to the texts in it. So they change here, and no new one takes their place.
     const texts = [...document.head.querySelector("title").childNodes];
@@ -208,21 +213,21 @@ document.addEventListener("click", (event) => {
     document.documentElement.dataset.print = "";
     rename(title, code);
 
-    // The page stands still in here until the dialog is closed, and its connection with it. Blazor picks that up again
-    // by itself.
+    // The page stands still in here until the dialog is closed, and its connection with it. If that is lost meanwhile, it
+    // comes back like any other (ReconnectModal.razor.js).
     print();
 
     // Chrome on Android did not wait like that before version 151. There the dialog has only just opened by now, and the
     // browser lays the page out for the paper with every change in it. So the page stays ready for that until its reader
     // is back on it.
-    const isBack = new AbortController();
+    untilBack = new AbortController();
+    untilBack.signal.addEventListener("abort", () => {
+        delete document.documentElement.dataset.print;
+        rename(code, title);
+    });
 
     for (const sign of ["focus", "pointerdown", "pointermove", "keydown"]) {
-        addEventListener(sign, () => {
-            isBack.abort();
-            delete document.documentElement.dataset.print;
-            rename(code, title);
-        }, { capture: true, signal: isBack.signal });
+        addEventListener(sign, () => untilBack.abort(), { capture: true, signal: untilBack.signal });
     }
 });
 

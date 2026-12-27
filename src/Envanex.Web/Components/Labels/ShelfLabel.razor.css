@@ -131,8 +131,11 @@
         text-overflow: ellipsis;
     }
 
+    /* A scanner needs ten times the thinnest bar as empty space at both ends. The padding and the gap give less than that
+       on a small label. */
     [data-print] .label-bars {
         flex: none;
+        margin-inline: max(0px, 2.5mm - 5cqi) max(0px, 2.5mm - 4cqi);
     }
 
     /* The bars of a long code leave no room for a price. The code itself is small then, so the price gets a line of
