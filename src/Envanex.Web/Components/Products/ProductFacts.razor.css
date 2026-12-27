@@ -39,12 +39,15 @@
     color: var(--ev-danger);
 }
 
+/* As wide as the label: two in a row, or one below the other where half a row is too narrow for one. */
 .facts-actions {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
     gap: 0.625rem;
     margin-top: 1.25rem;
 }
 
 .facts-actions ::deep .button {
     min-height: 2.75rem;
+    padding-inline: 0.5rem;
 }

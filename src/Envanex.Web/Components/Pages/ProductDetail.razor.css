@@ -49,13 +49,6 @@
     .product ::deep .facts-label {
         padding-block: 1.5rem;
     }
-
-    .product ::deep .facts-actions .button {
-        flex: 1;
-        justify-content: center;
-        min-width: 0;
-        padding-inline: 0.75rem;
-    }
 }
 
 .product ::deep .page-heading {

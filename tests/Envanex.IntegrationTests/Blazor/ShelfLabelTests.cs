@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text.RegularExpressions;
 using Envanex.Web.Components.Labels;
@@ -70,6 +71,25 @@ public sealed partial class ShelfLabelTests
 
         label.ShouldContain($"viewBox=\"0 0 {barcode.Width} 1\" preserveAspectRatio=\"none\"");
         label.ShouldContain($"d=\"{barcode.Path}\"");
+    }
+
+    // The width that the bars have on paper. With a comma in it the browser would pass it over.
+    [Fact]
+    public async Task Label_OnAHostWithATurkishCulture_ShouldNameTheWidthOfItsBarsAsABrowserReadsIt()
+    {
+        var culture = CultureInfo.CurrentCulture;
+        Code128.TryCreate("VIDA-8").ShouldNotBeNull().Width.ShouldBe(101, "Control: a quarter of a millimetre for each.");
+
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("tr-TR");
+
+            (await RenderAsync("VIDA-8")).ShouldContain("width=\"25.25mm\"");
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
     }
 
     private static async Task<string> RenderAsync(string code)

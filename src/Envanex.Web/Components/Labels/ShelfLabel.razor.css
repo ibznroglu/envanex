@@ -80,3 +80,92 @@
     font-weight: 600;
     line-height: 1;
 }
+
+/* The label on paper, after "Etiketi yazdır" (app.css). The bars have the width that a scanner needs (ShelfLabel.razor),
+   however large the label is, and the rest makes room for them. */
+@media print {
+    /* A little lower than the paper: a fraction of a pixel too high, and the label would take a second page. */
+    [data-print] .label-face {
+        min-height: calc(50cqi - 1px);
+    }
+
+    [data-print] .label-name {
+        display: -webkit-box;
+        font-size: 4.2cqi;
+        white-space: normal;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+    }
+
+    [data-print] .label-code {
+        margin-top: 2.2cqi;
+    }
+
+    [data-print] .label-code-large {
+        font-size: 15.5cqi;
+    }
+
+    [data-print] .label-code-medium {
+        font-size: 14cqi;
+    }
+
+    /* The price comes first, at the right. Bars that do not fit beside it go into the next line, and the foot shows
+       one line only: a barcode that is cut or squeezed is worse than none. */
+    [data-print] .label-foot {
+        flex-flow: row-reverse wrap;
+        align-content: flex-start;
+        height: 16.2cqi;
+        margin-bottom: -2cqi;
+        padding-block: 1cqi 2cqi;
+        overflow: hidden;
+    }
+
+    [data-print] .label-price {
+        order: -1;
+        font-size: 9cqi;
+        white-space: nowrap;
+    }
+
+    [data-print] .label-unit {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    [data-print] .label-bars {
+        flex: none;
+    }
+
+    /* The bars of a long code leave no room for a price. The code itself is small then, so the price gets a line of
+       its own above them. */
+    [data-print] .label-code-small + .label-foot {
+        flex-direction: row;
+        gap: 2cqi;
+        height: auto;
+        overflow: visible;
+    }
+
+    [data-print] .label-code-small + .label-foot .label-price {
+        display: flex;
+        flex-basis: 100%;
+        align-items: baseline;
+        justify-content: flex-end;
+        gap: 2cqi;
+    }
+
+    /* Beside the longest price a long unit still has room for its three dots. Cut to "m." it would be another unit. */
+    [data-print] .label-code-small + .label-foot .label-unit {
+        min-width: 1.6em;
+        margin-bottom: 0;
+    }
+
+    [data-print] .label-code-small + .label-foot .label-bars {
+        height: 10cqi;
+    }
+
+    /* The bars of 20 characters take 63.75 mm, and the label's padding a tenth of its width. */
+    @container (max-width: 71mm) {
+        [data-print] .label-code-small + .label-foot .label-bars {
+            display: none;
+        }
+    }
+}

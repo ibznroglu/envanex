@@ -188,6 +188,44 @@ function announce(button, text) {
     }
 }
 
+// "Etiketi yazdır": a button with data-print-label has the browser print the page. While data-print is on the page, app.css
+// leaves nothing on the paper but the label. The browser names a PDF after the title, which is the product's code then.
+document.addEventListener("click", (event) => {
+    const button = event.target.closest?.("[data-print-label]");
+
+    if (!button) {
+        return;
+    }
+
+    // Blazor writes the title and holds on to the texts in it. So they change here, and no new one takes their place.
+    const texts = [...document.head.querySelector("title").childNodes];
+    const title = texts.map((text) => text.data);
+    const code = texts.map((_, index) => (index === 0 ? button.dataset.printLabel : ""));
+    const rename = (from, to) => texts.forEach((text, index) => {
+        text.data = text.data === from[index] ? to[index] : text.data;
+    });
+
+    document.documentElement.dataset.print = "";
+    rename(title, code);
+
+    // The page stands still in here until the dialog is closed, and its connection with it. Blazor picks that up again
+    // by itself.
+    print();
+
+    // Chrome on Android did not wait like that before version 151. There the dialog has only just opened by now, and the
+    // browser lays the page out for the paper with every change in it. So the page stays ready for that until its reader
+    // is back on it.
+    const isBack = new AbortController();
+
+    for (const sign of ["focus", "pointerdown", "pointermove", "keydown"]) {
+        addEventListener(sign, () => {
+            isBack.abort();
+            delete document.documentElement.dataset.print;
+            rename(code, title);
+        }, { capture: true, signal: isBack.signal });
+    }
+});
+
 // Tab leaves Radzen's grid at the first press. The grid holds back every key until its server has told it
 // not to, Tab among them, so without this the first Tab after an arrow key does nothing. Here the key
 // never reaches Blazor, and the browser moves the focus as it always does.

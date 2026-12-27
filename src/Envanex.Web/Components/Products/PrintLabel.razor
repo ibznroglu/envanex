@@ -1,0 +1,14 @@
+@* wwwroot/app.js opens the browser's own print dialog, and wwwroot/app.css leaves nothing on the paper but the
+   shelf label. *@
+
+<button type="button" class="button" data-print-label="@Code">
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" aria-hidden="true">
+        <path d="M5.6 7v-3.8h8.8v3.8M5.6 14h-2.4v-7h13.6v7h-2.4M5.6 11.6h8.8v5.2h-8.8z" />
+    </svg>
+    Etiketi yazdır
+</button>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Code { get; set; } = string.Empty;
+}

@@ -44,6 +44,14 @@
     width: 3.5rem;
 }
 
+.reconnect-out {
+    fill: var(--ev-stock-out);
+}
+
+.reconnect-in {
+    fill: var(--ev-stock-in);
+}
+
 .components-reconnect-show .reconnect-mark path {
     animation: reconnect-turn 1.2s step-end infinite;
 }
@@ -89,10 +97,6 @@
 }
 
 @keyframes reconnect-turn {
-    from {
-        fill: currentColor;
-    }
-
     50% {
         fill: var(--ev-border);
     }

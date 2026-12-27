@@ -106,6 +106,10 @@
     --ev-brand: #ffd100;
     --ev-on-brand: #000000;
 
+    /* The two triangles of the name, ▼ and ▲: stock going out and stock coming in. favicon.png has both drawn in. */
+    --ev-stock-out: #c62a15;
+    --ev-stock-in: #123a8c;
+
     --ev-primary: #000000;
     --ev-primary-hover: #333333;
     --ev-on-primary: #ffffff;
@@ -133,6 +137,15 @@
         --ev-page-top: 1.5rem;
         --ev-page-side: 1rem;
         --ev-page-bottom: 2rem;
+    }
+}
+
+/* A reader who has the browser use colours of their own gets them for text and surfaces, but a drawing keeps
+   the ones that it names. These two could be too dark for such a surface, so they become the text's there. */
+@media (forced-colors: active) {
+    :root {
+        --ev-stock-out: currentColor;
+        --ev-stock-in: currentColor;
     }
 }
 
@@ -334,4 +347,49 @@ h1:focus-visible {
 
 .blazor-error-boundary::after {
     content: "Bu bölüm bir hata nedeniyle gösterilemiyor.";
+}
+
+/* "Etiketi yazdır" (app.js). While data-print is on the page, the paper gets the shelf label and nothing else. What
+   the label stands in has no box of its own there, so nothing moves the label. Where a page or a component has rules
+   for the same thing, these are !important: the paper has the last word here.
+
+   How large the paper is, the printer says. The label fills 100 by 50 mm, and on smaller paper it is smaller. How it
+   lays itself out there is in ShelfLabel.razor.css. */
+@page label {
+    margin: 0;
+}
+
+@media print {
+    [data-print] body {
+        page: label;
+        container: paper / inline-size;
+    }
+
+    [data-print] body :not(.label, .label *, :has(.label)) {
+        display: none !important;
+    }
+
+    [data-print] body :has(.label) {
+        display: contents !important;
+    }
+
+    [data-print] .label {
+        width: min(100%, 200vh, 100mm) !important;
+        max-width: none !important;
+        margin: 0 auto !important;
+    }
+
+    [data-print] .label-face {
+        border: 0 !important;
+        border-radius: 0 !important;
+    }
+
+    /* On a sheet it keeps its size, with a line to cut along. A media query would not do here: Safari's engine
+       answers it for the window and not for the paper. */
+    @container paper (min-width: 120mm) {
+        [data-print] .label {
+            margin: 12mm !important;
+            outline: 0.25mm solid var(--ev-border-strong);
+        }
+    }
 }
