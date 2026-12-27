@@ -1,6 +1,8 @@
+@using System.Globalization
 @*
     A product as the label on its shelf: name, code, barcode and price, in the proportions of a printed one.
-    Its measures follow its own width, so the same label fits a shelf, a panel and a phone.
+    Its measures follow its own width, so the same label fits a shelf, a panel and a phone. On paper its bars
+    have a width of their own, and the rest makes room for them.
 *@
 
 <div class="label">
@@ -10,7 +12,7 @@
         <div class="label-foot">
             @if (_barcode is not null)
             {
-                <svg class="label-bars" viewBox="0 0 @_barcode.Width 1" preserveAspectRatio="none" fill="currentColor" aria-hidden="true">
+                <svg class="label-bars" width="@WidthOnPaper" viewBox="0 0 @_barcode.Width 1" preserveAspectRatio="none" fill="currentColor" aria-hidden="true">
                     <path d="@_barcode.Path" />
                 </svg>
             }
@@ -23,6 +25,10 @@
     // With 20 characters the thinnest bar is about half a pixel wide on the narrowest label that shows a
     // product, the one beside the list. The bars of a longer code would run together into a grey band.
     private const int LongestCodeWithBarcode = 20;
+
+    // The thinnest bar on paper, in millimetres: two dots of an ordinary label printer (203 dpi). Bars that follow
+    // the label's width come out one dot wide here and two there, and those of a long code cannot be read.
+    private const decimal ModuleOnPaper = 0.25m;
 
     private Code128? _barcode;
 
@@ -47,6 +53,8 @@
         <= 14 => "label-code-medium",
         _ => "label-code-small",
     };
+
+    private string WidthOnPaper => string.Create(CultureInfo.InvariantCulture, $"{_barcode!.Width * ModuleOnPaper}mm");
 
     protected override void OnParametersSet()
         => _barcode = Code.Length > LongestCodeWithBarcode ? null : Code128.TryCreate(Code);

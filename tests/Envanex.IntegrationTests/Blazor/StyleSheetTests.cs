@@ -133,7 +133,7 @@ public sealed partial class StyleSheetTests
         AppStyles.ShouldContain($"--ev-brand: {theme.Groups["colour"].Value};");
     }
 
-    // WCAG 2.2, 1.4.3 for text and 1.4.11 for the parts of a control, computed from the values that ship.
+    // WCAG 2.2, 1.4.3 for text and 1.4.11 for the parts of a control and of a drawing, computed from the values that ship.
     [Theory]
     [InlineData("text", "page", 4.5)]
     [InlineData("text", "surface-muted", 4.5)]
@@ -150,6 +150,10 @@ public sealed partial class StyleSheetTests
     [InlineData("danger", "brand", 4.5)]
     [InlineData("text-secondary", "brand", 4.5)]
     [InlineData("border-strong", "page", 3.0)]
+    [InlineData("stock-out", "brand", 3.0)]
+    [InlineData("stock-in", "brand", 3.0)]
+    [InlineData("stock-out", "page", 3.0)]
+    [InlineData("stock-in", "page", 3.0)]
     public void Tokens_ThatMeet_ShouldHaveEnoughContrast(string foreground, string background, double minimum)
     {
         var (first, second) = (Luminance(foreground), Luminance(background));

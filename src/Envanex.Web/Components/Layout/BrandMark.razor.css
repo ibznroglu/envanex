@@ -3,3 +3,11 @@
     width: auto;
     height: 1.375rem;
 }
+
+.brand-out {
+    fill: var(--ev-stock-out);
+}
+
+.brand-in {
+    fill: var(--ev-stock-in);
+}

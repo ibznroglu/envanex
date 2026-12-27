@@ -84,6 +84,27 @@ public sealed class AccessibilityTests
         }
     }
 
+    // A browser can show every page in the reader's own colours. A drawing keeps the ones that it names, and on a black
+    // page the logo's blue triangle would be hard to see.
+    [Fact]
+    public async Task Triangles_InTheReadersOwnColours_ShouldHaveTheColourOfTheTextAroundThem()
+    {
+        await using var visit = await _fixture.OpenPageAsync("/");
+        (await LikeTheTextAsync()).ShouldBe("false false false false", "Control: two in the logo, two in the dialog for a lost connection.");
+
+        await visit.Page.EmulateMediaAsync(new() { ForcedColors = ForcedColors.Active });
+
+        (await LikeTheTextAsync()).ShouldBe("true true true true");
+
+        Task<string> LikeTheTextAsync() => visit.Page.EvaluateAsync<string>(
+            """
+            () => [...document.querySelectorAll(".brand-out, .brand-in, .reconnect-out, .reconnect-in")]
+                .map(triangle => getComputedStyle(triangle))
+                .map(({ fill, color }) => fill === color)
+                .join(" ")
+            """);
+    }
+
     // Blazor follows links by itself in the circuit, and to a place on the same page it scrolls without taking the
     // focus along. Then the next Tab is back at the bar, and the link has skipped nothing.
     [Fact]

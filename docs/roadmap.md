@@ -62,9 +62,10 @@ in the README. That branch is never merged.
 | 7a | `feat(auth)` — cookie and circuit session revalidation, the demo account's lifecycle | done (#20) |
 | 7b1 | `feat(web)` — the app's own look: design tokens, login card, app shell, Turkish pages | done (#21) |
 | 7b1b | `feat(web)` — the visual identity: logo, type, colour, the bar, the login page with its shelf labels | done (#22) |
-| 7b2 | `feat(web)` — the product list: first interactive page, per-call authorization, sample catalogue, browser and live circuit tests | |
+| 7b2 | `feat(web)` — the product list: first interactive page, per-call authorization, sample catalogue, browser and live circuit tests | done (#23) |
+| 7b2b | `feat(web)` — the logo's two colours, and a product's shelf label on paper | |
 | 7b3 | `feat(db)` — Turkish collation, indexes, datasource gaps | |
-| 7b4 | `feat(web)` — a page for every status, ProblemDetails for every API error | |
+| 7b4 | `feat(web)` — a page for every status, ProblemDetails for every API error, the window for a lost connection | |
 | 7b5 | `feat(web)` — one-click demo and its notice, content security policy, README, empty shell projects | |
 | 7c | `feat(deploy)` — forwarded headers, limiter, key ring, **first deploy** | |
 
@@ -83,7 +84,7 @@ cookie and circuit sessions must be revalidated before any data sits behind the 
 and before any circuit runs on `main`, and none of that work depended on the visual design, which
 was decided on 2026-11-07.
 
-7b must meet a senior-frontend bar rather than the Blazor template's. It ships as six small pull
+7b must meet a senior-frontend bar rather than the Blazor template's. It ships in small pull
 requests, so that each one shows something and can be reviewed in a sitting. 7b1 brought the ground:
 design tokens, a login page, an app shell without the template's leftovers, a responsive layout down
 to mobile widths, and pages built for the keyboard and the screen reader, with WCAG 2.2 AA as the
@@ -93,9 +94,11 @@ page's remaining states come with the parts that cause them. 7b2 brings the firs
 product list and a page for each product, with a sample catalogue to show in them and a browser test
 project. Radzen's grid carries the app's own styles there and no Radzen theme (7b2's plan, Decision 5).
 The browser tests cover the sign-in flow, the live circuit tests that 7a asked for, and the checks of
-7b1b's pages that need a browser. 7b3 brings the Turkish collation and the indexes for that list, 7b4 the
-pages and API answers for errors, and 7b5 what a visitor meets first: the one-click demo with its notice,
-a content security policy and the README.
+7b1b's pages that need a browser. 7b2b gives the logo's two triangles their colours and prints one product's
+shelf label. 7b3 brings the Turkish collation and the indexes for that list. 7b4 brings the pages and API answers
+for errors, and has the window for a lost connection say what is going on (the note of 2026-12-25 on the visual
+identity has its steps). 7b5 brings what a visitor meets first: the one-click demo with its notice, a content
+security policy and the README.
 
 7c carries the first deploy, with the hosting measurement that the visual decisions of 2026-11-07
 left to planning, and everything after 7c ships continuously. Known gaps that name PR 7 without a
@@ -226,6 +229,7 @@ Tracked deliberately rather than hidden. Each one names where it closes: a PR, o
 | `/api/*` is bearer-only by construction, so a browser holding a session cookie cannot call the REST surface, `/api/products/datasource` included. That is the deliberate price of making CSRF structurally impossible there (ADR 0008). Nothing needs it today: the Radzen grid calls the Application layer from the Blazor circuit. A DevExpress client on the same `DevExtreme.AspNet.Data` protocol would have to hold a bearer token in the browser, the question the cookie scheme was chosen to avoid | not scheduled — reopens on `showcase/devexpress`, which is never merged, so it is recorded rather than answered |
 | No 401 carries a `WWW-Authenticate` header, because `OnChallenge` calls `HandleResponse()` to write a ProblemDetails body. A deviation from RFC 7235 for a machine client that discovers the scheme from the header; no client here does | not scheduled — revisit if an external consumer appears |
 | The browser access-denied experience is a bare 403 body, not a page: the body is a string literal in an events class, the one place where user-facing markup escapes Razor. Closes with `UseStatusCodePagesWithReExecute("/status/{0}")` re-executing an `/access-denied` component while keeping the 403 | PR 7b4 |
+| A printed shelf label can be taller than its roll when the code of the product is nearly all W and M, or close to 50 wide letters, because the code's size goes by the number of its letters and not by their width (`ShelfLabel.razor`). What does not fit goes on to a second label, and in Chrome the margins of the print dialog can cut the price there. Two smaller points of the same review (PR 7b2b, second round) close with it: the print test measures the right end of a barcode as well as reading it from the styles, and a phone's way back counts as a sign that the reader is on the page again | PR 7b4 |
 | `AuthorizeRouteView`'s `NotAuthorized` template is unreachable for statically rendered pages, because the endpoint layer answers first. It was untested markup until interactive components made it live. Closed in PR 7b2: the router runs in the circuit, and the template takes a page away when its session ends there, or when its next connection brings a user without the role. `LiveCircuitTests` read both of its texts | PR 7b2 — closed |
 | `ReturnUrl` is not honoured: the cookie handler writes `?ReturnUrl=<path>` on its redirect to `/login`, and the login page always redirects to `/` after sign-in. Honouring it needs open-redirect validation and the tests that prove it | its own chore |
 | The shared demo account could be locked out by anyone: five wrong passwords locked it for 15 minutes, across any number of client addresses. Its password is public, so lockout protects nothing on it (pending the password decision, OQ-1 of the PR 7a plan). Closed in PR 7a: lockout is off for the marked demo account, and a wrong password on a lockout-disabled account no longer logs EventId 1002 | PR 7a — closed |
