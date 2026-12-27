@@ -3,9 +3,9 @@
 ## Context
 
 Until PR 7b3 no column named a collation. Every text was compared and sorted by
-the default of the server that its database was created on. On a new Azure SQL
-database that is `SQL_Latin1_General_CP1_CI_AS`, and on another server it can be
-anything.
+the default of its database, and a database takes over the default of its server
+if nobody names one. On a new Azure SQL database that is
+`SQL_Latin1_General_CP1_CI_AS`, and elsewhere it can be anything.
 
 By those rules an order by name puts "Çelik" before "Civata", because ç counts
 as a kind of c. A search for "izole" does not find "İzole bant", because i and İ
@@ -14,7 +14,8 @@ are different letters, and one for "celik" does not find "Çelik halat".
 Turkish rules for every column are not the answer. In them the capital of i is İ,
 and I is the capital of ı. The domain keeps a code in the capitals of the
 invariant culture (ADR 0004), where the capital of i is I. By Turkish rules
-"vida-8" is not VIDA-8, so a code with an i in it could only be found in capitals.
+"vida-8" is not VIDA-8. Whoever types a code in small letters would not find it if
+there is an i in it.
 
 It is decided before the first deploy, while there is no database that has to
 stay in use. Later the same change would lock a filled table until its indexes
@@ -42,9 +43,9 @@ warehouse with a hand terminal that has no Turkish letters.
 ## Alternatives
 
 - **A Turkish collation for the whole database.** One line instead of seven, and
-  a trap: the names of tables and columns follow the database's collation too, so
-  `id` would no longer be `Id`. It would not change a column that exists. On Azure
-  SQL it cannot be changed at all once the database is there.
+  a trap: in SQL Server the names of tables and columns follow the database's
+  collation too, so `id` would no longer be `Id`. It would not change a column that
+  exists. On Azure SQL it cannot be changed at all once the database is there.
 - **A Turkish collation for the codes as well.** See Context.
 - **A binary collation for the codes.** It compares fastest, and it sorts a hyphen
   like any other character. But a REST client that filters by "vida-8" finds
@@ -67,7 +68,11 @@ warehouse with a hand terminal that has no Turkish letters.
 - An order uses the collation of its column, the one that the column's index has.
   An order that named another one would lose the index, and two codes could tie
   that the unique index keeps apart.
+- Only the list's search passes over marks. A filter of the REST datasource uses
+  the collation of its column, so there "celik" does not find "Çelik halat".
+- Two codes that differ only in İ and I, like VİDA-8 and VIDA-8, stay two codes,
+  as they were before. The search finds both.
 - The tables of ASP.NET Core Identity live in a context of their own and keep the
-  server's default. No reader searches or sorts them.
+  default of their database. No reader searches or sorts them.
 
 This ADR approves no deploy.
