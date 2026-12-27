@@ -63,8 +63,8 @@ in the README. That branch is never merged.
 | 7b1 | `feat(web)` — the app's own look: design tokens, login card, app shell, Turkish pages | done (#21) |
 | 7b1b | `feat(web)` — the visual identity: logo, type, colour, the bar, the login page with its shelf labels | done (#22) |
 | 7b2 | `feat(web)` — the product list: first interactive page, per-call authorization, sample catalogue, browser and live circuit tests | done (#23) |
-| 7b2b | `feat(web)` — the logo's two colours, and a product's shelf label on paper | |
-| 7b3 | `feat(db)` — Turkish collation, indexes, datasource gaps | |
+| 7b2b | `feat(web)` — the logo's two colours, and a product's shelf label on paper | done (#24) |
+| 7b3 | `feat(db)` — names sorted and searched as Turkish words, the index for their order, the end of a long list, the datasource's gaps | |
 | 7b4 | `feat(web)` — a page for every status, ProblemDetails for every API error, the window for a lost connection | |
 | 7b5 | `feat(web)` — one-click demo and its notice, content security policy, README, empty shell projects | |
 | 7c | `feat(deploy)` — forwarded headers, limiter, key ring, **first deploy** | |
@@ -95,10 +95,10 @@ product list and a page for each product, with a sample catalogue to show in the
 project. Radzen's grid carries the app's own styles there and no Radzen theme (7b2's plan, Decision 5).
 The browser tests cover the sign-in flow, the live circuit tests that 7a asked for, and the checks of
 7b1b's pages that need a browser. 7b2b gives the logo's two triangles their colours and prints one product's
-shelf label. 7b3 brings the Turkish collation and the indexes for that list. 7b4 brings the pages and API answers
-for errors, and has the window for a lost connection say what is going on (the note of 2026-12-25 on the visual
-identity has its steps). 7b5 brings what a visitor meets first: the one-click demo with its notice, a content
-security policy and the README.
+shelf label. 7b3 has that list sort and search its names as Turkish words, gives the order by name its index, and
+closes the gaps of the REST datasource. 7b4 brings the pages and API answers for errors, and has the window for a lost
+connection say what is going on (the note of 2026-12-25 on the visual identity has its steps). 7b5 brings what a
+visitor meets first: the one-click demo with its notice, a content security policy and the README.
 
 7c carries the first deploy, with the hosting measurement that the visual decisions of 2026-11-07
 left to planning, and everything after 7c ships continuously. Known gaps that name PR 7 without a
@@ -214,11 +214,11 @@ Tracked deliberately rather than hidden. Each one names where it closes: a PR, o
 | No index supports datasource sorting on Name, UnitOfMeasureName, ListPriceAmount or IsActive, nor the composite ORDER BY <field>, Code the tiebreaker produces. The product list's own query (7b2) sorts by the same columns, by currency and by reorder point, and its search looks for a text inside Code and Name, which no such index can help. All of these are scans of a table that holds 69 products today | PR 7b3, measured on a volume made for that |
 | Names and codes sort and compare by the server's default collation. ç, ı, ö, ş and ü do not stand where a Turkish reader looks for them, and a search takes i and İ for different letters | PR 7b3 |
 | The product list reaches 10,020 products: its query skips 10,000 at most, and a page has 20. Above that the pager offers pages that the list does not have, and a click on one shows page 501 (7b2's code review, finding 11) | PR 7b3, on the volume made for the indexes |
-| Datasource cannot sort or filter on ListPriceCurrency or ReorderPoint; value converters block translation | PR 7 |
+| Datasource cannot sort or filter on ListPriceCurrency or ReorderPoint; value converters block translation. Nothing reads through the datasource, and the product list sorts by both through its own query (7b2). To open the two fields, `Quantity` and `Currency` would have to become complex types in the whole model (ADR 0006, Alternatives) | not scheduled — when a client of the datasource needs them (PR 7b3's plan, Decision 8) |
 | Datasource allowlist expects PascalCase selectors while JSON responses serialize camelCase; a real grid sending `code` would get 400 on every sort and filter. The product list does not read through this datasource (7b2) | PR 7b3 |
 | `DataSourceGuard` can throw on a sort entry with no selector (`sort=[{"desc":true}]`), producing 500 where the guard intends 400 | PR 7b3 |
-| Grouped paging stability is untested; the group theory never combines with skip/take | PR 7 |
-| `DataSourceGuard` has no unit tests; its constructor invariant is unprotected | PR 7 |
+| Grouped paging stability is untested; the group theory never combines with skip/take | PR 7b3 |
+| `DataSourceGuard` has no unit tests; its constructor invariant is unprotected | PR 7b3 |
 | `.gitattributes` declares `* text=auto eol=lf` and CLAUDE.md forbids committing CRLF. **Observed state:** the index is LF. At `98b90c5`, `git ls-files --eol` shows 408 files as `i/lf`; the other 30 are binary or contain no line ending (29 `i/none`, 1 `i/-text`). `git grep -l -I -P '\r'` finds no file there, nor at `f62c4e1`, `f6df221`, `2e8497a` or `4f0fa30`. **Remaining gap — enforcement:** `.github/workflows/ci.yml` runs restore, `dotnet format --no-restore --verify-no-changes`, build and test, and no step checks line endings directly. That shows only the absence of a dedicated check; whether the existing enforcement — `.gitattributes` normalization and the format step — stops a CRLF file is not established. The repository's records disagree on whether `dotnet format --verify-no-changes` rejects CRLF: PR 6a recorded that it passes on CRLF files, while `.gitattributes:1-3`, journal 0001 and the 2026-08-30 solution-scaffolding plan record that CRLF makes it fail, and `.editorconfig` sets `end_of_line = lf`. None of these historical claims has been re-verified. Pre-existing and repo-wide; not introduced by PR 6a | its own chore — settle whether the existing enforcement stops CRLF, and add a dedicated CI check if it does not |
 | README.md still describes the project as "inventory, purchasing and sales" and lists purchase and sales order state machines, SoapCore and a Windows Service in its stack — all of them in the deferred section above. It reads as an unfinished promise where it should state the scope as a finished boundary | PR 7, when the project first becomes publicly visible |
 | Dangling PR triggers in the ADRs: ADR 0006 names PR 17 as the trigger for revisiting the error-mapping table, and ADR 0005 and the **Outbox** line under "Decisions carried forward" both point at PR 18. Both PRs sit in the deferred section and will not happen. The ADRs are historical records and are not being rewritten, so the triggers are recorded here rather than left silently waiting | **needs an owner** — nothing carries either trigger once PR 17 and PR 18 are cut |
