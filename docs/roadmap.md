@@ -62,9 +62,10 @@ in the README. That branch is never merged.
 | 7a | `feat(auth)` — cookie and circuit session revalidation, the demo account's lifecycle | done (#20) |
 | 7b1 | `feat(web)` — the app's own look: design tokens, login card, app shell, Turkish pages | done (#21) |
 | 7b1b | `feat(web)` — the visual identity: logo, type, colour, the bar, the login page with its shelf labels | done (#22) |
-| 7b2 | `feat(web)` — the product list: first interactive page, per-call authorization, sample catalogue, browser and live circuit tests | |
+| 7b2 | `feat(web)` — the product list: first interactive page, per-call authorization, sample catalogue, browser and live circuit tests | done (#23) |
+| 7b2b | `feat(web)` — the logo's two colours, and a product's shelf label on paper | |
 | 7b3 | `feat(db)` — Turkish collation, indexes, datasource gaps | |
-| 7b4 | `feat(web)` — a page for every status, ProblemDetails for every API error | |
+| 7b4 | `feat(web)` — a page for every status, ProblemDetails for every API error, the window for a lost connection | |
 | 7b5 | `feat(web)` — one-click demo and its notice, content security policy, README, empty shell projects | |
 | 7c | `feat(deploy)` — forwarded headers, limiter, key ring, **first deploy** | |
 
@@ -83,7 +84,7 @@ cookie and circuit sessions must be revalidated before any data sits behind the 
 and before any circuit runs on `main`, and none of that work depended on the visual design, which
 was decided on 2026-11-07.
 
-7b must meet a senior-frontend bar rather than the Blazor template's. It ships as six small pull
+7b must meet a senior-frontend bar rather than the Blazor template's. It ships in small pull
 requests, so that each one shows something and can be reviewed in a sitting. 7b1 brought the ground:
 design tokens, a login page, an app shell without the template's leftovers, a responsive layout down
 to mobile widths, and pages built for the keyboard and the screen reader, with WCAG 2.2 AA as the
@@ -93,9 +94,11 @@ page's remaining states come with the parts that cause them. 7b2 brings the firs
 product list and a page for each product, with a sample catalogue to show in them and a browser test
 project. Radzen's grid carries the app's own styles there and no Radzen theme (7b2's plan, Decision 5).
 The browser tests cover the sign-in flow, the live circuit tests that 7a asked for, and the checks of
-7b1b's pages that need a browser. 7b3 brings the Turkish collation and the indexes for that list, 7b4 the
-pages and API answers for errors, and 7b5 what a visitor meets first: the one-click demo with its notice,
-a content security policy and the README.
+7b1b's pages that need a browser. 7b2b gives the logo's two triangles their colours and prints one product's
+shelf label. 7b3 brings the Turkish collation and the indexes for that list. 7b4 brings the pages and API answers
+for errors, and has the window for a lost connection say what is going on (the note of 2026-12-25 on the visual
+identity has its steps). 7b5 brings what a visitor meets first: the one-click demo with its notice, a content
+security policy and the README.
 
 7c carries the first deploy, with the hosting measurement that the visual decisions of 2026-11-07
 left to planning, and everything after 7c ships continuously. Known gaps that name PR 7 without a

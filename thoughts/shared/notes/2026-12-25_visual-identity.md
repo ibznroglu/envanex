@@ -3,9 +3,12 @@
 - **Date:** 2026-12-25
 - **Status:** decided by the project owner: logo 3 and direction A, "Etiket", out of five logos and three
   directions. This note records what is seen. It approves no security, hosting or data decision.
+- **Changed by the owner on 2026-12-26:** the logo's two triangles have a colour each, a product's label can
+  be printed, and the window for a lost connection is to say other things. Each has its place below.
 - **Source:** the canvas "Envanex logo ve yeni tasarım" (a private claude.ai artifact), its pages
-  "Logolar" and "A Etiket". The canvas shows how the pages look and answer. It is not production code and
-  not a Radzen integration, and its products and prices are examples.
+  "Logolar", "A Etiket" and, for the colours of the triangles, "Logo renkleri". The canvas shows how the pages
+  look and answer. It is not production code and not a Radzen integration, and its products and prices are
+  examples.
 
 ## What it replaces
 
@@ -33,9 +36,14 @@ the one ornament, and it is made of the product's own data.
 ## The logo
 
 ENVANEX in straight-cut capitals. The V and the A are two solid triangles, ▼ and ▲: stock going out and
-stock coming in, which is what the app keeps track of. On its own, as the browser tab's icon, the pair of
-triangles stands on yellow. The mark has one colour, that of the text around it, and no gradient,
-outline or shadow.
+stock coming in, which is what the app keeps track of. ▼ is brick red and ▲ is cobalt blue, and the other
+five letters have the colour of the text around them. On its own the pair stands in the same two colours: as
+the browser tab's icon, on yellow, and in the window for a lost connection. The mark has no gradient, outline
+or shadow.
+
+The two colours mean the two directions and nothing else. When the app shows movements of stock (PR 10), out
+and in have them too, each beside a word. The triangle in a heading that sorts stays black: a red ▼ beside
+"Liste fiyatı" would read as a price that has fallen.
 
 ## Values
 
@@ -48,6 +56,7 @@ outline or shadow.
 | Text and buttons / secondary text | #000000 / #565D63 |
 | Button under the pointer | #333333 |
 | Danger, and the word "Pasif" | #A80F1A, on #FDEAEA in a notice |
+| ▼, stock going out / ▲, stock coming in | #C62A15 / #123A8C |
 | Focus ring | 3 px black, 2 px away from the control. In the list it lies inside the edges of a row and of a heading, and right at the edge of the whole grid |
 | Radius | 3 px, and 1 % of its width on a shelf label |
 | Shadow, gradient, transparency | none, except the dialog's backdrop |
@@ -63,15 +72,38 @@ outline or shadow.
 - The table has the code, the name, the list price with its currency, the unit and the reorder point. The
   selected row is yellow. Only an inactive product is marked, by the word "Pasif" and by a row in the grey of
   secondary text.
-- The heading that sorts carries the logo's solid triangle, ▲ or ▼. It is no icon.
+- The heading that sorts carries the logo's solid triangle, ▲ or ▼, in black. It is no icon.
 - From about 1200 px a grey column stands on the right, up to the edge of the window. It holds the
-  selected product's shelf label, its fields and "Kodu kopyala". It is not a card.
+  selected product's shelf label, its fields, "Kodu kopyala" and "Etiketi yazdır". It is not a card.
 - Below that width a product opens as a page of its own, with the label on top.
 - On a phone each product is two lines. 7b2 decided how RadzenDataGrid gets there: the same grid, laid out by
   its styles below 768 px, with the whole of a row as a link to the product's page.
 - A long code's barcode is a grey band: at 50 characters, 585 modules share less than half of the label's
   width. 7b2 decided: a label draws one for a code of up to 20 characters.
-- "Etiketi yazdır" is in the drawing and in no plan. It stays out until the owner asks for it.
+- "Etiketi yazdır" is in the drawing, black beside the outlined "Kodu kopyala". The owner asked for it on
+  2026-12-26, and PR 7b2b brings it.
+
+## The label on paper, for PR 7b2b
+
+- One product, one label, 100 by 50 mm, with nothing else on the paper. No list of labels to print at once.
+- The printer's paper decides. A roll of that size is filled, and on a smaller one the label is smaller. On a
+  sheet it stands in the upper left corner, at its real size, with a thin line to cut along.
+- It is the label of the screen, arranged so that it can be used on a shelf. A long name takes two lines. The
+  thinnest bar of the barcode is a quarter of a millimetre wide, whatever the label's size is, and the code and
+  the price make room for that. Where the whole barcode has no room, there is none.
+
+## The window for a lost connection, for PR 7b4
+
+The page does not send its reader to the login page when its connection is gone, because the session goes on. But
+a counter that starts at five again and again says nothing. So the window goes through these steps, on top of
+Blazor's own way to try again:
+
+| When | What it says |
+|---|---|
+| The first 10 s or so | "Yeniden bağlanılıyor…", without a button |
+| Up to about 50 s | "Sunucuya ulaşılamıyor. Birkaç saniyede bir yeniden deneniyor.", with the button "Şimdi dene" |
+| After that | "Sunucuya ulaşılamıyor. 28 saniye sonra yeniden denenecek.", counting down, with the same button. An attempt can be seen for a second at least |
+| After about 6 minutes | "Bağlantı kurulamadı", with "Yeniden dene", as before |
 
 ## What the look keeps away from
 
