@@ -4,7 +4,8 @@
 - **Status:** decided by the project owner: logo 3 and direction A, "Etiket", out of five logos and three
   directions. This note records what is seen. It approves no security, hosting or data decision.
 - **Changed by the owner on 2026-12-26:** the logo's two triangles have a colour each, a product's label can
-  be printed, and the window for a lost connection is to say other things. Each has its place below.
+  be printed, and the window for a lost connection is to say other things. **On 2026-12-27:** the icon in the
+  browser's tab stands on white and no longer on yellow. Each has its place below.
 - **Source:** the canvas "Envanex logo ve yeni tasarım" (a private claude.ai artifact), its pages
   "Logolar", "A Etiket" and, for the colours of the triangles, "Logo renkleri". The canvas shows how the pages
   look and answer. It is not production code and not a Radzen integration, and its products and prices are
@@ -38,8 +39,11 @@ the one ornament, and it is made of the product's own data.
 ENVANEX in straight-cut capitals. The V and the A are two solid triangles, ▼ and ▲: stock going out and
 stock coming in, which is what the app keeps track of. ▼ is brick red and ▲ is cobalt blue, and the other
 five letters have the colour of the text around them. On its own the pair stands in the same two colours: as
-the browser tab's icon, on yellow, and in the window for a lost connection. The mark has no gradient, outline
-or shadow.
+the browser tab's icon and in the window for a lost connection. The mark has no gradient, outline or shadow.
+
+The icon is a white square with round corners. It was yellow at first, and the owner found that the pair does
+not look right on that. White gives both colours their best contrast and stands out from a dark row of tabs. On
+a white tab only the triangles are seen.
 
 The two colours mean the two directions and nothing else. When the app shows movements of stock (PR 10), out
 and in have them too, each beside a word. The triangle in a heading that sorts stays black: a red ▼ beside
@@ -85,12 +89,14 @@ and in have them too, each beside a word. The triangle in a heading that sorts s
 
 ## The label on paper, for PR 7b2b
 
-- One product, one label, 100 by 50 mm, with nothing else on the paper. No list of labels to print at once.
+- One product at a time, on a label of 100 by 50 mm, with nothing else on the paper. No list of labels to print
+  at once.
 - The printer's paper decides. A roll of that size is filled, and on a smaller one the label is smaller. On a
   sheet it stands in the upper left corner, at its real size, with a thin line to cut along.
 - It is the label of the screen, arranged so that it can be used on a shelf. A long name takes two lines. The
-  thinnest bar of the barcode is a quarter of a millimetre wide, whatever the label's size is, and the code and
-  the price make room for that. Where the whole barcode has no room, there is none.
+  thinnest bar of the barcode is a quarter of a millimetre wide, whatever the label's size is, and both ends keep
+  the empty space that a scanner needs. From 15 characters on, the price moves above the bars to make room for
+  them. Where the whole barcode has no room, there is none.
 
 ## The window for a lost connection, for PR 7b4
 
@@ -104,6 +110,9 @@ Blazor's own way to try again:
 | Up to about 50 s | "Sunucuya ulaşılamıyor. Birkaç saniyede bir yeniden deneniyor.", with the button "Şimdi dene" |
 | After that | "Sunucuya ulaşılamıyor. 28 saniye sonra yeniden denenecek.", counting down, with the same button. An attempt can be seen for a second at least |
 | After about 6 minutes | "Bağlantı kurulamadı", with "Yeniden dene", as before |
+
+The logo's triangles take turns in the window: one of them is grey, then the other. In a reader's own colours
+the grey is nearly the text's colour on a dark page, so the window needs another one there.
 
 ## What the look keeps away from
 
