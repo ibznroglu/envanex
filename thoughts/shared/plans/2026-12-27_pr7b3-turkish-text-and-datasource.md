@@ -98,9 +98,9 @@ Yes: 0011, Names in Turkish order, codes as they are kept.
      number, `true`, `false` or `null`.
    - Refused, and until now a 500 or the answer to another question: a `null` in a sort or a group, a group's
      interval, and a filter in a form that the loader does not read. It throws on some of them. In others it passes
-     over what it does not understand: a word between two conditions that is not "and" counts as "or", and what stands
-     behind the value of a condition counts for nothing. A sort entry without a selector was a 400 already, although
-     the roadmap expects a 500.
+     over what it does not understand: a word between two conditions counts as "or" unless it has "and" or "&" in it,
+     and what stands behind the value of a condition counts for nothing. A sort entry without a selector was a 400
+     already, although the roadmap expects a 500.
    - Refused, and answered until now: `select`, `totalSummary` and a last group that is expanded. The first two can name
      fields outside the allowlist, and most of those end in a 500. For an expanded group the loader reads every row that
      the filter leaves, and pages in memory. Nothing in the app asks for any of the three.
@@ -114,7 +114,10 @@ Yes: 0011, Names in Turkish order, codes as they are kept.
 10. **A search leaves out what nobody sees.** A code that is copied from a web page or a message can bring a zero-width
     space, a mark for the direction of the text or a soft hyphen along. The server looks for the first, so nothing is
     found. It passes over the other two, so a search for nothing but one of them finds every product.
-    `GetProductListQueryHandler` drops the characters of the Unicode category Format before it trims.
+    `GetProductListQueryHandler` drops the characters of the Unicode category Format before it trims. Those beyond
+    U+FFFF, such as the tags, stay. When a product is saved, its name and its code keep them all. So one with a
+    zero-width space inside its name is no longer found by a copy of the whole name. That is for the place where names
+    are saved, and the roadmap has a row for it.
 
 ## Measured
 
@@ -198,8 +201,8 @@ New: `IX_Products_Name_Code` on `(Name, Code)`.
 The change was written and tried outside this pipeline, on the source of `74000fc`. The main session applies it from
 patch files, so no coder agent runs. The first file brought the documents. `7b3-r2.patch` brought the answers to the
 plan review and the code. `7b3-r3.patch` and `7b3-r4.patch` correct one test of that code, the same one, and the last of
-them holds the documents that record the outcome. If a check fails once a part is applied, the step stops and the patch
-goes back to its author. Nobody repairs it on the spot.
+them holds the documents that record the outcome. `7b3-r5.patch` holds the answers to the code review. If a check fails
+once a part is applied, the step stops and the patch goes back to its author. Nobody repairs it on the spot.
 
 The author reports these results from the trial, with SQLite in place of SQL Server. It compared texts by an open copy
 of the tables that Windows collations use. The results are not evidence for the reviewers or the tester, who check the
@@ -255,14 +258,14 @@ all 1374 passed.
 | Names in Turkish order, up and down | `NamesInAnOrder_ShouldFollowTheTurkishAlphabet` |
 | A word typed on any keyboard, in small letters and in capitals, in names and in codes | `ASearch_ShouldFindAWordHoweverItsLettersWereTyped` |
 | A code in small letters; every text column has the collation that this plan names | `ACode_ShouldBeFoundInSmallLetters`, `EveryTextColumn_ShouldNameItsCollation` |
-| The migration on tables that hold rows and statistics, forward and back, with no row changed | `Migrations_OnADatabaseInUse_ShouldApplyAndGoBackWithoutChangingARow` |
+| The migration on tables that hold rows and statistics, forward and back, with no row changed and every collation and index back as it was | `Migrations_OnADatabaseInUse_ShouldApplyAndGoBackWithoutChangingARow` |
 | The index serves both directions; a sort would show | `APageByName_ShouldBeReadFromItsIndex_InBothDirections`, with the order by reorder point as its control |
 | The last key goes the way of the field | `GetPageAsync_Descending_ShouldTurnTheOrderRound`, `Sort_ShouldEndOnTheDefaultSelector` |
-| The end of the list: the sentence and the pager that stops, and no sentence when nothing is left over | `TheLastPage_ShouldSayThatTheListEndsThere` |
+| The end of the list: the sentence, the pager that stops and its mark, and no sentence when the products end exactly there | `TheLastPage_ShouldSayThatTheListEndsThere` |
 | The pager's numbers and its mark on a near, a middle and the last page | `List_OnAnyPage_ShouldShowTheNumbersAroundIt` |
 | What nobody sees in a search | `HandleAsync_ShouldSearchForTheTextThatAReaderSees` |
 | The guard, branch by branch, on options read from a query string as the endpoint reads them | `DataSourceGuardTests`, twelve tests with 68 cases |
-| The loader answers whatever the guard lets through: every field in both spellings, groups page by page, 14 filters, a count alone | `ProductsDatasourceTests` |
+| The loader answers whatever the guard lets through: every field in both spellings, groups page by page and paged in the database, 14 filters, a count alone | `ProductsDatasourceTests` |
 | Five mistakes of a client that were a 500, on the endpoint itself | `Datasource_WithAnOptionThatTheLoaderCannotRead_ShouldReturn400NotServerError` |
 | `select` and `totalSummary` are refused also with a field that a client may see | `Option_ThatTheEndpointDoesNotServe_ShouldBeRefused`, `Datasource_WithAnOptionThatTheEndpointDoesNotServe_ShouldReturn400` |
 | The unit list's order and its bound | `ListUnitOfMeasures_ShouldReturnAllUnitsByNameAndThenByCode`, `ListUnitOfMeasures_ShouldNotReturnATableOfAnyLength` |
@@ -351,7 +354,8 @@ the suite's duration is seen in the first run; the roadmap's row on that duratio
 4. If every test passed there, a documents commit records it: the closed gaps leave the roadmap's table, and CLAUDE.md
    says that a text column names its collation.
 5. The code review of the whole branch, with its `Range:` from `git merge-base main HEAD`. There is one phase, so this
-   is the phase's review and the PR-end review in one. Then the db-review of the same head.
+   is the phase's review and the PR-end review in one. Its second round reads what the answers to the first one changed.
+   Then the db-review of the same head.
 6. The human applies the migration to his development database and looks at the list, which may start while the reviews
    run. Then `/security-review`, and he sets its verdict.
 7. The three new reviews in one commit; then the tester; then `/gate` and `/pr`.
@@ -379,6 +383,47 @@ Its observations, by its own numbers:
   `TurkishTextTests`), O5 (Decision 8), O6 (ADR 0011), O10 and O14 (What earlier plans ask of this part), O13 (What
   checks it), O15 (the commands in Validation and in Rollback notes).
 - O7 to O9 ask for nothing.
+
+## Code review response
+
+Answers `thoughts/shared/reviews/2026-12-28_feat-pr7b3-turkish-text-code-review-branch.md`, NEEDS_REVISION on `21c6a6b`.
+It asked for one thing, F1: to settle where the groups of a closed last group are paged.
+
+In the database, as the comment in the test says. For one level of groups the loader leaves the paging to the query
+(`remotePaging` in `DataSourceLoaderImpl.LoadAsync`, read at 5.1.0). The author had the test's second request translated
+by the package's own code and EF Core's SQL Server provider. This is what they send:
+
+```sql
+SELECT COUNT(*) AS [I0], [u].[Name] AS [I1]
+FROM [Products] AS [p]
+INNER JOIN [UnitOfMeasures] AS [u] ON [p].[UnitOfMeasureId] = [u].[Id]
+GROUP BY [u].[Name]
+ORDER BY [u].[Name]
+OFFSET @p ROWS FETCH NEXT @p ROWS ONLY
+```
+
+So the comment stays. `Datasource_GroupsPageByPage_ShouldReturnEachGroupOnceWithItsNumberOfRows` looks for that `OFFSET`
+now, and a later version of the package cannot change it unseen. With two levels of groups the loader does read every
+group and pages them itself. The allowlist keeps those few: a unit's name, and whether a product is active.
+
+| Finding | Answer |
+|---|---|
+| F2, what a DevExtreme grid can still group by | Nothing reads through the datasource (Decision 8). What it refuses stands in Decision 7 |
+| F4, which words between two filters mean "and" | It is so: the loader looks for "and" or "&" anywhere in the word (`FilterExpressionCompiler.CompileGroup`). The comment and Decision 7 say it now |
+| F6, a saved name keeps what nobody sees | Decision 10 says it, and the roadmap has a row |
+| F7, such characters beyond U+FFFF | Decision 10 says it |
+| F9, a list exactly as long as its pages, and the mark on page 501 | Taken up. 10,020 products of `LargeCatalogue` are active now, where 10,010 were |
+| F10, a screen reader does not announce the sentence | 7b5, where the human tries a real one |
+| F11, two units of one name | Five now |
+| F13, one column of seven, and no index | The migration test compares every collation and every index with what was there before |
+| F14 to F17, four sentences | The roadmap, CLAUDE.md and the comment in `TurkishTextTests` say it more exactly |
+| F18, whether the `Id` that the loader adds goes the way of the code | It does. By name and turned round, the same provider sends `ORDER BY [p].[Name] DESC, [p].[Code] DESC, [p].[Id] DESC`. What the index makes of it is the db-review's to judge |
+| F3, F5, F8, F12 and F19 | They ask for nothing |
+
+Nothing in the app changed with these answers but the comment of F4. The author broke three things to try the new
+checks, the condition of the sentence, the order of the units and the package's paging of groups, and each time a test
+noticed. The questions that the migration test asks now were put to the public server before the migration, after it and
+after the way back. The first answer and the last were the same.
 
 ## Rollback notes
 
