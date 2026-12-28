@@ -59,7 +59,7 @@ Yes: 0011, Names in Turkish order, codes as they are kept.
 | R3, question 20 | Currency and reorder point | Decision 8 |
 | R3, questions 21 and 22; section U5 | `Select`, `TotalSummary`, a group without a selector, the flat walk through a filter, and a test that knows every option of the library | Decision 7. `select` and `totalSummary` are refused whatever field they name, and the tests ask with a field of the allowlist and with one outside it. `EveryOptionThatTheLibraryReads_ShouldBeServedOrRefused` is the test that knows the options |
 | R3, question 23 | The collation of the database, of the columns, or none, before the first deploy | Decision 1, ADR 0011 |
-| R3, question 25; section U5 | Which indexes, after what measurement; a test of the index against the schema, and a plan at volume | Decision 3, Measured. `APageByName_ShouldBeReadFromItsIndex_InBothDirections` takes the place of the schema test. It counts the pages that the server reads for one page of 12,000 products, and they are few only if the index is there and is used |
+| R3, question 25; section U5 | Which indexes, after what measurement; a test of the index against the schema, and a plan at volume | Decision 3, Measured. `APageByName_ShouldBeReadFromItsIndex_InBothDirections` takes the place of the schema test. It reads the plan that the server uses for a page out of 12,000 products. The plan has to name the index, and it may not sort |
 | ADR 0006, last consequence | How well an index serves an order that ends on `Code` | Only the order by name has one. The others are measured as scans |
 
 ## Decisions
@@ -120,7 +120,9 @@ Yes: 0011, Names in Turkish order, codes as they are kept.
 
 By the author on 27 December 2026, on a public SQL Server 2022 (RTM-CU26, Linux, Express edition, at dbfiddle.uk), with
 the statements that EF Core sends and plans that were in the cache. "Pages" are logical reads of all tables together.
-They do not depend on the machine. The times do, and that server's clock moves in steps of about 4 ms.
+The machine does not change them. Two other things do: how full the pages of a table are, and which plan the server has
+kept. The tables here were new, and the plans were made for them. The times depend on the machine, and that server's
+clock moves in steps of about 4 ms.
 
 | Read | 12,000 products | 100,000 products |
 |---|---|---|
@@ -140,6 +142,10 @@ A search takes both of its statements, the count and the page. Together that is 
 
 The new index takes 263 pages (2 MB) for 12,000 products.
 
+The count of all products keeps the first plan that the server makes for it. A plan made for a handful of products goes
+through the index by name, and it stays when the table grows: 199 to 267 pages for the 12,000 products of the tests,
+where a new plan reads about 80. That is little beside a search, so nothing was done about it.
+
 The same server also says which letters each collation takes for one:
 
 | Collation | One letter | Two letters |
@@ -149,7 +155,7 @@ The same server also says which letters each collation takes for one:
 | `Latin1_General_100_CI_AI` | i, ı, I and İ; c and ç, g and ğ, o and ö, s and ş, u and ü | |
 
 These numbers are the reason for Decision 3. They are not evidence for the reviewers or the tester. What must stay
-true of them is held by `ProductListVolumeTests`, which counts pages on the tests' own server.
+true of them is held by `ProductListVolumeTests`, which reads the plan of such a page on the tests' own server.
 
 ## Migration
 
@@ -190,9 +196,10 @@ New: `IX_Products_Name_Code` on `(Name, Code)`.
 ## How the change arrives
 
 The change was written and tried outside this pipeline, on the source of `74000fc`. The main session applies it from
-patch files, so no coder agent runs. The first file brought the documents. The second one, `7b3-r2.patch`, holds the
-answers to the plan review, the code, and the documents that record its outcome. If a check fails once a part is
-applied, the step stops and the patch goes back to its author. Nobody repairs it on the spot.
+patch files, so no coder agent runs. The first file brought the documents. `7b3-r2.patch` brought the answers to the
+plan review and the code. `7b3-r3.patch` and `7b3-r4.patch` correct one test of that code, the same one, and the last of
+them holds the documents that record the outcome. If a check fails once a part is applied, the step stops and the patch
+goes back to its author. Nobody repairs it on the spot.
 
 The author reports these results from the trial, with SQLite in place of SQL Server. It compared texts by an open copy
 of the tables that Windows collations use. The results are not evidence for the reviewers or the tester, who check the
@@ -220,11 +227,26 @@ branch itself:
   - The order of the names in `TurkishTextTests`, up and down, its 17 searches, and its code in small letters. The
     searches of `ProductPageTests`. The order of the units, and 1,001 units made in one statement. Each gave what its
     test expects.
-  - A page by name from the 12,000 products of `LargeCatalogue`: 51 pages of `Products` in either direction, and 275 for
-    a page by reorder point. The test asks for fewer than 100 and for more than 200.
+  - The plan of a page from the 12,000 products of `LargeCatalogue`, read as the test reads it, after the statements of
+    tests that run before it. By name, in both directions, it has the index and no sort. By reorder point it sorts, and
+    also with the names going down and the codes going up.
 
-So the tests themselves meet a SQL Server for the first time on the owner's machine, and what they expect of it has been
-seen on one.
+The tests themselves met a SQL Server for the first time on the owner's machine, on 28 December 2026. In each of the
+first two runs 1373 of 1374 passed, and `APageByName_ShouldBeReadFromItsIndex_InBothDirections` failed. Both times the
+fault was in the test:
+
+- In the first run it waited for the messages of `SET STATISTICS IO`, and none came. The server sends them behind the
+  rows. EF Core reads no further than the rows, and SqlClient drops the rest when the reader is closed
+  (`SqlDataReader.TryCloseInternal`, read at 6.1.8).
+- In the second run it counted the pages that its session had read, and allowed fewer than 250. It found 399. The author
+  had seen 169, on tables that no other test had used. After the statements of the tests that run before it, the public
+  server read 385 to 392: 267 for the count of all products, by a plan made for three of them, and the rest for the
+  page, from the index and without a sort.
+
+So the test reads the server's plan now. `LargeCatalogue` also makes the server forget what it has kept from the tests
+before: the statistics of both tables, and the plans. The statistics matter. With seven units of earlier tests in those
+of `UnitOfMeasures`, the public server left the index and sorted. Nothing but this test changed, and in the third run
+all 1374 passed.
 
 ## What checks it
 
@@ -234,7 +256,7 @@ seen on one.
 | A word typed on any keyboard, in small letters and in capitals, in names and in codes | `ASearch_ShouldFindAWordHoweverItsLettersWereTyped` |
 | A code in small letters; every text column has the collation that this plan names | `ACode_ShouldBeFoundInSmallLetters`, `EveryTextColumn_ShouldNameItsCollation` |
 | The migration on tables that hold rows and statistics, forward and back, with no row changed | `Migrations_OnADatabaseInUse_ShouldApplyAndGoBackWithoutChangingARow` |
-| The index serves both directions; a scan would show | `APageByName_ShouldBeReadFromItsIndex_InBothDirections`, with the order by reorder point as its control |
+| The index serves both directions; a sort would show | `APageByName_ShouldBeReadFromItsIndex_InBothDirections`, with the order by reorder point as its control |
 | The last key goes the way of the field | `GetPageAsync_Descending_ShouldTurnTheOrderRound`, `Sort_ShouldEndOnTheDefaultSelector` |
 | The end of the list: the sentence and the pager that stops, and no sentence when nothing is left over | `TheLastPage_ShouldSayThatTheListEndsThere` |
 | The pager's numbers and its mark on a near, a middle and the last page | `List_OnAnyPage_ShouldShowTheNumbersAroundIt` |
