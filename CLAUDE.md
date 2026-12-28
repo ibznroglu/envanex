@@ -71,9 +71,10 @@ single deployment on the Azure free tier, separated by project boundaries and fo
   `StockBalance` is a projection. Any change to stock is a new movement.
 - **Costing is a strategy** (`ICostingStrategy`): moving average is the default, FIFO is the
   second implementation. Never inline a costing formula into a use case.
-- **EF Core conventions:** money is `decimal(18,4)`, quantity is `decimal(18,6)`, every aggregate
-  root has a `RowVersion` concurrency token (EF shadow property configured in Infrastructure),
-  every FK is explicitly configured, no lazy loading.
+- **EF Core conventions:** money is `decimal(18,4)`, quantity is `decimal(18,6)`, every text column
+  of `EnvanexDbContext` names its collation (names Turkish, codes not: ADR 0011), every aggregate
+  root has a `RowVersion` concurrency token (EF shadow property configured in Infrastructure), every
+  FK is explicitly configured, no lazy loading.
 - **Blazor components never touch EF or `DbContext`.** They call Application use cases, in a circuit
   through `UseCaseInvoker` only, and every page there names its policy (ADR 0010). A component that
   injects `EnvanexDbContext` is a defect.

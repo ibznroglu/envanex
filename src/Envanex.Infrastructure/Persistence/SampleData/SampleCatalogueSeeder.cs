@@ -40,6 +40,7 @@ public static class SampleCatalogueSeeder
 
         var unitCodes = SampleCatalogue.Units.Select(unit => unit.Code).ToList();
         Dictionary<string, Guid> unitIds = await context.UnitOfMeasures
+            .AsNoTracking()
             .Where(unit => unitCodes.Contains(unit.Code))
             .ToDictionaryAsync(unit => unit.Code, unit => unit.Id, ct);
 

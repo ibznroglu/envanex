@@ -31,6 +31,10 @@ public sealed class AddressedDataGrid<TItem> : RadzenDataGrid<TItem>
             // would mark it after its last render.
             _hasPager = true;
             await Task.Yield();
+
+            // Twice: the pager works out which numbers it shows before it hears which page it is on. After one
+            // call a far page has the numbers of the first pages, and none of them is marked.
+            CalculatePager();
             CalculatePager();
         }
     }

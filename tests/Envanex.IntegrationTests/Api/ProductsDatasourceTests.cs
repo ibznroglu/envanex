@@ -1,12 +1,16 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using DevExtreme.AspNet.Data;
 using Envanex.Application.Abstractions.Persistence;
 using Envanex.Application.Products.Commands;
 using Envanex.Domain.Aggregates.UnitOfMeasures;
+using Envanex.Infrastructure.Persistence;
+using Envanex.Infrastructure.Persistence.Repositories;
 using Envanex.IntegrationTests.Fixtures;
 using Envanex.Web.Controllers;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 
@@ -211,7 +215,8 @@ public sealed class ProductsDatasourceTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// One test case per field in the endpoint's sort/filter allowlist. Deriving the cases from
+    /// Two test cases per field in the endpoint's sort/filter allowlist: its own name, and the name
+    /// that the endpoint's JSON gives it, which is what a grid asks for. Deriving the cases from
     /// <see cref="ProductsController.AllowedDataSourceFields"/> instead of restating them keeps
     /// the two lists from drifting apart — the drift that let a 500 on ListPriceCurrency and
     /// ReorderPoint reach production.
@@ -222,6 +227,7 @@ public sealed class ProductsDatasourceTests : IAsyncLifetime
         foreach (var field in ProductsController.AllowedDataSourceFields)
         {
             data.Add(field);
+            data.Add(JsonNamingPolicy.CamelCase.ConvertName(field));
         }
 
         return data;
@@ -251,6 +257,7 @@ public sealed class ProductsDatasourceTests : IAsyncLifetime
         foreach (var field in ProductsController.AllowedDataSourceFields)
         {
             data.Add(field, FilterValuesByField.GetValueOrDefault(field));
+            data.Add(JsonNamingPolicy.CamelCase.ConvertName(field), FilterValuesByField.GetValueOrDefault(field));
         }
 
         return data;
@@ -274,7 +281,7 @@ public sealed class ProductsDatasourceTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// One test case per field in the endpoint's group allowlist, derived from
+    /// Two test cases per field in the endpoint's group allowlist, derived from
     /// <see cref="ProductsController.AllowedDataSourceGroupFields"/> for the same reason as
     /// <see cref="AllowlistedFields"/>. The group path had no derived coverage at all, so the
     /// drift that shipped a 500 on the sort path was still open here.
@@ -285,6 +292,7 @@ public sealed class ProductsDatasourceTests : IAsyncLifetime
         foreach (var field in ProductsController.AllowedDataSourceGroupFields)
         {
             data.Add(field);
+            data.Add(JsonNamingPolicy.CamelCase.ConvertName(field));
         }
 
         return data;
@@ -302,7 +310,7 @@ public sealed class ProductsDatasourceTests : IAsyncLifetime
         await SeedProductViaApiAsync(uomId, "TFILT-001", "Translatable Filter Product");
 
         // ListPriceAmount is compared with ">" so the seeded row (100) matches; the rest use "=".
-        var op = string.Equals(field, "ListPriceAmount", StringComparison.Ordinal) ? ">" : "=";
+        var op = string.Equals(field, "ListPriceAmount", StringComparison.OrdinalIgnoreCase) ? ">" : "=";
         var response = await _client.GetAsync(
             $"/api/products/datasource?filter=[\"{field}\",\"{op}\",{value}]");
 
@@ -321,13 +329,129 @@ public sealed class ProductsDatasourceTests : IAsyncLifetime
         await SeedProductViaApiAsync(uomId, "TGROUP-001", "Translatable Group Product");
 
         var response = await _client.GetAsync(
-            $"/api/products/datasource?group=[{{\"selector\":\"{field}\",\"desc\":false,\"isExpanded\":true}}]");
+            $"/api/products/datasource?group=[{{\"selector\":\"{field}\",\"desc\":false,\"isExpanded\":false}}]");
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        body.TryGetProperty("data", out var data).ShouldBeTrue();
-        data.GetArrayLength().ShouldBeGreaterThan(0);
+        body.GetProperty("data").EnumerateArray().ShouldHaveSingleItem().GetProperty("count").GetInt32().ShouldBe(1);
+    }
+
+    // The groups are paged in the database. An expanded one would have all its rows read first, whatever Take says.
+    [Fact]
+    public async Task Datasource_GroupsPageByPage_ShouldReturnEachGroupOnceWithItsNumberOfRows()
+    {
+        foreach (var (unit, products) in new[] { ("metre", 2), ("adet", 3), ("kutu", 1) })
+        {
+            var uomId = await SeedUnitOfMeasureAsync(unit.ToUpperInvariant(), unit);
+
+            for (int i = 1; i <= products; i++)
+            {
+                await SeedProductViaApiAsync(uomId, $"{unit.ToUpperInvariant()}-{i}", $"Grouped Product {i}");
+            }
+        }
+
+        const string group = "group=[{\"selector\":\"unitOfMeasureName\",\"isExpanded\":false}]";
+        var firstPage = await _client.GetAsync($"/api/products/datasource?{group}&skip=0&take=2");
+        var secondPage = await _client.GetAsync($"/api/products/datasource?{group}&skip=2&take=2");
+
+        (await ReadGroupsAsync(firstPage)).ShouldBe([("adet", 3), ("kutu", 1)]);
+        (await ReadGroupsAsync(secondPage)).ShouldBe([("metre", 2)]);
+
+        var expanded = await _client.GetAsync($"/api/products/datasource?{group.Replace("false", "true", StringComparison.Ordinal)}");
+        expanded.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
+        // The loader keeps its query to itself. So the second page is asked for once more, with the options as the guard
+        // hands them on, where the statement can be seen.
+        var sent = new List<string>();
+        await using var context = new EnvanexDbContext(new DbContextOptionsBuilder<EnvanexDbContext>()
+            .UseSqlServer(_fixture.ConnectionString)
+            .LogTo(sent.Add, [RelationalEventId.CommandExecuted])
+            .Options);
+
+        await DataSourceLoader.LoadAsync(
+            new ProductReadRepository(context).GetAll(),
+            new DataSourceLoadOptionsBase
+            {
+                Group = [new GroupingInfo { Selector = "unitOfMeasureName", IsExpanded = false }],
+                Sort = [new SortingInfo { Selector = "Code" }],
+                Skip = 2,
+                Take = 2,
+            });
+
+        var statement = sent.ShouldHaveSingleItem();
+        statement.ShouldContain("GROUP BY");
+        statement.ShouldContain("OFFSET");
+    }
+
+    // What the guard lets through, the loader has to be able to read. The other half, what the guard refuses, is
+    // DataSourceGuardTests' business.
+    [Theory]
+    [InlineData("[\"code\",\"FORM-1\"]", 1)]
+    [InlineData("[\"code\",\"=\",\"form-1\"]", 1)]
+    [InlineData("[\"code\",\"<>\",\"FORM-1\"]", 2)]
+    [InlineData("[\"code\",\">\",\"FORM-1\"]", 2)]
+    [InlineData("[\"name\",\"startswith\",\"First\"]", 1)]
+    [InlineData("[\"name\",\"endswith\",\"product\"]", 3)]
+    [InlineData("[\"name\",\"notcontains\",\"First\"]", 2)]
+    [InlineData("[\"listPriceAmount\",\"<=\",100]", 3)]
+    [InlineData("[\"listPriceAmount\",\"contains\",\"100\"]", 3)]
+    [InlineData("[\"isActive\",\">=\",true]", 3)]
+    [InlineData("[\"isActive\",\"=\",null]", 0)]
+    [InlineData("[\"!\",[\"code\",\"=\",\"FORM-1\"]]", 2)]
+    [InlineData("[[\"code\",\"=\",\"FORM-1\"],[\"isActive\",\"=\",true]]", 1)]
+    [InlineData("[[\"code\",\"=\",\"FORM-1\"],\"or\",[\"code\",\"=\",\"FORM-2\"]]", 2)]
+    public async Task Datasource_WithAFilterThatTheGuardAllows_ShouldReturnWhatItSays(string filter, int expectedCount)
+    {
+        var uomId = await SeedUnitOfMeasureAsync();
+        await SeedProductViaApiAsync(uomId, "FORM-1", "First product");
+        await SeedProductViaApiAsync(uomId, "FORM-2", "Second product");
+        await SeedProductViaApiAsync(uomId, "FORM-3", "Third product");
+
+        var response = await _client.GetAsync($"/api/products/datasource?filter={filter}");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await ReadIdsAsync(response)).Count.ShouldBe(expectedCount);
+    }
+
+    [Fact]
+    public async Task Datasource_AskedForTheNumberOfRowsAlone_ShouldReturnIt()
+    {
+        var uomId = await SeedUnitOfMeasureAsync();
+        await SeedProductViaApiAsync(uomId, "COUNT-1", "First product");
+        await SeedProductViaApiAsync(uomId, "COUNT-2", "Second product");
+
+        var body = await _client.GetFromJsonAsync<JsonElement>("/api/products/datasource?isCountQuery=true&filter=[\"name\",\"startswith\",\"Second\"]");
+
+        body.GetProperty("totalCount").GetInt32().ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData("sort=[null]")]
+    [InlineData("filter=[\"code\"]")]
+    [InlineData("filter=[\"Code\",\"like\",\"A\"]")]
+    [InlineData("select=[\"rowVersion\"]")]
+    [InlineData("totalSummary=[{\"selector\":\"rowVersion\",\"summaryType\":\"max\"}]")]
+    public async Task Datasource_WithAnOptionThatTheLoaderCannotRead_ShouldReturn400NotServerError(string option)
+    {
+        var response = await _client.GetAsync($"/api/products/datasource?{option}");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        body.GetProperty("title").GetString().ShouldBe("Bad Request");
+    }
+
+    // The loader could answer both, and the fields are ones that a client may see. The endpoint serves neither
+    // option, whatever it names.
+    [Theory]
+    [InlineData("select=[\"code\"]")]
+    [InlineData("totalSummary=[{\"selector\":\"listPriceAmount\",\"summaryType\":\"sum\"}]")]
+    public async Task Datasource_WithAnOptionThatTheEndpointDoesNotServe_ShouldReturn400(string option)
+    {
+        var response = await _client.GetAsync($"/api/products/datasource?{option}");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
     [Theory]
@@ -441,6 +565,19 @@ public sealed class ProductsDatasourceTests : IAsyncLifetime
     {
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         return [.. body.GetProperty("data").EnumerateArray().Select(e => e.GetProperty("id").GetString()!)];
+    }
+
+    private static async Task<List<(string Key, int Count)>> ReadGroupsAsync(HttpResponseMessage response)
+    {
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        return
+        [
+            .. body.GetProperty("data").EnumerateArray().Select(e => (
+                Key: e.GetProperty("key").GetString()!,
+                Count: e.GetProperty("count").GetInt32()))
+        ];
     }
 
     private static async Task<List<(string Id, string Code)>> ReadRowsAsync(HttpResponseMessage response)
@@ -570,7 +707,7 @@ public sealed class ProductsDatasourceTests : IAsyncLifetime
         // Sort by "Code", group by "IsActive", filter by "Name" — all allowed fields
         var url = "/api/products/datasource"
             + "?sort=[{\"selector\":\"Code\",\"desc\":false}]"
-            + "&group=[{\"selector\":\"IsActive\",\"desc\":false,\"isExpanded\":true}]"
+            + "&group=[{\"selector\":\"IsActive\",\"desc\":false,\"isExpanded\":false}]"
             + "&filter=[\"Name\",\"contains\",\"Combo\"]";
 
         var response = await _client.GetAsync(url);

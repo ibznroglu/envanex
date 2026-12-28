@@ -32,6 +32,9 @@ public sealed record ProductListAddress
     /// <summary>The last page that <see cref="GetProductListQuery.MaxSkip"/> leaves room for.</summary>
     public const int LastPage = (GetProductListQuery.MaxSkip / PageSize) + 1;
 
+    /// <summary>The products that the pages up to the last one hold. A longer list goes on, but no page shows it.</summary>
+    public const int MaxProducts = LastPage * PageSize;
+
     private const char DescendingMark = '-';
 
     private static readonly (ProductSortField Field, string Name)[] SortNames =

@@ -1,3 +1,5 @@
+using Envanex.Domain.Aggregates.Products;
+using Envanex.Domain.Aggregates.UnitOfMeasures;
 using Envanex.Domain.ValueObjects;
 using Envanex.Infrastructure.Persistence.SampleData;
 using Envanex.IntegrationTests.Blazor;
@@ -97,6 +99,28 @@ public sealed class SampleCatalogueSeederTests : IAsyncLifetime
         (await after.UnitOfMeasures.CountAsync()).ShouldBe(SampleCatalogue.Units.Count);
         (await after.Products.AnyAsync(row => row.Code == deleted)).ShouldBeTrue();
         (await after.Products.SingleAsync(row => row.Code == edited)).ListPrice.Amount.ShouldBe(1m);
+    }
+
+    // The row below is one that the app cannot write, since every code is kept in capitals. It is a sample's code to the
+    // database and none to the seeder, so the save meets the unique index. The units of the same boot go back with it.
+    [Fact]
+    public async Task Boot_WhoseSaveFails_ShouldNotStartAndLeaveNothingBehind()
+    {
+        var unit = UnitOfMeasure.Create("OWN", "own", null, 1m).Value;
+
+        await using (var context = _fixture.CreateDbContext())
+        {
+            context.UnitOfMeasures.Add(unit);
+            context.Products.Add(Product.Create("RLM-6204-2RS", "own", unit.Id, Money.Of(1m, Currency.TRY).Value, Quantity.Of(1m).Value).Value);
+            await context.SaveChangesAsync();
+            await context.Database.ExecuteSqlRawAsync("UPDATE Products SET Code = LOWER(Code)");
+        }
+
+        await Should.ThrowAsync<DbUpdateException>(BootEnabledAsync);
+
+        await using var after = _fixture.CreateDbContext();
+        (await after.UnitOfMeasures.Select(row => row.Code).ToListAsync()).ShouldBe(["OWN"]);
+        (await after.Products.CountAsync()).ShouldBe(1);
     }
 
     // What SampleCatalogue's remarks promise. A set without one of these would still seed, and the page that

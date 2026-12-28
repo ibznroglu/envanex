@@ -113,6 +113,22 @@ public sealed partial class ProductPagesTests : IAsyncLifetime
         CurrentPage().Matches(body).ShouldHaveSingleItem().Groups["label"].Value.ShouldBe("2. sayfaya git");
     }
 
+    // Opened by its address, and not reached through the pager. The pager then has to find its numbers by itself.
+    [Theory]
+    [InlineData(1, "[1] 2 3 4 5")]
+    [InlineData(6, "4 5 [6] 7 8")]
+    [InlineData(9, "5 6 7 8 [9]")]
+    public async Task List_OnAnyPage_ShouldShowTheNumbersAroundIt(int page, string numbers)
+    {
+        await SeedManyAsync((8 * ProductListAddress.PageSize) + 1);
+
+        var body = await ReadAsync($"/?page={page}");
+
+        string.Join(' ', PageNumber().Matches(body).Select(match =>
+            match.Value.Contains("aria-current=\"page\"", StringComparison.Ordinal) ? $"[{match.Groups["number"].Value}]" : match.Groups["number"].Value))
+            .ShouldBe(numbers);
+    }
+
     [Fact]
     public async Task List_BeyondItsLastPage_ShouldGoToTheLastPage()
     {
@@ -272,6 +288,9 @@ public sealed partial class ProductPagesTests : IAsyncLifetime
 
     [GeneratedRegex("<button[^>]*aria-current=\"page\"[^>]*aria-label=\"(?<label>[^\"]*)\"|<button[^>]*aria-label=\"(?<label>[^\"]*)\"[^>]*aria-current=\"page\"")]
     private static partial Regex CurrentPage();
+
+    [GeneratedRegex("<button[^>]*class=\"rz-pager-page [^>]*>\\s*(?<number>[0-9]+)\\s*</button>")]
+    private static partial Regex PageNumber();
 
     [GeneratedRegex("class=\"(?<names>[^\"]*)\"")]
     private static partial Regex ClassAttribute();
