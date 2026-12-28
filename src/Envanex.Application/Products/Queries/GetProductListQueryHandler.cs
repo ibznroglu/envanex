@@ -1,3 +1,4 @@
+using System.Globalization;
 using Envanex.Application.Abstractions.Messaging;
 using Envanex.Application.Abstractions.Persistence;
 using Envanex.Application.Products.DTOs;
@@ -32,17 +33,24 @@ public sealed class GetProductListQueryHandler : IQueryHandler<GetProductListQue
             return Result.Failure<ProductPageDto>(CurrencyErrors.InvalidCode);
         }
 
-        string? search = query.Search?.Trim();
+        string search = VisibleText(query.Search);
 
         // Longer than any code and any name, so nothing can hold it and the database is not asked.
-        if (search?.Length > Product.NameMaxLength)
+        if (search.Length > Product.NameMaxLength)
         {
             return Result.Success(new ProductPageDto([], 0));
         }
 
         var page = await _productReadRepository.GetPageAsync(
-            query with { Search = string.IsNullOrEmpty(search) ? null : search }, ct);
+            query with { Search = search.Length == 0 ? null : search }, ct);
 
         return Result.Success(page);
     }
+
+    /// <summary>
+    /// The searched text without the characters that nobody sees, which come along when a code is copied from
+    /// a web page or a message. The database would look for some of them and pass over others.
+    /// </summary>
+    private static string VisibleText(string? search)
+        => string.Concat((search ?? string.Empty).Where(c => char.GetUnicodeCategory(c) != UnicodeCategory.Format)).Trim();
 }

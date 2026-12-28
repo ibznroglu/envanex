@@ -34,7 +34,8 @@ public class EnvanexDbContext : DbContext
 
         configurationBuilder.Properties<Domain.ValueObjects.Currency>()
             .HaveConversion<Converters.CurrencyConverter>()
-            .HaveMaxLength(3);
+            .HaveMaxLength(3)
+            .UseCollation(Constants.Collations.Codes);
 
         configurationBuilder.Conventions.Add(_ => new Conventions.AggregateRootConvention());
         configurationBuilder.Conventions.Add(_ => new Conventions.MoneyComplexTypeConvention());

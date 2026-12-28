@@ -64,7 +64,7 @@
         }
         else
         {
-            <AddressedDataGrid TItem="ProductListDto" class="products-grid" Data="Products?.Items" Count="Products?.TotalCount ?? 0"
+            <AddressedDataGrid TItem="ProductListDto" class="products-grid" Data="Products?.Items" Count="Math.Min(Products?.TotalCount ?? 0, ProductListAddress.MaxProducts)"
                                PageNumber="_address.Page" PageSize="ProductListAddress.PageSize" LoadData="LeaveToTheAddress" Page="GoToPage" Sort="GoToOrder" IsLoading="_loading.IsRunning"
                                AllowPaging="true" AllowSorting="true" PageNumbersCount="5" PagerHorizontalAlign="HorizontalAlign.Justify" ShowPagingSummary="true"
                                SelectionMode="DataGridSelectionMode.Single" @bind-Value="_selection" RowRender="MarkInactive">
@@ -98,6 +98,10 @@
                     </RadzenDataGridColumn>
                 </Columns>
             </AddressedDataGrid>
+            @if (_shownPage == ProductListAddress.LastPage && BeyondTheLastPage > 0)
+            {
+                <p class="products-end">Liste burada bitiyor. Kalan @ProductText.Count(BeyondTheLastPage) ürünü arayarak ya da filtreleyerek bulabilirsiniz.</p>
+            }
         }
     </div>
     <aside class="products-panel" aria-label="Seçili ürün">
@@ -157,6 +161,8 @@
     public ProductListFiltersDto? Choices { get; set; }
 
     private string? Summary => Products is null ? null : $"{ProductText.Count(Products.TotalCount)} ürün";
+
+    private int BeyondTheLastPage => (Products?.TotalCount ?? 0) - ProductListAddress.MaxProducts;
 
     private string? Range
     {

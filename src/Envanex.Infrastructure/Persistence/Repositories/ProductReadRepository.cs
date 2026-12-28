@@ -51,7 +51,9 @@ internal sealed class ProductReadRepository : IProductReadRepository
 
         if (query.Search is { } search)
         {
-            products = products.Where(p => p.Code.Contains(search) || p.Name.Contains(search));
+            products = products.Where(p =>
+                EF.Functions.Collate(p.Code, Collations.Search).Contains(search)
+                || EF.Functions.Collate(p.Name, Collations.Search).Contains(search));
         }
 
         if (query.IsActive is { } isActive)
@@ -95,9 +97,9 @@ internal sealed class ProductReadRepository : IProductReadRepository
             _ => throw new ArgumentOutOfRangeException(nameof(query), query.SortBy, "Unknown sort field."),
         };
 
-        // The code is unique, so it makes every order total and every page the same on each read.
-        List<ProductListDto> items = await ordered
-            .ThenBy(r => r.Product.Code)
+        // The code is unique, so it makes every order total and every page the same on each read. It goes the
+        // way of the field, so an order turned round is the same index read from its other end.
+        List<ProductListDto> items = await ThenSort(ordered, r => r.Product.Code)
             .Skip(query.Skip)
             .Take(query.Take)
             .Select(r => new ProductListDto

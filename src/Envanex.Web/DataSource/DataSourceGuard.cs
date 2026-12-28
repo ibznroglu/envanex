@@ -5,8 +5,22 @@ using Envanex.Domain.Common;
 
 namespace Envanex.Web.DataSource;
 
+/// <summary>
+/// Stands between a client's load options and <see cref="DataSourceLoader"/>. It lets through what the endpoint
+/// allows and refuses everything else with an error, which the endpoint answers with 400 (ADR 0006).
+/// </summary>
+/// <remarks>
+/// The loader throws on what it cannot read, and the client would get a 500 for a mistake of its own. So the
+/// guard refuses what it does not know, and not only what it knows to be wrong.
+/// </remarks>
 public sealed class DataSourceGuard
 {
+    private const string And = "and";
+    private const string Or = "or";
+
+    private static readonly Error UnreadableFilter =
+        new("DataSource.UnreadableFilter", "The filter has a form that the endpoint cannot read.");
+
     private readonly FrozenSet<string> _allowedFields;
     private readonly FrozenSet<string> _allowedGroupFields;
     private readonly string _defaultSortSelector;
@@ -26,15 +40,18 @@ public sealed class DataSourceGuard
         ArgumentNullException.ThrowIfNull(allowedGroupFields);
         ArgumentException.ThrowIfNullOrWhiteSpace(defaultSortSelector);
 
-        if (!allowedFields.Contains(defaultSortSelector))
+        // The answers name a field in camelCase, and a grid asks for the name that it was given. The loader
+        // finds the field by either name.
+        _allowedFields = allowedFields.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+        _allowedGroupFields = allowedGroupFields.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
+        if (!_allowedFields.Contains(defaultSortSelector))
         {
             throw new ArgumentException(
                 $"The default sort selector '{defaultSortSelector}' must be one of the allowed fields.",
                 nameof(defaultSortSelector));
         }
 
-        _allowedFields = allowedFields.ToFrozenSet();
-        _allowedGroupFields = allowedGroupFields.ToFrozenSet();
         _defaultSortSelector = defaultSortSelector;
         _defaultTake = defaultTake;
         _maxTake = maxTake;
@@ -73,10 +90,10 @@ public sealed class DataSourceGuard
         {
             foreach (var sort in options.Sort)
             {
-                if (!_allowedFields.Contains(sort.Selector))
+                if (sort?.Selector is not { } selector || !_allowedFields.Contains(selector))
                 {
                     return Result.Failure<DataSourceLoadOptionsBase>(
-                        new Error("DataSource.DisallowedSortField", $"Sorting by '{sort.Selector}' is not allowed."));
+                        new Error("DataSource.DisallowedSortField", $"Sorting by '{sort?.Selector}' is not allowed."));
                 }
             }
         }
@@ -85,21 +102,35 @@ public sealed class DataSourceGuard
         {
             foreach (var group in options.Group)
             {
-                if (!_allowedGroupFields.Contains(group.Selector))
+                if (group?.Selector is not { } selector || !_allowedGroupFields.Contains(selector))
                 {
                     return Result.Failure<DataSourceLoadOptionsBase>(
-                        new Error("DataSource.DisallowedGroupField", $"Grouping by '{group.Selector}' is not allowed."));
+                        new Error("DataSource.DisallowedGroupField", $"Grouping by '{group?.Selector}' is not allowed."));
                 }
+
+                // An interval is for dates and numbers, and no field that can be grouped by is one.
+                if (!string.IsNullOrEmpty(group.GroupInterval))
+                {
+                    return Result.Failure<DataSourceLoadOptionsBase>(
+                        new Error("DataSource.GroupIntervalNotAllowed", "GroupInterval is not allowed."));
+                }
+            }
+
+            // To fill an expanded group the loader reads every row that the filter leaves, and Take then
+            // counts groups and not rows. A group that is not expanded comes with its number of rows.
+            if (options.Group[^1].GetIsExpanded())
+            {
+                return Result.Failure<DataSourceLoadOptionsBase>(
+                    new Error("DataSource.ExpandedGroupNotAllowed", "The last group must have isExpanded set to false."));
             }
         }
 
         if (options.Filter is { Count: > 0 })
         {
-            var disallowedField = FindDisallowedFilterField(options.Filter);
-            if (disallowedField is not null)
+            var error = CheckFilter(options.Filter);
+            if (error is not null)
             {
-                return Result.Failure<DataSourceLoadOptionsBase>(
-                    new Error("DataSource.DisallowedFilterField", $"Filtering by '{disallowedField}' is not allowed."));
+                return Result.Failure<DataSourceLoadOptionsBase>(error);
             }
         }
 
@@ -113,6 +144,18 @@ public sealed class DataSourceGuard
         {
             return Result.Failure<DataSourceLoadOptionsBase>(
                 new Error("DataSource.GroupSummaryNotAllowed", "GroupSummary is not allowed."));
+        }
+
+        if (options.TotalSummary is { Length: > 0 })
+        {
+            return Result.Failure<DataSourceLoadOptionsBase>(
+                new Error("DataSource.TotalSummaryNotAllowed", "TotalSummary is not allowed."));
+        }
+
+        if (options.Select is { Length: > 0 })
+        {
+            return Result.Failure<DataSourceLoadOptionsBase>(
+                new Error("DataSource.SelectNotAllowed", "Select is not allowed."));
         }
 
         // Apply default take when not specified.
@@ -148,88 +191,126 @@ public sealed class DataSourceGuard
     /// </remarks>
     private SortingInfo[] AppendTiebreaker(SortingInfo[]? sort)
     {
-        var tiebreaker = new SortingInfo { Selector = _defaultSortSelector, Desc = false };
-
         if (sort is null or { Length: 0 })
         {
-            return [tiebreaker];
+            return [new SortingInfo { Selector = _defaultSortSelector, Desc = false }];
         }
 
         foreach (var entry in sort)
         {
-            if (string.Equals(entry.Selector, _defaultSortSelector, StringComparison.Ordinal))
+            if (string.Equals(entry.Selector, _defaultSortSelector, StringComparison.OrdinalIgnoreCase))
             {
                 return sort;
             }
         }
 
-        return [.. sort, tiebreaker];
+        // It goes the way of the key before it, so an order turned round is the same index read from its
+        // other end. With the two in opposite ways the database would have to sort the table.
+        return [.. sort, new SortingInfo { Selector = _defaultSortSelector, Desc = sort[^1].Desc }];
     }
 
     /// <summary>
-    /// Recursively walks a DevExtreme filter structure and returns the first
-    /// field name that is not in the allowlist, or null if all fields are allowed.
+    /// Walks a DevExtreme filter and returns the first thing in it that is not allowed, or null.
     /// </summary>
     /// <remarks>
-    /// DevExtreme filter formats:
-    /// - Simple condition: ["fieldName", "=", "value"] — IList with 3 elements, first is string
-    /// - Unary operator: ["!", [...]] — IList with 2 elements, first is "!"
-    /// - Compound: [cond1, "and"/"or", cond2, ...] — IList of alternating conditions and operators
-    /// - Nested: conditions can be IList themselves, recursively
+    /// The forms that the loader reads:
+    /// - Condition: ["field", "value"] for equality, or ["field", "operation", "value"]
+    /// - Negation: ["!", filter]
+    /// - Group: [filter, "and" or "or", filter, ...], with one and the same word throughout
     /// </remarks>
-    private string? FindDisallowedFilterField(IList filter)
+    private Error? CheckFilter(IList filter)
     {
-        // A simple condition: [fieldName, operator, value]
-        // Detected by: first element is a string that is NOT a logical operator,
-        // and the list has at least 2 elements (unary like ["!", cond] is handled below).
-        if (filter.Count >= 2 && filter[0] is string fieldOrOp)
+        if (filter.Count == 0)
         {
-            // "!" is a unary NOT operator; the second element is a sub-condition
-            if (string.Equals(fieldOrOp, "!", StringComparison.Ordinal))
+            return UnreadableFilter;
+        }
+
+        if (filter[0] is IList)
+        {
+            return CheckFilterGroup(filter);
+        }
+
+        if (filter.Count == 2 && filter[0] is "!" && filter[1] is IList negated)
+        {
+            return CheckFilter(negated);
+        }
+
+        if (filter[0] is not string field || filter.Count is not (2 or 3))
+        {
+            return UnreadableFilter;
+        }
+
+        if (!_allowedFields.Contains(field))
+        {
+            return new Error("DataSource.DisallowedFilterField", $"Filtering by '{field}' is not allowed.");
+        }
+
+        var operation = filter.Count == 2 ? "=" : filter[1];
+
+        return IsReadableComparison(operation, filter[^1]) ? null : UnreadableFilter;
+    }
+
+    private static bool IsReadableComparison(object? operation, object? value)
+    {
+        return operation switch
+        {
+            // In small letters only, as a grid writes them: the loader lowers the word by the host's culture, and
+            // on a Turkish host "CONTAINS" becomes one that it does not know. It turns a number into text by the
+            // same culture, and a null into the empty text, which every row contains.
+            "contains" or "notcontains" or "startswith" or "endswith" => value is string,
+
+            // A list or an object is no value of a field.
+            "=" or "<>" or ">" or ">=" or "<" or "<=" => value is null or IConvertible,
+
+            _ => false,
+        };
+    }
+
+    private Error? CheckFilterGroup(IList group)
+    {
+        string? groupWord = null;
+        string? word = null;
+
+        for (var index = 0; index < group.Count; index++)
+        {
+            if (group[index] is not IList filter)
             {
-                if (filter[1] is IList subFilter)
+                // One word between two filters. The loader takes any word that is not "and" for an "or".
+                if (word is not null || group[index] is not string text || !IsLogicalOperator(text))
                 {
-                    return FindDisallowedFilterField(subFilter);
+                    return UnreadableFilter;
                 }
 
-                return null;
+                word = text;
+                continue;
             }
 
-            // Logical operators ("and", "or") at position 0 are not valid DevExtreme format,
-            // but we treat any known operator as non-field-name to be safe.
-            if (!IsLogicalOperator(fieldOrOp))
+            if (index > 0)
             {
-                // This is a field name — validate it
-                if (!_allowedFields.Contains(fieldOrOp))
+                // Without a word the loader reads "and", and it throws on a group that has both.
+                word ??= And;
+
+                if (groupWord is not null && !string.Equals(word, groupWord, StringComparison.OrdinalIgnoreCase))
                 {
-                    return fieldOrOp;
+                    return UnreadableFilter;
                 }
 
-                return null;
+                groupWord = word;
+                word = null;
+            }
+
+            if (CheckFilter(filter) is { } error)
+            {
+                return error;
             }
         }
 
-        // Compound filter: [cond1, "and", cond2, "or", cond3, ...]
-        // Walk each element; skip string operators, recurse into IList sub-conditions.
-        foreach (var element in filter)
-        {
-            if (element is IList subList)
-            {
-                var result = FindDisallowedFilterField(subList);
-                if (result is not null)
-                {
-                    return result;
-                }
-            }
-            // String elements at this level are logical operators ("and", "or") — skip them.
-        }
-
-        return null;
+        return word is null ? null : UnreadableFilter;
     }
 
     private static bool IsLogicalOperator(string value)
     {
-        return string.Equals(value, "and", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(value, "or", StringComparison.OrdinalIgnoreCase);
+        return string.Equals(value, And, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(value, Or, StringComparison.OrdinalIgnoreCase);
     }
 }

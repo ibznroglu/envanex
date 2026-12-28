@@ -8,6 +8,9 @@ namespace Envanex.Infrastructure.Persistence.Repositories;
 
 internal sealed class UnitOfMeasureReadRepository : IUnitOfMeasureReadRepository
 {
+    /// <summary>More units than anyone chooses from; it keeps one call from reading a table of any length.</summary>
+    internal const int MaxUnits = 1_000;
+
     private readonly EnvanexDbContext _context;
 
     public UnitOfMeasureReadRepository(EnvanexDbContext context)
@@ -19,6 +22,9 @@ internal sealed class UnitOfMeasureReadRepository : IUnitOfMeasureReadRepository
     {
         return await _context.UnitOfMeasures
             .AsNoTracking()
+            .OrderBy(u => u.Name)
+            .ThenBy(u => u.Code)
+            .Take(MaxUnits)
             .Select(u => new UnitOfMeasureListDto
             {
                 Id = u.Id,

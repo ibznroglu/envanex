@@ -96,7 +96,12 @@ public class GetProductListQueryHandlerTests
     [InlineData("   ", null)]
     [InlineData("", null)]
     [InlineData(null, null)]
-    public async Task HandleAsync_ShouldSearchForTheTextWithoutTheSpaceAroundIt(string? typed, string? searched)
+
+    // What a copy brings along and nobody sees: a zero-width space, a mark for the direction, a soft hyphen.
+    [InlineData("VNA-KRS-100\u200b", "VNA-KRS-100")]
+    [InlineData("\u200eVNA\u00ad-KRS-100 \u200e", "VNA-KRS-100")]
+    [InlineData("\u200e", null)]
+    public async Task HandleAsync_ShouldSearchForTheTextThatAReaderSees(string? typed, string? searched)
     {
         await _handler.HandleAsync(FirstPage with { Search = typed });
 

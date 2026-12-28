@@ -38,7 +38,7 @@ public sealed class ProductPageTests : IAsyncLifetime
         var metre = UnitOfMeasure.Create("MT", "metre", null, 1m).Value;
         context.UnitOfMeasures.AddRange(piece, kilogram, metre);
 
-        var inactive = Create("D-4", "belt", piece, 9m, Currency.TRY, 3m);
+        var inactive = Create("D-4", @"belt 1\2", piece, 9m, Currency.TRY, 3m);
         inactive.Deactivate();
 
         context.Products.AddRange(
@@ -68,11 +68,11 @@ public sealed class ProductPageTests : IAsyncLifetime
         page.TotalCount.ShouldBe(4);
     }
 
-    // Products that the field leaves equal keep the order of their codes, in both directions.
+    // The same order from its other end, products that the field leaves equal included.
     [Theory]
     [InlineData(ProductSortField.Code, "D-4 C-3 B-2 A-1")]
     [InlineData(ProductSortField.Name, "A-1 B-2 C-3 D-4")]
-    [InlineData(ProductSortField.UnitOfMeasure, "A-1 C-3 D-4 B-2")]
+    [InlineData(ProductSortField.UnitOfMeasure, "D-4 C-3 A-1 B-2")]
     [InlineData(ProductSortField.ReorderPoint, "A-1 D-4 C-3 B-2")]
     [InlineData(ProductSortField.ListPrice, "B-2 D-4 A-1 C-3")]
     public async Task GetPageAsync_Descending_ShouldTurnTheOrderRound(ProductSortField field, string codes)
@@ -87,12 +87,31 @@ public sealed class ProductPageTests : IAsyncLifetime
     [InlineData("%", "B-2")]
     [InlineData("_", "")]
     [InlineData("[a-z]", "")]
+    [InlineData(@"\", "D-4")]
     public async Task GetPageAsync_WithASearch_ShouldFindItInTheCodeAndInTheName(string search, string codes)
     {
         var page = await ReadAsync(FirstPage with { Search = search });
 
         Codes(page).ShouldBe(codes);
         page.TotalCount.ShouldBe(page.Items.Count);
+    }
+
+    // Longer than any code, and still looked for in the codes as in the names.
+    [Fact]
+    public async Task GetPageAsync_WithAWholeLongNameForASearch_ShouldFindIt()
+    {
+        var name = string.Join(' ', Enumerable.Repeat("clamp", 13));
+        name.Length.ShouldBeGreaterThan(Product.CodeMaxLength);
+
+        await using (var context = _fixture.CreateDbContext())
+        {
+            var set = UnitOfMeasure.Create("SET", "set", null, 1m).Value;
+            context.UnitOfMeasures.Add(set);
+            context.Products.Add(Create("E-5", name, set, 1m, Currency.TRY, 1m));
+            await context.SaveChangesAsync();
+        }
+
+        Codes(await ReadAsync(FirstPage with { Search = name })).ShouldBe("E-5");
     }
 
     [Fact]
@@ -147,7 +166,7 @@ public sealed class ProductPageTests : IAsyncLifetime
         pages.Select(page => page.Items.Count).ShouldBe([10, 10, 1]);
         pages.Select(page => page.TotalCount).ShouldBe([21, 21, 21]);
         pages.SelectMany(page => page.Items).Select(product => product.Code)
-            .ShouldBe(Enumerable.Range(1, 21).Select(number => $"EQ-{number:00}"));
+            .ShouldBe(Enumerable.Range(1, 21).Reverse().Select(number => $"EQ-{number:00}"));
 
         // Beyond the end there is nothing, and the count still says how many there are.
         var beyond = await ReadAsync(byName with { Skip = 30 });

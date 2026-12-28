@@ -3,7 +3,9 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Envanex.Application.UnitOfMeasures.Commands;
 using Envanex.Domain.Aggregates.UnitOfMeasures;
+using Envanex.Infrastructure.Persistence.Repositories;
 using Envanex.IntegrationTests.Fixtures;
+using Microsoft.EntityFrameworkCore;
 using Shouldly;
 
 namespace Envanex.IntegrationTests.Api;
@@ -170,17 +172,38 @@ public sealed class UnitOfMeasuresApiTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ListUnitOfMeasures_ShouldReturnAllUnits()
+    public async Task ListUnitOfMeasures_ShouldReturnAllUnitsByNameAndThenByCode()
     {
-        await SeedBaseUnitViaApiAsync("LIST-A", "Unit A");
-        await SeedBaseUnitViaApiAsync("LIST-B", "Unit B");
+        await SeedBaseUnitViaApiAsync("LIST-1", "dal");
+        await SeedBaseUnitViaApiAsync("LIST-3", "çift");
+        await SeedBaseUnitViaApiAsync("LIST-2", "çift");
+        await SeedBaseUnitViaApiAsync("LIST-4", "cm");
 
         var response = await _client.GetAsync("/api/unit-of-measures");
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        body.GetArrayLength().ShouldBeGreaterThanOrEqualTo(2);
+        body.EnumerateArray().Select(unit => unit.GetProperty("code").GetString()).ShouldBe(["LIST-4", "LIST-2", "LIST-3", "LIST-1"]);
+    }
+
+    [Fact]
+    public async Task ListUnitOfMeasures_ShouldNotReturnATableOfAnyLength()
+    {
+        await using (var context = _fixture.CreateDbContext())
+        {
+            await context.Database.ExecuteSqlRawAsync(
+                """
+                INSERT INTO UnitOfMeasures (Id, Code, Name, ConversionFactor, IsActive)
+                SELECT NEWID(), CONCAT('MANY-', value), 'unit', 1, 1
+                FROM GENERATE_SERIES(1, {0} + 1)
+                """,
+                UnitOfMeasureReadRepository.MaxUnits);
+        }
+
+        var body = await _client.GetFromJsonAsync<JsonElement>("/api/unit-of-measures");
+
+        body.GetArrayLength().ShouldBe(UnitOfMeasureReadRepository.MaxUnits);
     }
 
     [Fact]

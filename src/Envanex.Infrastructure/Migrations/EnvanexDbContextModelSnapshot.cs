@@ -18,7 +18,7 @@ namespace Envanex.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.11")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -32,7 +32,8 @@ namespace Envanex.Infrastructure.Migrations
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
+                        .HasColumnType("nvarchar(50)")
+                        .UseCollation("Latin1_General_100_CI_AS");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -40,7 +41,8 @@ namespace Envanex.Infrastructure.Migrations
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Turkish_100_CI_AS");
 
                     b.Property<decimal>("ReorderPoint")
                         .HasPrecision(18, 6)
@@ -65,7 +67,8 @@ namespace Envanex.Infrastructure.Migrations
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .HasMaxLength(3)
-                                .HasColumnType("nvarchar(3)");
+                                .HasColumnType("nvarchar(3)")
+                                .UseCollation("Latin1_General_100_CI_AS");
                         });
 
                     b.HasKey("Id");
@@ -74,6 +77,8 @@ namespace Envanex.Infrastructure.Migrations
                         .IsUnique();
 
                     b.HasIndex("UnitOfMeasureId");
+
+                    b.HasIndex("Name", "Code");
 
                     b.ToTable("Products", (string)null);
                 });
@@ -90,7 +95,8 @@ namespace Envanex.Infrastructure.Migrations
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasColumnType("nvarchar(20)")
+                        .UseCollation("Latin1_General_100_CI_AS");
 
                     b.Property<decimal>("ConversionFactor")
                         .HasPrecision(18, 6)
@@ -102,7 +108,8 @@ namespace Envanex.Infrastructure.Migrations
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Turkish_100_CI_AS");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -128,7 +135,8 @@ namespace Envanex.Infrastructure.Migrations
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasColumnType("nvarchar(20)")
+                        .UseCollation("Latin1_General_100_CI_AS");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -136,7 +144,8 @@ namespace Envanex.Infrastructure.Migrations
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Turkish_100_CI_AS");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
