@@ -275,7 +275,7 @@ public sealed class DataSourceGuard
         {
             if (group[index] is not IList filter)
             {
-                // One word between two filters. The loader takes any word that is not "and" for an "or".
+                // One word between two filters. The loader takes every word without "and" or "&" in it for an "or".
                 if (word is not null || group[index] is not string text || !IsLogicalOperator(text))
                 {
                     return UnreadableFilter;

@@ -171,20 +171,25 @@ public sealed class UnitOfMeasuresApiTests : IAsyncLifetime
         body.GetProperty("status").GetInt32().ShouldBe(404);
     }
 
+    // Five units of one name. With two, every other run would pass even if the order did not end on the code.
     [Fact]
     public async Task ListUnitOfMeasures_ShouldReturnAllUnitsByNameAndThenByCode()
     {
         await SeedBaseUnitViaApiAsync("LIST-1", "dal");
-        await SeedBaseUnitViaApiAsync("LIST-3", "çift");
-        await SeedBaseUnitViaApiAsync("LIST-2", "çift");
-        await SeedBaseUnitViaApiAsync("LIST-4", "cm");
+
+        foreach (var code in new[] { "LIST-6", "LIST-5", "LIST-4", "LIST-3", "LIST-2" })
+        {
+            await SeedBaseUnitViaApiAsync(code, "çift");
+        }
+
+        await SeedBaseUnitViaApiAsync("LIST-7", "cm");
 
         var response = await _client.GetAsync("/api/unit-of-measures");
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        body.EnumerateArray().Select(unit => unit.GetProperty("code").GetString()).ShouldBe(["LIST-4", "LIST-2", "LIST-3", "LIST-1"]);
+        body.EnumerateArray().Select(unit => unit.GetProperty("code").GetString()).ShouldBe(["LIST-7", "LIST-2", "LIST-3", "LIST-4", "LIST-5", "LIST-6", "LIST-1"]);
     }
 
     [Fact]

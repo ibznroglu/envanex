@@ -47,7 +47,7 @@ public sealed class MigrationTests
                 "DECLARE @count int; SELECT @count = COUNT(*) FROM Products WHERE Name = N'Işıklı şerit' AND ListPrice_Currency = 'TRY' OPTION (RECOMPILE)");
 
             var before = await RowsAsync();
-            var ownCollation = await NameCollationAsync();
+            var schema = await SchemaAsync();
             before.Count.ShouldBe(100);
             (await context.Database
                 .SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM sys.stats WHERE object_id = OBJECT_ID('Products') AND auto_created = 1")
@@ -55,12 +55,14 @@ public sealed class MigrationTests
 
             await migrator.MigrateAsync();
 
-            (await NameCollationAsync()).ShouldBe("Turkish_100_CI_AS");
+            var migrated = await SchemaAsync();
+            migrated.ShouldContain("Products.Name Turkish_100_CI_AS");
+            migrated.ShouldContain("Products.IX_Products_Name_Code 0");
             (await RowsAsync()).ShouldBe(before);
 
             await migrator.MigrateAsync("InitialSchema");
 
-            (await NameCollationAsync()).ShouldBe(ownCollation);
+            (await SchemaAsync()).ShouldBe(schema, ignoreOrder: true);
             (await RowsAsync()).ShouldBe(before);
         }
         finally
@@ -68,9 +70,16 @@ public sealed class MigrationTests
             await context.Database.EnsureDeletedAsync();
         }
 
-        Task<string> NameCollationAsync() => context.Database
-            .SqlQueryRaw<string>("SELECT collation_name AS Value FROM sys.columns WHERE object_id = OBJECT_ID('Products') AND name = 'Name'")
-            .SingleAsync();
+        // Every text column with its collation, and every index with a 1 if it is unique.
+        async Task<List<string>> SchemaAsync() =>
+        [
+            .. await context.Database
+                .SqlQueryRaw<string>("SELECT CONCAT(OBJECT_NAME(object_id), '.', name, ' ', collation_name) AS Value FROM sys.columns WHERE collation_name IS NOT NULL AND OBJECTPROPERTY(object_id, 'IsUserTable') = 1")
+                .ToListAsync(),
+            .. await context.Database
+                .SqlQueryRaw<string>("SELECT CONCAT(OBJECT_NAME(object_id), '.', name, ' ', is_unique) AS Value FROM sys.indexes WHERE OBJECTPROPERTY(object_id, 'IsUserTable') = 1")
+                .ToListAsync(),
+        ];
 
         // With the version of each row, which changes whenever anything is written to it.
         async Task<List<(string Code, string Name, string Version)>> RowsAsync()

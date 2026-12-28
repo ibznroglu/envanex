@@ -92,8 +92,8 @@ public sealed class TurkishTextTests : IAsyncLifetime
         string.Join(" | ", page).ShouldBe(names);
     }
 
-    // A code is kept in capitals by the rules that every culture shares, where the capital of i is I. Turkish rules on
-    // the column would hide it from anyone who asks for it in small letters, and only the codes that have an i in them.
+    // A code is kept in capitals by the rules of the invariant culture, where the capital of i is I. Turkish rules on the
+    // column would hide it from anyone who asks for it in small letters, and only the codes that have an i in them.
     [Fact]
     public async Task ACode_ShouldBeFoundInSmallLetters()
     {

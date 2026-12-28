@@ -67,19 +67,21 @@ public sealed partial class ProductListVolumeTests : IClassFixture<LargeCatalogu
         last.ShouldContain("12.000 ürün<");
         last.ShouldContain("10.001–10.020 arası, 12.000 üründen");
         last.ShouldContain("Liste burada bitiyor. Kalan 1.980 ürünü arayarak ya da filtreleyerek bulabilirsiniz.");
-        PageNumbers(last).ShouldBe("497 498 499 500 501");
+        PageNumbers(last).ShouldBe("497 498 499 500 [501]");
         NextPage().Match(last).Value.ShouldContain(" disabled");
 
         lastButOne.ShouldNotContain("Liste burada bitiyor");
-        PageNumbers(lastButOne).ShouldBe("497 498 499 500 501");
+        PageNumbers(lastButOne).ShouldBe("497 498 499 [500] 501");
         NextPage().Match(lastButOne).Value.ShouldNotContain(" disabled");
 
-        // The active products end on the last page by themselves, so there is nothing to say.
-        lastOfTheActive.ShouldContain("10.001–10.010 arası, 10.010 üründen");
+        // The active products end exactly where the pages end, so there is nothing to say.
+        lastOfTheActive.ShouldContain("10.001–10.020 arası, 10.020 üründen");
         lastOfTheActive.ShouldNotContain("Liste burada bitiyor");
     }
 
-    private static string PageNumbers(string body) => string.Join(' ', PageNumber().Matches(body).Select(match => match.Groups["number"].Value));
+    // The numbers in the pager, with brackets round the one that is marked as the current page.
+    private static string PageNumbers(string body) => string.Join(' ', PageNumber().Matches(body).Select(match =>
+        match.Value.Contains("aria-current=\"page\"", StringComparison.Ordinal) ? $"[{match.Groups["number"].Value}]" : match.Groups["number"].Value));
 
     // The steps of the plan that the server has used for the page, each with the index that it reads. How much the server
     // reads would say less: that takes in the count of all products, and it changes with what other tests have left behind.
@@ -117,7 +119,7 @@ public sealed partial class ProductListVolumeTests : IClassFixture<LargeCatalogu
     private static partial Regex NextPage();
 }
 
-/// <summary>12,000 products, 10,010 of them active, made once for the tests of this class and taken away after them.</summary>
+/// <summary>12,000 products, 10,020 of them active, made once for the tests of this class and taken away after them.</summary>
 public sealed class LargeCatalogue : IAsyncLifetime
 {
     private readonly SqlServerFixture _fixture;
@@ -140,7 +142,7 @@ public sealed class LargeCatalogue : IAsyncLifetime
             INSERT INTO UnitOfMeasures (Id, Code, Name, ConversionFactor, IsActive) VALUES (@unit, 'ADT', 'adet', 1, 1);
 
             INSERT INTO Products (Id, Code, Name, UnitOfMeasureId, ReorderPoint, IsActive, ListPrice_Amount, ListPrice_Currency)
-            SELECT NEWID(), CONCAT('VOL-', 100000 + value), CONCAT(N'Paslanmaz çelik cıvata, no ', 100000 + (value * 7919) % 12000), @unit, value % 50, IIF(value <= 10010, 1, 0), value % 997, 'TRY'
+            SELECT NEWID(), CONCAT('VOL-', 100000 + value), CONCAT(N'Paslanmaz çelik cıvata, no ', 100000 + (value * 7919) % 12000), @unit, value % 50, IIF(value <= 10020, 1, 0), value % 997, 'TRY'
             FROM GENERATE_SERIES(1, 12000);
 
             -- What the server has kept from the tests before these does not fit so many products: how many rows and units

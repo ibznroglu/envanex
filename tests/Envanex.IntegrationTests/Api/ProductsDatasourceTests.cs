@@ -1,12 +1,16 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using DevExtreme.AspNet.Data;
 using Envanex.Application.Abstractions.Persistence;
 using Envanex.Application.Products.Commands;
 using Envanex.Domain.Aggregates.UnitOfMeasures;
+using Envanex.Infrastructure.Persistence;
+using Envanex.Infrastructure.Persistence.Repositories;
 using Envanex.IntegrationTests.Fixtures;
 using Envanex.Web.Controllers;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 
@@ -356,6 +360,28 @@ public sealed class ProductsDatasourceTests : IAsyncLifetime
 
         var expanded = await _client.GetAsync($"/api/products/datasource?{group.Replace("false", "true", StringComparison.Ordinal)}");
         expanded.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
+        // The loader keeps its query to itself. So the second page is asked for once more, with the options as the guard
+        // hands them on, where the statement can be seen.
+        var sent = new List<string>();
+        await using var context = new EnvanexDbContext(new DbContextOptionsBuilder<EnvanexDbContext>()
+            .UseSqlServer(_fixture.ConnectionString)
+            .LogTo(sent.Add, [RelationalEventId.CommandExecuted])
+            .Options);
+
+        await DataSourceLoader.LoadAsync(
+            new ProductReadRepository(context).GetAll(),
+            new DataSourceLoadOptionsBase
+            {
+                Group = [new GroupingInfo { Selector = "unitOfMeasureName", IsExpanded = false }],
+                Sort = [new SortingInfo { Selector = "Code" }],
+                Skip = 2,
+                Take = 2,
+            });
+
+        var statement = sent.ShouldHaveSingleItem();
+        statement.ShouldContain("GROUP BY");
+        statement.ShouldContain("OFFSET");
     }
 
     // What the guard lets through, the loader has to be able to read. The other half, what the guard refuses, is
